@@ -16,16 +16,41 @@ static class Updater
     public static string State = "Cập nhật"; // for the button
     public static bool Ready; // there is a newer one
     public static Action Changed = delegate { }; // called on another thread
-    static readonly string here = typeof(Updater).Assembly.Location, old = here + ".cu", fresh = here + ".moi";
+    public static Action<string> Blocked = delegate { }; // Windows keeps the folder closed: only the user can help. Called on another thread
+    static readonly string here = typeof(Updater).Assembly.Location;
     static string mine; // hash of what is running, taken before anything can replace the file
     static int busy;
 
     public static void Start()
     {
         mine = Hash(File.ReadAllBytes(here));
-        try { File.Delete(old); File.Delete(fresh); }
+        try { foreach (var ending in new[] { ".cu*", ".moi*" }) foreach (var f in Directory.GetFiles(Path.GetDirectoryName(here), Path.GetFileName(here) + ending)) Gone(f); }
         catch (IOException) { } // next time
         catch (UnauthorizedAccessException) { }
+    }
+
+    static bool Gone(string file)
+    {
+        try { File.SetAttributes(file, FileAttributes.Normal); File.Delete(file); return true; }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return false;
+    }
+    // A name next to the exe. What is left of an earlier update may still be in use, then it is the next one.
+    static string Free(string ending)
+    {
+        for (int i = 0; ; i++) { string f = here + ending + (i == 0 ? "" : i.ToString()); if (!File.Exists(f) || Gone(f)) return f; }
+    }
+    // A virus scanner likes to hold on to a new file for a moment.
+    static void Move(string from, string to)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { File.Move(from, to); return; }
+            catch (IOException) { if (i > 30) throw; }
+            catch (UnauthorizedAccessException) { if (i > 30) throw; }
+            Thread.Sleep(250);
+        }
     }
 
     // The new copy was started by the one it replaces, and lets it finish first.
@@ -47,19 +72,19 @@ static class Updater
             string want = Wanted();
             var exe = Get("MeoCung.exe", 30 << 20);
             if (Hash(exe) != want) { Say("Thử lại sau 5 phút"); return; } // the two files do not reach everybody at the same moment
+            string fresh = Free(".moi"), old = Free(".cu");
             File.WriteAllBytes(fresh, exe);
-            File.Delete(old);
-            File.Move(here, old); // a running program can be renamed, not overwritten
+            Move(here, old); // a running program can be renamed, not overwritten
             try
             {
-                File.Move(fresh, here);
+                Move(fresh, here);
                 Process.Start(new ProcessStartInfo(here, "sau " + Process.GetCurrentProcess().Id) { UseShellExecute = false }).Dispose();
             }
             catch (Exception e)
             {
                 // back to what worked
                 File.Delete(here);
-                File.Move(old, here);
+                Move(old, here);
                 if (!(e is Win32Exception)) throw;
                 Trouble.Note("update", e);
                 Say("Windows chặn bản mới");
@@ -77,8 +102,8 @@ static class Updater
         {
             try { job(); }
             catch (WebException) { Say("Chưa kết nối được"); }
-            catch (IOException e) { Trouble.Note("update", e); Say("Không ghi được"); }
-            catch (UnauthorizedAccessException e) { Trouble.Note("update", e); Say("Không ghi được"); }
+            catch (IOException e) { Trouble.Note("update", e); Say("Không ghi được"); Blocked(e.Message); }
+            catch (UnauthorizedAccessException e) { Trouble.Note("update", e); Say("Không ghi được"); Blocked(e.Message); }
             finally { busy = 0; }
         });
     }

@@ -80,12 +80,15 @@ static class Guests
     public static void Switch(bool on)
     {
         Online = on;
-        if (on) { Tell(); Cloud.Start(); } else Cloud.Stop();
+        if (on) { WakeMine(); Tell(); Cloud.Start(); } else Cloud.Stop();
         Save();
         Changed();
     }
 
     public static Coat MyCoat { get { return Program.Coats.FirstOrDefault(c => c.Name == MyCat) ?? Program.Coats[0]; } }
+
+    // The cat that stands for me is out where I can see it as well.
+    public static void WakeMine() { int i = Program.Coats.IndexOf(MyCoat); if (Program.Counts[i] == 0) Program.SetCount(i, 1); }
 
     static void Tell() { Cloud.Publish(MyName == "" ? "Bạn" : MyName, MyCoat.Save(Fishing.Sign), Status()); }
 
@@ -443,7 +446,7 @@ class FriendsPage
         foreach (var coat in Program.Coats)
         {
             var mine = coat; bool chosen = coat == Guests.MyCoat;
-            var b = Manager.Press(new Portrait(.29) { Coat = coat, On = true, Rig = new Rig(2) }, chosen ? Manager.Lit : System.Windows.Media.Brushes.White, "Đại diện: " + coat.Name, () => { Guests.MyCat = mine.Name; Guests.Save(); Draw(); });
+            var b = Manager.Press(new Portrait(.29) { Coat = coat, On = true, Rig = new Rig(2) }, chosen ? Manager.Lit : System.Windows.Media.Brushes.White, "Đại diện: " + coat.Name, () => { Guests.MyCat = mine.Name; Guests.WakeMine(); Guests.Save(); Draw(); });
             b.Margin = new Thickness(3); b.ToolTip = coat.Name;
             if (chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
             picks.Children.Add(b);

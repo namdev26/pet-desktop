@@ -41,6 +41,7 @@ public class Cloud
     BlockingCollection<Action> jobs;
     volatile int run; // counts up with every start and stop, a thread of an older run ends itself
     HttpWebRequest listening;
+    Thread worker; // the one that sends
 
     string id, refresh, code, token;
     DateTime tokenEnds = DateTime.MinValue;
@@ -77,9 +78,10 @@ public class Cloud
         Problem = null;
         jobs = new BlockingCollection<Action>();
         int mine = ++run;
-        var todo = jobs;
+        var todo = jobs; var before = worker;
         new Thread(() => Listen(mine)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
-        new Thread(() => Work(mine, todo)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+        worker = new Thread(() => { if (before != null) before.Join(); Work(mine, todo); }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }; // a goodbye still on its way must not arrive after the hello
+        worker.Start();
     }
 
     // Says goodbye and ends the connection. Waits for that no longer than a moment.
@@ -87,7 +89,7 @@ public class Cloud
     {
         if (jobs == null) return;
         var bye = new ManualResetEvent(false);
-        jobs.Add(() => { try { if (connected) { status = "off"; Tell(Close(), false); } } finally { bye.Set(); } });
+        jobs.Add(() => { try { if (connected) Tell(Close(), "off"); } finally { bye.Set(); } });
         bye.WaitOne(1500);
         run++;
         jobs.CompleteAdding(); jobs = null;
@@ -105,7 +107,7 @@ public class Cloud
         if (newCat.Length > 160) newCat = "";
         if (newName == name && newCat == cat && newStatus == status) return;
         name = newName; cat = newCat; status = newStatus;
-        Sure(() => Tell(Close(), false));
+        Sure(() => Tell(Close()));
     }
 
     public List<Friend> Friends()
@@ -150,7 +152,7 @@ public class Cloud
             Put("ok/" + id + "/" + friend, true);
             lock (gate) trusted.Add(friend);
             Delete("feed/" + id + "/ask/" + friend);
-            Tell(new[] { friend }, false);
+            Tell(new[] { friend });
             Changed();
         });
     }
@@ -209,7 +211,7 @@ public class Cloud
             {
                 if (job != null) job();
                 else if (connected && unsent.TryDequeue(out job)) job();
-                else if (connected && (DateTime.UtcNow - beat).TotalSeconds >= BeatSeconds) { beat = DateTime.UtcNow; Tell(Close(), true); }
+                else if (connected && (DateTime.UtcNow - beat).TotalSeconds >= BeatSeconds) { beat = DateTime.UtcNow; Tell(Close()); }
             }
             catch (WebException e) { Trouble("send", e); }
             catch (IOException e) { Trouble("send", e); }
@@ -221,18 +223,14 @@ public class Cloud
 
     static readonly Dictionary<string, object> Stamp = new Dictionary<string, object> { { ".sv", "timestamp" } };
 
-    // Shows my cat to these friends, all in one request. beat: only that I am still here.
-    void Tell(string[] friends, bool beat)
+    // Shows my cat to these friends, all in one request. Every minute again in full: whatever went wrong before, it is right after that.
+    void Tell(string[] friends, string state = null)
     {
         if (friends.Length == 0) return;
-        Func<string, KeyValuePair<string, object>> line = f => beat
-            ? new KeyValuePair<string, object>(f + "/who/" + id + "/t", Stamp)
-            : new KeyValuePair<string, object>(f + "/who/" + id, new Dictionary<string, object> { { "n", name }, { "c", cat }, { "s", status }, { "t", Stamp } });
-        try { Request("PATCH", "feed", friends.Select(line).ToDictionary(x => x.Key, x => x.Value)); }
+        try { Request("PATCH", "feed", friends.ToDictionary(f => f + "/who/" + id, f => (object)new Dictionary<string, object> { { "n", name }, { "c", cat }, { "s", state ?? status }, { "t", Stamp } })); }
         catch (Denied)
         {
-            if (friends.Length > 1) { foreach (var f in friends) Tell(new[] { f }, beat); return; }
-            if (beat) { Tell(friends, false); return; } // refused as well when my cat never got there, so show it whole first
+            if (friends.Length > 1) { foreach (var f in friends) Tell(new[] { f }, state); return; }
             // this one no longer wants to see me
             lock (gate) { trusted.Remove(friends[0]); met.Remove(friends[0]); greeted.Remove(friends[0]); }
             Delete("ok/" + id + "/" + friends[0]);
@@ -319,7 +317,7 @@ public class Cloud
             left = met.Where(f => !who.ContainsKey(f)).ToArray(); // was a friend, took the cat back
             foreach (var f in left) { met.Remove(f); trusted.Remove(f); greeted.Remove(f); }
         }
-        if (fresh.Length > 0) Sure(() => Tell(fresh, false)); // they show up here: show up there
+        if (fresh.Length > 0) Sure(() => Tell(fresh)); // they show up here: show up there
         foreach (var f in left) { var gone = f; Sure(() => Delete("ok/" + id + "/" + gone)); }
         if (newFaces || left.Length > 0) Remember();
         foreach (var l in letters)

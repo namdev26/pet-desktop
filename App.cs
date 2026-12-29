@@ -154,9 +154,10 @@ abstract class Overlay : F.Form
     {
         get
         {
-            const int Topmost = 8, Transparent = 0x20, ToolWindow = 0x80, Layered = 0x80000, NoActivate = 0x08000000;
+            const int Topmost = 8, Transparent = 0x20, ToolWindow = 0x80, AppWindow = 0x40000, Layered = 0x80000, NoActivate = 0x08000000;
             var p = base.CreateParams;
             p.ExStyle |= Topmost | ToolWindow | Layered | NoActivate | (clickThrough ? Transparent : 0);
+            p.ExStyle &= ~AppWindow; // Windows Forms adds it, and then every cat and every bubble has a button in the taskbar
             return p;
         }
     }
@@ -896,6 +897,7 @@ static class Program
         Updater.Start();
         // looks for a new version by itself only for those who are online anyway
         bool told = false;
+        Updater.Blocked = why => app.Dispatcher.BeginInvoke(new Action(() => MessageBox.Show("Windows không cho ghi vào thư mục đang để app:\n" + Path.GetDirectoryName(typeof(Program).Assembly.Location) + "\n\nBấm Tắt hẳn, chuyển MeoCung.exe sang thư mục khác (ví dụ Downloads), mở lại rồi bấm Cập nhật. Mèo và bạn bè vẫn còn nguyên.\n\n" + why, "Mèo cưng")));
         Updater.Changed = () => app.Dispatcher.BeginInvoke(new Action(() =>
         {
             manager.Sync();
