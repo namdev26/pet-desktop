@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+// The hours of the working day, what the cats say then, and the user's own reminders.
+class Planner : Window
+{
+    static readonly Brush Bad = Manager.Paint("#FFD9D6");
+    readonly TextBox[] times = new TextBox[4];
+    readonly TextBox payday;
+    readonly StackPanel list = new StackPanel();
+
+    public Planner()
+    {
+        Title = "Giờ giấc và lời nhắc"; FontFamily = new FontFamily("Segoe UI"); Background = Manager.Paint("#FFFBF3");
+        SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        var all = new StackPanel { Margin = new Thickness(22) };
+        var office = Scenes.Office;
+
+        all.Children.Add(Head("Giờ làm", "Từ thứ 2 đến thứ 6. Để trống câu nhắn thì mèo tự nói."));
+        string[] names = { "Vào làm", "Ăn trưa", "Vào chiều", "Đi về" };
+        string[] now = { Office.Show(office.Start), Office.Show(office.Lunch), Office.Show(office.Afternoon), Office.Show(office.End) };
+        payday = Box(office.Payday.ToString(), 58, "Ngày lương", 2);
+        for (int i = 0; i < 4; i++)
+        {
+            int k = i;
+            times[i] = Box(now[i], 58, names[i], 5);
+            times[i].TextChanged += delegate { SaveHours(); };
+            var note = Box(office.Notes[i], 330, "Câu mèo nói lúc " + names[i], 120);
+            note.TextChanged += delegate { office.Notes[k] = note.Text.Trim(); Program.SaveNotes(); };
+            all.Children.Add(Row(Label(names[i]), times[i], note, Try(() => note.Text.Trim() != "" ? note.Text.Trim() : Office.Line(k == 1 ? Scene.Lunch : k == 3 ? Scene.Home : k == 2 ? Scene.Yawns : Scene.Monday, new Random()))));
+        }
+        payday.TextChanged += delegate { SaveHours(); };
+        all.Children.Add(Row(Label("Ngày lương"), payday));
+
+        all.Children.Add(Head("Lời nhắc của riêng m", "Tới giờ mèo cầm bảng nhắc chạy tới, bấm vào bảng mới tắt. Lúc đó m đi vắng thì về nó nhắc."));
+        foreach (var r in office.Reminders) list.Children.Add(MakeRow(r));
+        all.Children.Add(list);
+        var add = Manager.Press(Manager.Text("+ Thêm lời nhắc", 14, true), Manager.Yellow, "Thêm lời nhắc", () =>
+        {
+            var t = DateTime.Now.AddMinutes(30);
+            var r = new Reminder { At = new TimeSpan(t.Hour, t.Minute / 5 * 5, 0), Text = "" };
+            office.Reminders.Add(r);
+            var row = MakeRow(r);
+            list.Children.Add(row);
+            row.Loaded += delegate { ((StackPanel)row).Children.OfType<TextBox>().Last().Focus(); };
+        });
+        add.Padding = new Thickness(18, 7, 18, 7); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 10, 0, 0);
+        all.Children.Add(add);
+        Content = new ScrollViewer { Content = all, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = SystemParameters.WorkArea.Height - 80 };
+    }
+
+    void SaveHours()
+    {
+        bool good = Scenes.Office.SetHours(times[0].Text, times[1].Text, times[2].Text, times[3].Text, payday.Text);
+        foreach (var b in times.Concat(new[] { payday })) b.Background = good ? Brushes.White : Bad; // red until the hours make sense, the old ones stay
+        if (good) Program.SaveOffice();
+    }
+
+    FrameworkElement MakeRow(Reminder r)
+    {
+        var time = Box(Office.Show(r.At), 58, "Giờ nhắc", 5);
+        var text = Box(r.Text, 330, "Nội dung nhắc", 120);
+        var weekend = new CheckBox { Content = Manager.Text("cả T7, CN", 13, false), IsChecked = r.Everyday, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        time.TextChanged += delegate
+        {
+            TimeSpan t;
+            bool good = Office.Time(time.Text, out t);
+            time.Background = good ? Brushes.White : Bad;
+            if (!good) return;
+            r.Move(t, DateTime.Now);
+            Program.SaveNotes();
+        };
+        text.TextChanged += delegate { r.Text = text.Text.Trim(); Program.SaveNotes(); };
+        weekend.Click += delegate { r.Everyday = weekend.IsChecked == true; Program.SaveNotes(); };
+        FrameworkElement row = null;
+        var drop = Small("Xoá", "Xoá lời nhắc", () => { Scenes.Office.Reminders.Remove(r); list.Children.Remove(row); Program.SaveNotes(); });
+        return row = Row(time, text, weekend, Try(() => text.Text.Trim()), drop);
+    }
+
+    static FrameworkElement Row(params UIElement[] parts)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
+        foreach (var p in parts) row.Children.Add(p);
+        return row;
+    }
+    static UIElement Head(string title, string hint)
+    {
+        var h = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
+        var a = Manager.Text(title, 17, true); var b = Manager.Text(hint, 12.5, false);
+        a.HorizontalAlignment = b.HorizontalAlignment = HorizontalAlignment.Left;
+        h.Children.Add(a); h.Children.Add(b);
+        return h;
+    }
+    static TextBlock Label(string s) { var t = Manager.Text(s, 14, false); t.Width = 84; return t; }
+    static TextBox Box(string value, double width, string name, int longest)
+    {
+        var b = new TextBox { Text = value, Width = width, MaxLength = longest, FontSize = 14, Padding = new Thickness(5, 4, 5, 4), Margin = new Thickness(0, 0, 10, 0), Foreground = Manager.Ink, TextAlignment = width < 100 ? TextAlignment.Center : TextAlignment.Left };
+        AutomationProperties.SetName(b, name);
+        return b;
+    }
+    static Button Small(string label, string name, Action act)
+    {
+        var b = Manager.Press(Manager.Text(label, 12.5, true), Brushes.White, name, act);
+        b.Padding = new Thickness(10, 3, 10, 3); b.Margin = new Thickness(0, 0, 6, 0);
+        return b;
+    }
+    static Button Try(Func<string> words) { return Small("Thử", "Thử xem mèo nói", () => { if (words() != "") Scenes.Remind(words()); }); }
+}

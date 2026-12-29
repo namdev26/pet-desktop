@@ -1,0 +1,59 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "$code.matches(/^[A-Z0-9]{6}$/)"
+      }
+    },
+    "ok": {
+      "$me": {
+        ".read": "auth != null && auth.uid === $me",
+        "$friend": {
+          ".write": "auth != null && auth.uid === $me",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "feed": {
+      "$me": {
+        ".read": "auth != null && auth.uid === $me",
+        "who": {
+          "$f": {
+            ".write": "auth != null && ((auth.uid === $f && (root.child('ok/' + $me + '/' + $f).val() === true || !newData.exists())) || (auth.uid === $me && !newData.exists()))",
+            ".validate": "newData.hasChildren(['n', 'c', 's', 't'])",
+            "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+            "c": { ".validate": "newData.isString() && newData.val().length <= 160" },
+            "s": { ".validate": "newData.isString() && newData.val().matches(/^(on|away|meet|lunch|home|off)$/)" },
+            "t": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "ask": {
+          "$f": {
+            ".write": "auth != null && (auth.uid === $f || (auth.uid === $me && !newData.exists()))",
+            ".validate": "newData.hasChildren(['n', 'c', 't'])",
+            "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+            "c": { ".validate": "newData.isString() && newData.val().length <= 160" },
+            "t": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "in": {
+          "$id": {
+            ".write": "auth != null && ((auth.uid === $me && !newData.exists()) || (!data.exists() && newData.child('f').val() === auth.uid && root.child('ok/' + $me + '/' + auth.uid).val() === true))",
+            ".validate": "newData.hasChildren(['f', 'k', 't'])",
+            "f": { ".validate": "newData.isString()" },
+            "k": { ".validate": "newData.isString() && newData.val().matches(/^(pet|fish|poke|note)$/)" },
+            "x": { ".validate": "newData.isString() && newData.val().length <= 120" },
+            "t": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

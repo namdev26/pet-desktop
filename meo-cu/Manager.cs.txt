@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+
+// The window behind the desktop shortcut: one card per breed, click to switch it on or off, - and + for how many.
+class Manager : Window
+{
+    class Portrait : FrameworkElement
+    {
+        public Coat Coat; public bool On; public Rig Rig;
+        protected override void OnRender(DrawingContext dc)
+        {
+            dc.PushOpacity(On ? 1 : .5);
+            dc.PushTransform(new ScaleTransform(.75, .75));
+            Rig.Draw(dc, Coat, false);
+            dc.Pop(); dc.Pop();
+        }
+    }
+
+    class Card { public Button Cat, Less, More; public Portrait Portrait; public TextBlock Count, State; public double Waited; }
+    int turn;
+
+    static readonly Style Flat = (Style)XamlReader.Parse(@"
+<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
+  <Setter Property='Cursor' Value='Hand'/><Setter Property='BorderThickness' Value='2.5'/>
+  <Setter Property='Foreground' Value='#2F3654'/><Setter Property='BorderBrush' Value='#2F3654'/><Setter Property='Background' Value='White'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
+    <Border x:Name='b' CornerRadius='14' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' Padding='{TemplateBinding Padding}'>
+      <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+    <ControlTemplate.Triggers>
+      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='.85'/></Trigger>
+      <Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='.35'/></Trigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>");
+
+    public static readonly Brush Ink = Paint("#2F3654"), Yellow = Paint("#FFD35C"), Sky = Paint("#E3F3FB"), Grey = Paint("#ECEEF2");
+    public volatile bool Showing = true;
+    readonly List<Card> cards = new List<Card>();
+    readonly Button hide, wool, crate;
+
+    public static Brush Paint(string c) { return new SolidColorBrush(Art.C(c)); }
+    public static TextBlock Text(string s, double size, bool bold)
+    {
+        return new TextBlock { Text = s, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    }
+    public static Button Press(object content, Brush back, string name, Action act)
+    {
+        var b = new Button { Style = Flat, Content = content, Background = back };
+        AutomationProperties.SetName(b, name);
+        b.Click += delegate { act(); };
+        return b;
+    }
+
+    static CheckBox Choice(string label, bool on, string hint)
+    {
+        return new CheckBox { Content = Text(label, 14, true), IsChecked = on, ToolTip = hint, Margin = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Hand };
+    }
+
+    public Manager()
+    {
+        Title = "Mèo cưng"; FontFamily = new FontFamily("Segoe UI"); Background = Paint("#FFFBF3");
+        SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.CanMinimize;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        for (int i = 0; i < Art.Coats.Length; i++) row.Children.Add(MakeCard(i));
+
+        hide = Press(Text("", 14, true), Brushes.White, "Giấu hoặc hiện mèo", Program.ToggleHidden);
+        wool = Press(Text("", 14, true), Yellow, "Thả hoặc cất cuộn len", () => Program.Toggle(Kind.Ball));
+        crate = Press(Text("", 14, true), Yellow, "Đặt hoặc cất thùng giấy", () => Program.Toggle(Kind.Box));
+        var fish = Press(Text("Thả cá", 14, true), Yellow, "Thả cá", Program.DropFish);
+        var toys = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+        foreach (var b in new[] { fish, wool, crate }) { b.Margin = new Thickness(5, 0, 5, 0); toys.Children.Add(b); }
+        var quit = Press(Text("Tắt hẳn", 14, true), Brushes.White, "Tắt hẳn", Program.Quit);
+        fish.Padding = wool.Padding = crate.Padding = hide.Padding = quit.Padding = new Thickness(18, 7, 18, 7);
+        hide.Margin = quit.Margin = new Thickness(5, 0, 5, 0);
+        var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+        bottom.Children.Add(hide); bottom.Children.Add(quit);
+
+        var percent = Text("", 14, true);
+        percent.Width = 50; percent.TextAlignment = TextAlignment.Right;
+        var size = new Slider { Minimum = Herd.Smallest, Maximum = Herd.Biggest, TickFrequency = 5, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true, SmallChange = 5, LargeChange = 5, Width = 300, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(size, "Cỡ mèo");
+        size.Value = Math.Round(Brain.Size * 100);
+        percent.Text = size.Value + "%";
+        size.ValueChanged += delegate { percent.Text = size.Value + "%"; Program.SetSize((int)size.Value); };
+        var sizes = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 20, 0, 0) };
+        foreach (var e in new UIElement[] { Text("Cỡ mèo", 14, true), size, percent }) sizes.Children.Add(e);
+
+        var tease = Choice("Trêu khi t nhắn tin", Program.Chat.Teasing, "Mèo chỉ biết là đang gõ trong app chat, không biết gõ gì.");
+        var repeat = Choice("Nghe lén và nhại câu chat", Program.Chat.Reading, "Mèo đọc ô đang gõ trong app chat (Telegram, Zalo, Messenger...), trừ ô mật khẩu, và tin mới trong lịch sử Claude Code trên máy này. Không lưu, không gửi đi đâu.");
+        RoutedEventHandler changed = delegate { Program.SetChat(tease.IsChecked == true, repeat.IsChecked == true); };
+        tease.Click += changed; repeat.Click += changed;
+        var chat = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
+        chat.Children.Add(tease); chat.Children.Add(repeat);
+
+        var hours = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+        var office = Choice("Chế độ văn phòng", Scenes.Office.On, "Mèo canh giờ ăn trưa, giờ về, ngày lương, nhắc đứng dậy, trốn khi họp... Mèo xem giờ, tên cửa sổ đang mở và mic hay camera có đang được dùng không.");
+        office.Click += delegate { Scenes.Office.On = office.IsChecked == true; Program.SaveOffice(); };
+        hours.Children.Add(office);
+        var plan = Press(Text("Giờ giấc và lời nhắc...", 13, true), Brushes.White, "Giờ giấc và lời nhắc", Program.ShowPlanner);
+        plan.Padding = new Thickness(14, 4, 14, 4);
+        hours.Children.Add(plan);
+
+        var title = Text("Bấm vào mèo để bật hoặc tắt", 20, true);
+        var note = Text("Bấm + để thêm, − để bớt. Đóng bảng này thì mèo vẫn chơi tiếp.", 13, false);
+        note.Margin = new Thickness(0, 4, 0, 16);
+        var all = new StackPanel { Margin = new Thickness(22) };
+        foreach (var e in new UIElement[] { title, note, row, sizes, chat, hours, toys, bottom }) all.Children.Add(e);
+        Content = all;
+
+        Closing += (s, e) => { e.Cancel = true; Hide(); };
+        Sync();
+    }
+
+    UIElement MakeCard(int i)
+    {
+        var c = new Card { Portrait = new Portrait { Coat = Art.Coats[i], Width = Art.W * .75, Height = Art.H * .75, Rig = new Rig(i * 1.3) } };
+        string name = Art.Coats[i].Name;
+        var face = new StackPanel();
+        face.Children.Add(c.Portrait);
+        face.Children.Add(Text(name, 17, true));
+        face.Children.Add(c.State = Text("", 12, false));
+        c.Cat = Press(face, Sky, name, () => Program.SetCount(i, Program.Counts[i] > 0 ? 0 : 1));
+        c.Cat.Padding = new Thickness(6, 0, 6, 10);
+        c.Less = Press(Text("−", 18, true), Brushes.White, "Bớt " + name, () => Program.SetCount(i, Program.Counts[i] - 1));
+        c.More = Press(Text("+", 18, true), Yellow, "Thêm " + name, () => Program.SetCount(i, Program.Counts[i] + 1));
+        c.Less.Width = c.More.Width = 42; c.Less.Height = c.More.Height = 34;
+        c.Count = Text("", 18, true); c.Count.Width = 44; c.Count.TextAlignment = TextAlignment.Center;
+        var many = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+        many.Children.Add(c.Less); many.Children.Add(c.Count); many.Children.Add(c.More);
+        var card = new StackPanel { Margin = new Thickness(6, 0, 6, 0) };
+        card.Children.Add(c.Cat); card.Children.Add(many);
+        cards.Add(c);
+        return card;
+    }
+
+    public void Sync()
+    {
+        for (int i = 0; i < cards.Count; i++)
+        {
+            var c = cards[i]; int n = Program.Counts[i];
+            c.Portrait.On = n > 0;
+            c.Portrait.InvalidateVisual();
+            c.Cat.Background = n > 0 ? Sky : Grey;
+            c.State.Text = n > 0 ? "Đang bật" : "Đang tắt";
+            AutomationProperties.SetItemStatus(c.Cat, c.State.Text);
+            c.Count.Text = n.ToString();
+            c.Less.IsEnabled = n > 0;
+            c.More.IsEnabled = n < Herd.Max;
+        }
+        ((TextBlock)wool.Content).Text = Program.BallText;
+        ((TextBlock)crate.Content).Text = Program.BoxText;
+        ((TextBlock)hide.Content).Text = Program.Hidden ? "Hiện mèo" : "Giấu mèo";
+    }
+
+    public void Tick(double dt)
+    {
+        Showing = IsVisible && WindowState != WindowState.Minimized;
+        if (!Showing || !IsActive) return; // the portraits hold still while you work in another window
+        turn++;
+        for (int i = 0; i < cards.Count; i++)
+        {
+            // the one under the mouse moves, the others only stir now and then
+            var c = cards[i];
+            c.Waited += dt;
+            if (!c.Cat.IsMouseOver && (turn + i) % 6 != 0) continue;
+            double passed = c.Waited; c.Waited = 0;
+            var look = System.Windows.Input.Mouse.GetPosition(c.Portrait) - new Point(Art.W * .375, 75);
+            c.Portrait.Rig.Update(passed, !c.Portrait.On ? Mood.Sleep : c.Cat.IsMouseOver ? Mood.Happy : Mood.Sit, 0, 0, 0, false, look);
+            c.Portrait.InvalidateVisual();
+        }
+    }
+}

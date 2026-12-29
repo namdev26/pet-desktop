@@ -1,0 +1,457 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using F = System.Windows.Forms;
+
+// The cats of friends on this screen, and what goes back and forth between the friends.
+static class Guests
+{
+    const int Most = 10; // on the screen at once, to stay smooth
+
+    class Guest { public CatWindow Window; public string Id, Line, Name, Status; public double LeavingSince = -1; }
+
+    public static Cloud Cloud;
+    public static bool Online, Quiet, Mute; // Quiet: friends see only online or offline. Mute: no meow, no purr
+    public static string MyName = "", MyCat = "";
+    public static readonly HashSet<string> Unpinned = new HashSet<string>(); // friends whose cat should not run about here
+    public static Action Changed = delegate { }; // for the page
+    public static DateTime WentHome = DateTime.MinValue;
+
+    static readonly List<Guest> guests = new List<Guest>();
+    static readonly Random rnd = new Random();
+    static readonly Dictionary<string, double> sent = new Dictionary<string, double>();
+
+    public static IEnumerable<CatWindow> Windows { get { return guests.Select(g => g.Window); } }
+
+    // ---- settings ----
+
+    public static void Load(string settings, string secret)
+    {
+        foreach (var line in settings.Split('\n'))
+        {
+            int i = line.IndexOf(' '); if (i < 0) continue;
+            string key = line.Substring(0, i), value = line.Substring(i + 1).Trim();
+            if (key == "online") Online = value == "1";
+            if (key == "quiet") Quiet = value == "1";
+            if (key == "mute") Mute = value == "1";
+            if (key == "name") MyName = value;
+            if (key == "cat") MyCat = value;
+            if (key == "hide") foreach (var id in value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) Unpinned.Add(id);
+        }
+        string open = "";
+        try { if (secret != "") open = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(secret), null, DataProtectionScope.CurrentUser)); }
+        catch (CryptographicException e) { Trouble.Note("identity", e); } // from another computer or user: start as someone new
+        catch (FormatException e) { Trouble.Note("identity", e); }
+
+        var ui = Dispatcher.CurrentDispatcher;
+        Cloud = new Cloud(open)
+        {
+            Keep = s => Program.SaveFriendSecret(Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser))),
+            Changed = () => ui.BeginInvoke(new Action(() => { Sync(); Changed(); })),
+            Arrived = l => ui.BeginInvoke(new Action(() => Open(l))),
+            Trouble = (where, e) => { if (!(e is System.Net.WebException)) Trouble.Note("friends " + where, e); },
+        };
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        t.Tick += delegate { if (Online) Tell(); if (Online || guests.Count > 0) Sync(); }; // offline: until the last guest has left
+        t.Start();
+        if (Online && Cloud.Ready) { Tell(); Cloud.Start(); }
+    }
+
+    public static void Save()
+    {
+        Program.SaveFriendSettings(string.Join("\n", "online " + (Online ? 1 : 0), "quiet " + (Quiet ? 1 : 0), "mute " + (Mute ? 1 : 0), "name " + MyName.Replace('\n', ' '), "cat " + MyCat.Replace('\n', ' '), "hide " + string.Join(" ", Unpinned)));
+        if (Online) Tell();
+        Sync();
+    }
+
+    public static void Pin(IEnumerable<string> ids, bool show)
+    {
+        foreach (var id in ids) if (show) Unpinned.Remove(id); else Unpinned.Add(id);
+        Save(); Changed();
+    }
+
+    public static void Switch(bool on)
+    {
+        Online = on;
+        if (on) { Tell(); Cloud.Start(); } else Cloud.Stop();
+        Save();
+        Changed();
+    }
+
+    public static Coat MyCoat { get { return Program.Coats.FirstOrDefault(c => c.Name == MyCat) ?? Program.Coats[0]; } }
+
+    static void Tell() { Cloud.Publish(MyName == "" ? "Bạn" : MyName, MyCoat.Save(1), Status()); }
+
+    static string Status()
+    {
+        if (Quiet) return "on";
+        if (Scenes.Meeting) return "meet";
+        var now = DateTime.Now;
+        if (now - WentHome < TimeSpan.FromMinutes(15)) return "home";
+        var o = Scenes.Office;
+        if (Scenes.Idle > 120 && o.On && now.TimeOfDay >= o.Lunch && now.TimeOfDay < o.Afternoon) return "lunch";
+        return Scenes.Idle > 300 ? "away" : "on";
+    }
+
+    // ---- their cats here ----
+
+    public static bool Alive(Friend f) { return f.Status != "off" && Cloud.Now - f.Seen < Cloud.GoneAfter; }
+
+    static void Sync()
+    {
+        var want = Online && Cloud.Connected ? Cloud.Friends().Where(f => Alive(f) && !Unpinned.Contains(f.Id)).Take(Most).ToList() : new List<Friend>();
+        // while the line is down for a moment the cats stay
+        if (Online && !Cloud.Connected && Cloud.Problem != null) return;
+
+        foreach (var g in guests.Where(g => want.All(f => f.Id != g.Id)).ToList())
+        {
+            if (Unpinned.Contains(g.Id)) { Remove(g); continue; } // unticked: at once, like the own cats
+            if (g.LeavingSince < 0) { g.LeavingSince = Program.Now; Scenes.HandOver(g.Window.Mind); g.Window.Mind.Hold = null; g.Window.Mind.Leave(Edge(g.Window.Mind.X), "Bái bai~"); }
+            if (g.Window.Mind.Out || Program.Now - g.LeavingSince > 12 || Program.Away) Remove(g);
+        }
+        foreach (var f in want)
+        {
+            var g = guests.FirstOrDefault(x => x.Id == f.Id);
+            if (g != null && g.LeavingSince >= 0) { Remove(g); g = null; }
+            if (g == null) g = Welcome(f);
+            if (g.Line != f.Cat || g.Name != f.Name) { g.Window.Coat.Become(ToCoat(f)); g.Line = f.Cat; g.Name = f.Name; }
+            if (g.Status != f.Status) { Act(g, f.Status); g.Status = f.Status; }
+        }
+    }
+
+    static Coat ToCoat(Friend f)
+    {
+        int n;
+        var c = Coat.Load(f.Cat, out n) ?? new Coat("?", Fur.Plain, "#FFFFFF");
+        c.Name = f.Name;
+        return c;
+    }
+
+    static Guest Welcome(Friend f)
+    {
+        var a = F.Screen.FromPoint(F.Cursor.Position).WorkingArea;
+        double x = (a.X + a.Width * (.1 + .8 * rnd.NextDouble())) / Program.Scale;
+        var w = new CatWindow(ToCoat(f), new Brain(x, a.Y / Program.Scale - 80, new Random(rnd.Next()))) { Friend = f.Id };
+        var g = new Guest { Window = w, Id = f.Id, Line = f.Cat, Name = f.Name };
+        guests.Add(g);
+        Brain.Cats.Add(w.Mind);
+        if (!Program.Away) w.Show();
+        if (f.Status == "on") w.Mind.Say(f.Name + " tới chơi nè!", 1);
+        return g;
+    }
+
+    static void Remove(Guest g)
+    {
+        Scenes.HandOver(g.Window.Mind);
+        g.Window.Mind.Drop();
+        guests.Remove(g); Brain.Cats.Remove(g.Window.Mind);
+        g.Window.Quiet(); g.Window.Close();
+    }
+
+    static double Edge(double x)
+    {
+        double left = Program.World.Floors.Min(f => f.X1), right = Program.World.Floors.Max(f => f.X2);
+        return x - left < right - x ? left + Brain.Margin : right - Brain.Margin;
+    }
+
+    static void Act(Guest g, string status)
+    {
+        var m = g.Window.Mind;
+        bool gone = status == "lunch" || status == "home";
+        m.Hold = status == "away" ? Mood.Sleep : status == "meet" ? Mood.Sit : (Mood?)null;
+        m.Wear = status == "meet" ? Prop.Headset : gone ? Prop.Backpack : Prop.None;
+        if (gone) { m.StopLeaving(); m.Leave(Edge(m.X), status == "lunch" ? g.Name + " đi ăn nha~" : g.Name + " về nha, bái bai!"); return; }
+        if (m.Out) { var s = F.Screen.PrimaryScreen.WorkingArea; m.Return((s.X + s.Width * rnd.NextDouble()) / Program.Scale, s.Y / Program.Scale - 80); m.Wear = status == "meet" ? Prop.Headset : Prop.None; if (!Program.Away) g.Window.Show(); }
+        else m.StopLeaving();
+        m.Stir();
+    }
+
+    // ---- back and forth ----
+
+    // false when it was too soon after the last one
+    public static bool Send(string id, string kind, string text = null)
+    {
+        double last;
+        if (kind != "note" && sent.TryGetValue(id + kind, out last) && Program.Now - last < 1.5) return false;
+        sent[id + kind] = Program.Now;
+        Cloud.Send(id, kind, text);
+        return true;
+    }
+
+    static void Open(Letter l)
+    {
+        var f = Cloud.Friends().FirstOrDefault(x => x.Id == l.From);
+        if (f == null) return;
+        var guest = guests.FirstOrDefault(g => g.Id == l.From && g.LeavingSince < 0);
+        if (l.Kind == "note")
+        {
+            if (string.IsNullOrWhiteSpace(l.Text)) return;
+            var at = new DateTime(1970, 1, 1).AddMilliseconds(l.At).ToLocalTime();
+            Voice.Meow();
+            Scenes.Remind(new Note { Text = l.Text.Trim(), Time = Office.Show(at.TimeOfDay), Who = f.Name }, guest == null ? null : guest.Window.Mind);
+            return;
+        }
+        if (Program.Away) return;
+        if (l.Kind == "poke" && guest != null && guest.Window.Mind.Free) { guest.Window.Raise(); guest.Window.Mind.MockAt(Program.ChatSpot(), Mimic.Pick(rnd, "Ê ê!", "Hú!", "Làm gì đó?", "Chọc nè!", "Rảnh hông?", "É é é~")); return; }
+        var mine = Program.cats.FirstOrDefault(c => c.Coat == MyCoat && c.Mind.Free) ?? Program.cats.FirstOrDefault(c => c.Mind.Free);
+        if (l.Kind == "fish") Program.DropFish();
+        if (mine == null) return;
+        if (l.Kind == "pet") { mine.Mind.Stay(Mood.Happy, 3, null); Voice.Purr(); }
+        mine.Mind.Tell(f.Name + (l.Kind == "pet" ? " vuốt nè~" : l.Kind == "fish" ? " cho cá nè!" : " chọc nè!"), 6);
+    }
+
+    public static void Menu(string id)
+    {
+        var f = Cloud.Friends().FirstOrDefault(x => x.Id == id);
+        if (f == null) return;
+        var m = new F.ContextMenuStrip();
+        m.Items.Add("Nhắn " + f.Name + "...").Click += delegate { new Write(id, f.Name).Show(); };
+        m.Items.Add("Cho cá").Click += delegate { Send(id, "fish"); };
+        m.Items.Add("Chọc").Click += delegate { Send(id, "poke"); };
+        m.Items.Add("Ẩn mèo này").Click += delegate { Pin(new[] { id }, false); };
+        Program.Popup(m);
+    }
+}
+
+// The sounds of the cats. Silent in a meeting. The meow is made here.
+// The purr is a real cat: "Whiskers' purr edit" by Adam Cuerden, edited by X!, Wikimedia Commons, public domain.
+static class Voice
+{
+    const int Rate = 22050;
+    static readonly Random rnd = new Random();
+    static System.Media.SoundPlayer player;
+    static double meowed = -10, purred = -10;
+
+    // several messages at once: one meow
+    public static void Meow() { if (Program.Now - meowed < 2 || !Play(() => new MemoryStream(MeowWave(.94 + .14 * rnd.NextDouble())))) return; meowed = Program.Now; }
+    // stroked again while it purrs: it just goes on, and it does not talk over a meow
+    public static void Purr() { if (Program.Now - purred < 3.1 || Program.Now - meowed < .7 || !Play(() => typeof(Voice).Assembly.GetManifestResourceStream("gru.wav"))) return; purred = Program.Now; }
+
+    static bool Play(Func<Stream> wave)
+    {
+        if (Guests.Mute || Scenes.Meeting) return false;
+        if (player != null) player.Dispose();
+        player = new System.Media.SoundPlayer(wave());
+        player.Play(); // on a thread of its own
+        return true;
+    }
+
+    static double Mix(double t, params double[] v) // t, value, t, value ... smooth in between
+    {
+        int i = 2; while (i < v.Length - 2 && t > v[i]) i += 2;
+        double k = Math.Max(0, Math.Min(1, (t - v[i - 2]) / (v[i] - v[i - 2])));
+        return v[i - 1] + (v[i + 1] - v[i - 1]) * k * k * (3 - 2 * k);
+    }
+
+    // a tone that rises and falls, shaped by a mouth that opens and closes (m-ia-ao)
+    public static byte[] MeowWave(double pitch)
+    {
+        const int rate = Rate;
+        int n = (int)(rate * .62);
+        var sound = new double[n];
+        double turn = 0;
+        for (int i = 0; i < n; i++)
+        {
+            double t = i / (double)n;
+            double f = pitch * Mix(t, 0, 560, .3, 830, .55, 800, 1, 500) * (1 + .012 * Math.Sin(2 * Math.PI * 7 * i / rate));
+            turn += f / rate;
+            double open = Mix(t, 0, .12, .28, 1, .6, .9, 1, .15);
+            double f1 = Mix(t, 0, 450, .3, 1050, .6, 1000, 1, 520), f2 = Mix(t, 0, 1500, .25, 2700, .5, 2000, 1, 1000);
+            double v = 0;
+            for (int k = 1; k <= 11 && k * f < rate * .45; k++)
+            {
+                double h = k * f, a = (h - f1) / 380, b = (h - f2) / 480;
+                v += Math.Sin(2 * Math.PI * k * turn) * ((k == 1 ? .45 : 0) + open * (Math.Exp(-a * a) + .55 * Math.Exp(-b * b) + .05 / k));
+            }
+            sound[i] = v * Mix(t, 0, 0, .14, .8, .4, 1, .65, .75, 1, 0);
+        }
+        return File(sound, .4); // not too loud for an office
+    }
+
+    static byte[] File(double[] sound, double loud)
+    {
+        const int rate = Rate; int n = sound.Length;
+        double top = sound.Max(x => Math.Abs(x));
+        var m = new MemoryStream(); var w = new BinaryWriter(m);
+        w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + n * 2); w.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)1);
+        w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16); w.Write(Encoding.ASCII.GetBytes("data")); w.Write(n * 2);
+        foreach (var v in sound) w.Write((short)(v / top * 32767 * loud));
+        return m.ToArray();
+    }
+}
+
+// A line to write to a friend.
+class Write : Window
+{
+    public Write(string id, string name)
+    {
+        Title = "Nhắn " + name; FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); Background = Manager.Cream;
+        Resources.MergedDictionaries.Add(Manager.Look);
+        SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
+        var box = new TextBox { Width = 330, MaxLength = 120, FontSize = 15 };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Lời nhắn");
+        Action send = () => { if (box.Text.Trim() == "") return; Guests.Send(id, "note", box.Text.Trim()); Close(); };
+        var go = Manager.Press(Manager.Text("Gửi", 14, true), Manager.Yellow, "Gửi", send);
+        go.Padding = new Thickness(18, 6, 18, 6); go.Margin = new Thickness(8, 0, 0, 0);
+        box.KeyDown += (s, e) => { if (e.Key == Key.Enter) send(); if (e.Key == Key.Escape) Close(); };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16) };
+        row.Children.Add(box); row.Children.Add(go);
+        Content = row;
+        Loaded += delegate { Activate(); box.Focus(); };
+    }
+}
+
+// The page: who I am, my code, and the friends.
+class FriendsPage
+{
+    public static UIElement Make() { return new FriendsPage().page; }
+
+    readonly StackPanel page = Manager.Page("Bạn bè");
+    readonly StackPanel online = new StackPanel(), asking = new StackPanel(), friends = new StackPanel();
+    readonly WrapPanel picks = new WrapPanel { Margin = new Thickness(-3, 6, -3, 0) };
+    readonly TextBlock code = Manager.Text("", 24, true), note = Manager.Hint("");
+    string drawn;
+
+    FriendsPage()
+    {
+        var on = Manager.Switch("Online", Cloud.Ready ? "" : "Chưa nối server", "Bạn bè thấy mèo, tên và trạng thái của bạn: online, đi vắng, đang họp, đi ăn, đi về. Không gửi câu chat, tên app hay lời nhắc riêng. Người giữ server xem được lời nhắn. Tắt đi thì app không dùng mạng.", Guests.Online, Guests.Switch);
+        on.IsEnabled = Cloud.Ready;
+        page.Children.Add(Manager.Group(on));
+        page.Children.Add(asking);
+        page.Children.Add(friends);
+
+        var me = new StackPanel();
+        var row = new DockPanel();
+        var label = Manager.Text("Tên bạn", 15, true); label.Margin = new Thickness(0, 0, 14, 0);
+        var name = new TextBox { Text = Guests.MyName, MaxLength = 12 };
+        System.Windows.Automation.AutomationProperties.SetName(name, "Tên bạn");
+        name.TextChanged += delegate { Guests.MyName = name.Text.Trim(); Guests.Save(); };
+        row.Children.Add(label); row.Children.Add(name);
+        me.Children.Add(row); me.Children.Add(picks);
+        page.Children.Add(Manager.Group(me)); // can be set before going online
+
+        var mine = new DockPanel { LastChildFill = false };
+        var ml = Manager.Text("Mã của bạn", 15, true); ml.Margin = new Thickness(0, 0, 16, 0);
+        mine.Children.Add(ml); mine.Children.Add(code);
+        var copy = Button("Chép", Brushes_White, () => { if (Guests.Cloud.Code != null) try { Clipboard.SetText(Guests.Cloud.Code); note.Text = "Đã chép"; } catch (System.Runtime.InteropServices.COMException) { } });
+        DockPanel.SetDock(copy, Dock.Right); mine.Children.Add(copy);
+        var ask = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var box = new TextBox { MaxLength = 6, CharacterCasing = CharacterCasing.Upper, FontSize = 16 };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Mã của bạn bè");
+        Action go = () => Guests.Cloud.Ask(box.Text, wrong => page.Dispatcher.BeginInvoke(new Action(() => { note.Text = wrong ?? "Đã gửi, chờ đồng ý"; if (wrong == null) box.Text = ""; })));
+        box.KeyDown += (s, e) => { if (e.Key == Key.Enter) go(); };
+        var add = Button("Kết bạn", Manager.Yellow, go);
+        DockPanel.SetDock(add, Dock.Right); ask.Children.Add(add); ask.Children.Add(box);
+        note.Margin = new Thickness(2, 6, 0, 0);
+        var link = new StackPanel(); link.Children.Add(mine); link.Children.Add(ask); link.Children.Add(note);
+        online.Children.Add(Manager.Group(link));
+
+        online.Children.Add(Manager.Group(Manager.Switch("Ẩn trạng thái", "", "Bạn bè chỉ thấy online hoặc offline.", Guests.Quiet, q => { Guests.Quiet = q; Guests.Save(); })));
+        page.Children.Add(online);
+        page.IsVisibleChanged += delegate { drawn = null; Draw(); };
+        Guests.Changed += Draw;
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; // friends also go silent without a word
+        t.Tick += delegate { Draw(); };
+        t.Start();
+        Draw();
+    }
+
+    static System.Windows.Media.Brush Brushes_White { get { return System.Windows.Media.Brushes.White; } }
+    static Button Button(string label, System.Windows.Media.Brush back, Action act, string name = null)
+    {
+        var b = Manager.Press(Manager.Text(label, 13.5, true), back, name ?? label, act);
+        b.Padding = new Thickness(13, 6, 13, 6); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
+        return b;
+    }
+
+    static readonly Dictionary<string, string[]> Words = new Dictionary<string, string[]> { { "on", new[] { "online", "#6BBF7B" } }, { "away", new[] { "đi vắng", "#E8B84A" } }, { "meet", new[] { "đang họp", "#D9665E" } }, { "lunch", new[] { "đi ăn", "#E8963C" } }, { "home", new[] { "đã về", "#8E93A8" } }, { "off", new[] { "offline", "#C9BBA8" } } };
+
+    void Draw()
+    {
+        if (!page.IsVisible) return;
+        foreach (var part in new[] { asking, friends, online }) { part.IsEnabled = Guests.Online; part.Opacity = Guests.Online ? 1 : .45; }
+        var c = Guests.Cloud;
+        code.Text = c.Code ?? "······";
+        if (Guests.Online && !c.Connected) note.Text = c.Problem ?? "Đang kết nối..."; else if (note.Text == "Đang kết nối..." || note.Text.StartsWith("Mất mạng")) note.Text = "";
+        if (c.Waiting == 0 && note.Text.StartsWith("Đã gửi")) note.Text = "";
+        var all = c.Friends(); var ask = c.Asking();
+        // only draw anew what looks different, or a button would vanish under the mouse
+        string look = Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
+        if (look == drawn) return;
+        drawn = look;
+
+        picks.Children.Clear();
+        foreach (var coat in Program.Coats)
+        {
+            var mine = coat; bool chosen = coat == Guests.MyCoat;
+            var b = Manager.Press(new Portrait(.29) { Coat = coat, On = true, Rig = new Rig(2) }, chosen ? Manager.Lit : System.Windows.Media.Brushes.White, "Đại diện: " + coat.Name, () => { Guests.MyCat = mine.Name; Guests.Save(); Draw(); });
+            b.Margin = new Thickness(3); b.ToolTip = coat.Name;
+            if (chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
+            picks.Children.Add(b);
+        }
+
+        asking.Children.Clear();
+        foreach (var f in ask)
+        {
+            string id = f.Id;
+            asking.Children.Add(Manager.Group(Row(f, "muốn kết bạn", "#F0709A", true, Button("Đồng ý", Manager.Yellow, () => c.Accept(id), "Đồng ý " + f.Name), Button("Bỏ", System.Windows.Media.Brushes.White, () => c.Decline(id), "Bỏ " + f.Name)), 10));
+        }
+
+        friends.Children.Clear();
+        if (c.Waiting > 0) { var w = Manager.Hint("Đang chờ " + c.Waiting + " người đồng ý"); w.Margin = new Thickness(4, 0, 0, 10); friends.Children.Add(w); }
+        if (all.Count > 0)
+        {
+            var ids = all.Select(f => f.Id).ToArray();
+            var top = new DockPanel { LastChildFill = false, Margin = new Thickness(4, 0, 0, 10) };
+            top.Children.Add(Manager.Text("Hiện " + ids.Count(i => !Guests.Unpinned.Contains(i)) + "/" + ids.Length + " bạn", 15, true));
+            foreach (var b in new[] { Button("Ẩn hết", System.Windows.Media.Brushes.White, () => Guests.Pin(ids, false), "Ẩn hết mèo bạn bè"), Button("Hiện hết", Manager.Yellow, () => Guests.Pin(ids, true), "Hiện hết mèo bạn bè") }) { DockPanel.SetDock(b, Dock.Right); top.Children.Add(b); }
+            friends.Children.Add(top);
+        }
+        foreach (var f in all)
+        {
+            string id = f.Id, who = f.Name;
+            var state = Words[Guests.Alive(f) && Words.ContainsKey(f.Status) ? f.Status : "off"];
+            bool here = !Guests.Unpinned.Contains(id);
+            Button drop = null; bool sure = false;
+            drop = Button("Xoá", System.Windows.Media.Brushes.White, () => { if (!sure) { sure = true; ((TextBlock)drop.Content).Text = "Xoá thật?"; return; } c.Unfriend(id); }, "Xoá bạn " + who);
+            var tick = new CheckBox { Style = (Style)Manager.Look["Tick"], IsChecked = here, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-6, 0, 8, 0), ToolTip = "Hiện mèo của " + who };
+            System.Windows.Automation.AutomationProperties.SetName(tick, "Hiện mèo của " + who);
+            tick.Checked += delegate { Guests.Pin(new[] { id }, true); };
+            tick.Unchecked += delegate { Guests.Pin(new[] { id }, false); };
+            var row = Row(f, state[0], state[1], here,
+                Button("Nhắn", Manager.Yellow, () => new Write(id, who).Show(), "Nhắn " + who),
+                Button("Cá", System.Windows.Media.Brushes.White, () => Guests.Send(id, "fish"), "Cho cá " + who),
+                Button("Chọc", System.Windows.Media.Brushes.White, () => Guests.Send(id, "poke"), "Chọc " + who),
+                drop);
+            row.Children.Insert(0, tick);
+            var frame = Manager.Group(row, 10);
+            if (here) { frame.Background = Manager.Lit; frame.BorderBrush = Manager.Yellow; }
+            friends.Children.Add(frame);
+        }
+    }
+
+    static DockPanel Row(Friend f, string state, string color, bool here, params Button[] buttons)
+    {
+        int n;
+        var row = new DockPanel();
+        var coat = Coat.Load(f.Cat, out n) ?? new Coat(f.Name, Fur.Plain, "#FFFFFF");
+        row.Children.Add(new Portrait(.27) { Coat = coat, On = here, Rig = new Rig(2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-6, -4, 6, -4) });
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var b in buttons) { b.Margin = new Thickness(6, 0, 0, 0); b.Padding = new Thickness(11, 5, 11, 5); right.Children.Add(b); }
+        DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var name = Manager.Text(f.Name, 15, true); name.HorizontalAlignment = HorizontalAlignment.Left; name.TextTrimming = TextTrimming.CharacterEllipsis;
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = Manager.Paint(color), Margin = new Thickness(0, 2, 5, 0) }); line.Children.Add(Manager.Hint(state));
+        words.Children.Add(name); words.Children.Add(line);
+        row.Children.Add(words);
+        return row;
+    }
+}

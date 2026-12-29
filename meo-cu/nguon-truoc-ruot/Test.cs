@@ -1,0 +1,370 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using D = System.Drawing;
+
+// Test.exe [preview.png] [screenshot.png ...]: checks the cats' behaviour, then draws every pose and cat.ico.
+static class Test
+{
+    static void Check(bool ok, string what) { if (!ok) throw new Exception("FAIL: " + what); }
+
+    [STAThread]
+    static void Main(string[] a)
+    {
+        Looks(); Life(); Sight(); Chatting(); OfficeDay(); Paws();
+        Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
+        Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
+        Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
+        Console.WriteLine("OK");
+        if (a.Length > 0) { Preview(a[0]); MakeIcon("cat.ico"); }
+        foreach (var f in a.Skip(1))
+            using (var b = new D.Bitmap(f))
+                foreach (var l in new Eyes().Find(b, new D.Rectangle[0])) Console.WriteLine("{0}: x {1}-{2}, y {3}", Path.GetFileName(f), l.X1, l.X2, l.Y);
+    }
+
+    static void Looks()
+    {
+        int n;
+        var rnd = new Random(3);
+        for (int i = 0; i < 200; i++)
+        {
+            var c = Coat.New(rnd, Art.Coats);
+            var again = Coat.Load(c.Save(2), out n);
+            Check(again != null && n == 2 && again.Look == c.Look && again.Name == c.Name, "a cat is saved and read again: " + c.Save(2));
+        }
+        Check(Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tNone\t#FFFFFF\t ", out n) == null && Coat.Load("1\tPlain\tpurpleish\t#FFFFFF\t#FFFFFF\t-\tNone\t#FFFFFF\tBơ", out n) == null && Coat.Load("rubbish", out n) == null && Coat.Load("1\t77\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tNone\t#FFFFFF\tBơ", out n) == null, "damaged lines are left out");
+        Check(Coat.Load(Art.Coats[0].Save(99), out n) != null && n == Herd.Max, "not more cats than allowed");
+        Coat dog = Coat.Load(Art.Dog.Save(5), out n);
+        Check(dog != null && dog.IsDog && dog.Look == Art.Dog.Look && n == 1, "the dog is saved and loaded, and never more than one");
+        var dice = new Random(3); var other = Art.Coats[0].Copy();
+        Check(Enumerable.Range(0, 500).All(k => { other.Shuffle(dice); return !other.IsDog; }), "chance makes no second dog");
+    }
+
+    // A paw on the ground stays where it is while the body moves on: no gliding, neither slow, nor fast, nor while speeding up.
+    static void Paws()
+    {
+        var w = new World { Floors = new[] { new Ledge(0, 4000, 1000) } };
+        double slid = 0, went = 0;
+        foreach (double distance in new[] { 40.0, 120, 400, 1500 })
+            for (int times = 0; times < 2; times++)
+            {
+                var b = new Brain(500, 1000, new Random(1));
+                b.Set(Mood.Sit, 0);
+                b.Leave(500 + distance, "");
+                if (times == 1) b.Mood = Mood.Walk;
+                var rig = new Rig(1);
+                var last = new double[4];
+                bool[] down = new bool[4];
+                for (int i = 0; i < 8000 && !b.Out; i++)
+                {
+                    b.Update(.008, w, new Point());
+                    rig.Update(.008, b.Mood, b.Step, b.VX / Brain.Size, 0, b.Left, new Vector());
+                    var feet = rig.PawsOnGround();
+                    for (int k = 0; k < 4; k++)
+                    {
+                        double x = b.X + feet[k].X * Brain.Size;
+                        bool now = feet[k].Y > -9;
+                        if (now && down[k] && b.Since > .3) slid += Math.Abs(x - last[k]);
+                        last[k] = x; down[k] = now;
+                    }
+                }
+                Check(b.Out, "arrives after " + distance);
+                went += distance;
+            }
+        Console.WriteLine("paws slid {0:N0}% of the way", slid / went / 2.2 * 100); // about 2.2 paws are down at a time
+        Check(slid / went / 2.2 < .3, "paws hold the ground");
+    }
+
+    static void OfficeDay()
+    {
+        Check(Office.Parse("1 8:30 11h45 13:30 18h 5").ToString() == "1 8:30 11:45 13:30 18:00 5" && Office.Parse("0 9 8 7 6 99").ToString() == "0 8:30 11:45 13:30 18:00 5" && Office.Parse("").On, "reads the hours, nonsense keeps the usual day");
+        Check(Office.Endless("bao_cao_final_v2_sua_lan_cuoi.docx - Word") && Office.Endless("Hợp đồng bản chốt (3).pdf") && !Office.Endless("Final Fantasy.docx") && !Office.Endless("Kế hoạch 2027.xlsx"), "knows a file that never ends");
+        var mine = new Office();
+        mine.LoadNotes("note 1 Ăn cơm mẹ nấu nha\nat 15:00 0 0001-01-01 uống thuốc 2 viên\nat 9h 1 2027-01-04 tưới cây\nrubbish\nat 99:00 1 x y");
+        Check(mine.Notes[1] == "Ăn cơm mẹ nấu nha" && mine.Reminders.Count == 2, "reads the notes");
+        var again = new Office(); again.LoadNotes(mine.SaveNotes());
+        Check(again.SaveNotes() == mine.SaveNotes() && again.Reminders[0].Text == "uống thuốc 2 viên", "and writes them");
+        var mon = new DateTime(2027, 1, 4, 15, 0, 0);
+        Check(mine.Due(mon.AddMinutes(-1), 0) == null && mine.Due(mon, 300) == null && mine.Due(mon.AddMinutes(20), 0).Text == "uống thuốc 2 viên" && mine.Due(mon.AddMinutes(21), 0) == null, "says it once, and waits for a user who is away");
+        var reopened = new Office(); reopened.LoadNotes(mine.SaveNotes());
+        Check(reopened.Due(mon.AddMinutes(30), 0) != null, "says it again when the app was closed before it was read");
+        Check(mine.Due(new DateTime(2027, 1, 9, 9, 0, 0), 0).Text == "tưới cây" && mine.Due(new DateTime(2027, 1, 9, 15, 0, 0), 0) == null, "at the weekend only what is meant for every day");
+        // two weeks at the desk from Monday 4 January 2027, lunch away from the computer
+        var o = new Office();
+        var seen = new List<string>();
+        for (var t = new DateTime(2027, 1, 4, 8, 0, 0); t < new DateTime(2027, 1, 16); t = t.AddSeconds(1))
+        {
+            if (t.Hour >= 20 || t.Hour < 8) continue;
+            string app = t.Hour == 9 ? "EXCEL" : t.Hour == 10 ? "chrome" : "devenv", title = t.Hour == 9 ? "so_lieu_final_v3.xlsx - Excel" : t.Hour == 10 ? (t.Minute < 20 ? "Shopee - Google Chrome" : "Nhạc chill - YouTube - Google Chrome") : "Code";
+            double idle = t.Hour == 12 ? (t - t.Date.AddHours(12)).TotalSeconds : 1;
+            var s = o.Step(t, app, title, idle);
+            if (s != null) seen.Add(t.ToString("ddd HH:mm:ss ", System.Globalization.CultureInfo.InvariantCulture) + s);
+        }
+        Console.WriteLine("Monday: " + string.Join(", ", seen.TakeWhile(x => x.StartsWith("Mon")).Select(x => x.Substring(4))));
+        Func<string, int> times = x => seen.Count(y => y.EndsWith(" " + x));
+        Check(times("Lunch") == 10 && times("Home") == 10 && times("PackUp") == 10 && times("Monday") == 2 && times("Payday") == 1 && times("Yawns") == 10, "every scene on its day, once: " + string.Join(" ", seen.GroupBy(x => x.Substring(13)).Select(g => g.Key + g.Count())));
+        Check(seen.Contains("Mon 11:45:00 Lunch") && seen.Contains("Mon 18:00:00 Home") && seen.Contains("Mon 17:55:00 PackUp") && seen.Any(x => x.StartsWith("Tue") && x.EndsWith("Payday")), "on the minute");
+        Check(!seen.Any(x => x.StartsWith("Sat") && !x.EndsWith("Stretch")), "Saturday is free");
+        Check(!seen.Any(x => x.EndsWith("17:59:59 Stretch") && !x.StartsWith("S")), "nobody lies in the way of going home");
+        Check(times("Boss") == 20 && times("Excel") >= 10 && times("Shopping") >= 10 && times("FinalFile") >= 10 && times("Overtime") >= 10, "notices what the user is up to");
+    }
+
+    static void Chatting()
+    {
+        Func<string[], string> run = texts => { var b = new ChatBox(); return string.Join("|", texts.Select(t => { var m = b.Feed(t); return m == Moment.Sent ? b.Message : m == null ? null : "<" + m + ">"; }).Where(m => m != null)); };
+        Check(run(new[] { "", "a", "an", "anh ơi", "" }) == "anh ơi", "a sent message is noticed");
+        Check(run(new[] { "Aa", "h", "hi", "hihi", "Aa", "o", "ok", "Aa" }) == "hihi|ok", "a placeholder is not a message");
+        Check(run(new[] { "Nhập tin nhắn tới Nam", "c", "chào", "Nhập tin nhắn tới Nam" }) == "chào", "a long placeholder is not a message either");
+        Check(run(new[] { "", "t", "th", "thôi mà", "thôi", "th", "t", "" }) == "<Erased>", "second thoughts are noticed");
+        Check(run(new[] { "", "a", new string('a', 5), new string('a', 170), new string('a', 172), "" }).StartsWith("<Essay>|aaa"), "a long message is an essay, once");
+        Check(run(new[] { "", "abc", "abcd", "abc", "ab" }) == "", "deleting a few letters is not sending");
+        Check(Mimic.Whine("Anh ăn cơm chưa") == "Enh en kem che", "whines: " + Mimic.Whine("Anh ăn cơm chưa"));
+        Check(Mimic.Whine("Mai đi làm nhé") == "Me đe lèm nhé", "keeps the tones: " + Mimic.Whine("Mai đi làm nhé"));
+        Check(Mimic.Private("mã là 123456") && Mimic.Private("https://a.b") && Mimic.Private("a@b.c") && !Mimic.Private("2 giờ nha"), "codes, links and addresses stay private");
+        var dice = new Random(1);
+        Func<string, string> about = t => Mimic.Answer(t, new[] { new[] { "ăn,cơm", "food" }, new[] { "mệt", "tired" }, new[] { "=))", "laugh" } }, dice);
+        Check(about("tối nay ăn gì") == "food" && about("Mệt quá!") == "tired" && about("vui ghê =))") == "laugh" && about("để mai xem") == null && about("anh Căn") == null && about("toi nay an gi") == "food" && about("met qua") == "tired", "answers fit the words, whole words only");
+        Check(ChatWatch.Where("Telegram", "") == Place.Friends && ChatWatch.Where("chrome", "(1) Messenger - Google Chrome") == Place.Friends && ChatWatch.Where("chrome", "ChatGPT - Google Chrome") == Place.AI && ChatWatch.Where("claude", "") == Place.AI
+            && ChatWatch.Where("chrome", "Sổ tay - Google Chrome") == Place.Elsewhere && ChatWatch.Where("Code", "zalo.cs") == Place.Elsewhere, "knows chat apps");
+
+        var log = new ClaudeLog();
+        Check(log.Feed(@"{""isSidechain"":false,""type"":""user"",""message"":{""role"":""user"",""content"":[{""type"":""text"",""text"":""<ide_opened_file>x</ide_opened_file>""},{""type"":""text"",""text"":""sửa bug đi""}]}}") == Moment.Sent && log.Message == "sửa bug đi", "sees what Claude was asked");
+        Check(log.Feed(@"{""type"":""user"",""message"":{""role"":""user"",""content"":[{""type"":""tool_result"",""content"":""ok""}]}}") == null, "a tool result is not a question");
+        Check(log.Feed(@"{""isSidechain"":true,""type"":""user"",""message"":{""content"":""x""}}") == null && log.Feed(@"{""type"":""user"",""isMeta"":true,""message"":{""content"":""x""}}") == null, "neither are helpers and notes");
+        Check(log.Feed(@"{""type"":""queue-operation"",""operation"":""remove"",""content"":""<task-notification>""}") == null, "or notices");
+        Check(log.Feed(@"{""type"":""queue-operation"",""operation"":""remove"",""content"":""cho nhỏ lại""}") == Moment.Sent && log.Message == "cho nhỏ lại", "hears what is said while Claude works");
+        Check(log.Feed(@"{""type"":""assistant"",""message"":{""stop_reason"":""end_turn"",""content"":[{""type"":""text"",""text"":""Xong""}]}}") == Moment.Done && log.Feed(@"{""type"":""assistant"",""message"":{""stop_reason"":""tool_use"",""content"":[{""type"":""text"",""text"":""x""}]}}") == null, "knows when Claude is done");
+        Check(log.Feed("{broken") == null, "survives a broken line");
+        var heard = Enumerable.Range(0, 11).Select(i => Mimic.ReactToAI(Moment.Done, null, dice)).ToList();
+        Check(heard.Distinct().Count() == 11, "does not tell the same joke twice in a row");
+    }
+
+    // 20 rounds of 10 minutes with two cats on two screens, ledges that come and go, and things to play with
+    static void Life()
+    {
+        var floors = new[] { new Ledge(0, 1920, 1032), new Ledge(1920, 3840, 900) };
+        var moods = new Dictionary<Mood, double>();
+        int onLedge = 0, crossed = 0, knocks = 0, hits = 0, eaten = 0, fishes = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var rnd = new Random(seed);
+            var w = new World { Floors = floors };
+            Brain.Things.Clear(); Brain.Cats.Clear();
+            for (int k = 0; k < 2; k++) Brain.Cats.Add(new Brain(500 + 400 * k, 0, new Random(seed * 2 + k)) { Knock = delegate { knocks++; } });
+            Thing ball = null;
+            if (seed % 2 == 0) Brain.Things.Add(ball = new Thing(Kind.Ball) { X = 900, Y = 100, VX = 200 });
+            if (seed % 3 == 0) Brain.Things.Add(new Thing(Kind.Box) { X = 1200, Y = 100 });
+            for (int i = 0; i < 40000; i++)
+            {
+                if (i % 2000 == 0)
+                    w = new World { Floors = floors, Old = w.Ledges, Ledges = Enumerable.Range(0, 6).Select(k => { double x = rnd.Next(3300); return new Ledge(x, x + 200 + rnd.Next(300), 150 + rnd.Next(700)); }).ToArray() };
+                if (i % 4000 == 0) { fishes++; Brain.Things.Add(new Thing(Kind.Fish) { X = rnd.Next(3800), Y = 100 }); }
+                double rolling = ball != null ? ball.VX : 0;
+                foreach (var b in Brain.Cats)
+                {
+                    b.Update(.015, w, new Point(rnd.Next(3840), rnd.Next(1000)));
+                    double time; moods.TryGetValue(b.Mood, out time); moods[b.Mood] = time + .015;
+                    Check(b.X >= 0 && b.X <= 3840 && b.Y <= 1032.01 && !double.IsNaN(b.X + b.Y), "cat left the screen: " + b.X + "," + b.Y);
+                    if (b.Mood == Mood.Sit && w.Ledges.Any(l => l.Y == b.Y)) onLedge++;
+                    if (b.X > 1950) crossed++;
+                }
+                if (ball != null && ball.VX != rolling) hits++;
+                foreach (var t in Brain.Things.ToArray())
+                {
+                    t.Update(.015, w);
+                    Check(t.X >= 0 && t.X <= 3840 && t.Y <= 1032.01 && t.Y > -3000, t.Kind + " left the screen: " + t.X + "," + t.Y);
+                    Check(t.User == null || Brain.Cats.Contains(t.User) && (t.User.Mood == Mood.Eat || t.User.Mood == Mood.Box || t.User.Mood == Mood.Crouch || t.User.Mood == Mood.Jump), t.Kind + " is still taken by a cat that is " + (t.User == null ? "" : t.User.Mood.ToString()));
+                    if (t.Gone) { eaten++; Brain.Things.Remove(t); }
+                }
+            }
+        }
+        Brain.Things.Clear(); Brain.Cats.Clear();
+        double all = moods.Values.Sum();
+        Console.WriteLine("{0} messes, {1} hits on the ball, {2} of {3} fish eaten", knocks, hits, eaten, fishes);
+        Console.WriteLine(string.Join("  ", moods.OrderByDescending(m => m.Value).Select(m => m.Key + " " + (m.Value / all * 100).ToString("0.0") + "%")));
+        Check(onLedge > 1000, "cats reach ledges");
+        Check(crossed > 1000, "cats cross to the other screen");
+        Check(knocks > 20 && hits > 20 && eaten > fishes * .8, "cats make a mess, play with the ball and eat");
+        foreach (Mood m in Enum.GetValues(typeof(Mood))) if (m != Mood.Held && m != Mood.Yawn) Check(moods.ContainsKey(m), "never " + m);
+
+        // called to a chat box, from anywhere: arrives soon, stands on it and speaks
+        var bar = new World { Floors = floors, Ledges = new[] { new Ledge(1000, 1800, 950), new Ledge(1000, 1800, 700) } };
+        var spot = bar.Beside(new Point(1200, 965), new Rect(900, 100, 1000, 932));
+        Check(spot.X == 1330 && spot.Y == 950, "stands on the edge next to the mouse: " + spot);
+        for (int i = 0; i < 40; i++)
+        {
+            var b = new Brain(100 + i * 90, i % 3 == 0 ? 300 : i > 20 ? 900 : 1032, new Random(i));
+            for (int k = 0; k < 100 * (i % 4); k++) b.Update(.015, bar, new Point());
+            b.MockAt(spot, "é é");
+            for (int k = 0; k < 170 && b.WordsLeft <= 0; k++) b.Update(.015, bar, new Point());
+            Check(b.Words == "é é" && Math.Abs(b.X - spot.X) < 90 && Math.Abs(b.Y - spot.Y) < 6, "comes to the chat box from " + (100 + i * 90) + ": " + b.X + "," + b.Y + " " + b.Mood);
+        }
+
+        // the race home over two screens, level, a step up or a step down between them, and with a fall on the way
+        foreach (double other in new[] { 1032.0, 900, 1100 })
+            foreach (bool back in new[] { false, true })
+                foreach (bool trips in new[] { false, true })
+                {
+                    var two = new World { Floors = new[] { new Ledge(0, 1920, 1032), new Ledge(1920, 3840, other) } };
+                    var racer = new Brain(back ? 3700 : 100, back ? other : 1032, new Random(5));
+                    racer.Set(Mood.Sit, 9);
+                    racer.Leave(back ? 24 : 3816, "về!", 1, trips ? 1500 : (double?)null);
+                    int ticks = 0;
+                    var on = new HashSet<Mood>();
+                    for (; ticks < 3000 && !racer.Out; ticks++) { racer.Update(.015, two, new Point()); on.Add(racer.Mood); }
+                    Check(racer.Out && on.Contains(Mood.Dizzy) == trips, "gets home, other floor at " + other + (back ? " backwards" : "") + (trips ? " after a fall" : "") + ": " + racer.X + "," + racer.Y + " " + racer.Mood + " " + string.Join(" ", on));
+                }
+
+        var gone = new Brain(500, 400, new Random(1));
+        gone.Set(Mood.Sleep, 99);
+        gone.Update(.015, new World { Floors = floors, Ledges = new[] { new Ledge(400, 700, 400) } }, new Point());
+        Check(gone.Mood == Mood.Sleep, "ledge holds the cat");
+        gone.Update(.015, new World { Floors = floors }, new Point());
+        Check(gone.Mood == Mood.Fall, "cat falls when its ledge is gone");
+    }
+
+    static void Sight()
+    {
+        using (var b = new D.Bitmap(900, 300))
+        using (var g = D.Graphics.FromImage(b))
+        {
+            g.Clear(D.Color.FromArgb(26, 26, 26));
+            g.FillRectangle(new D.SolidBrush(D.Color.FromArgb(48, 48, 48)), 100, 200, 700, 45);
+            g.DrawString("Some text that is long enough to look like a line but is not one", new D.Font("Segoe UI", 14), D.Brushes.White, 100, 60);
+            var clean = new Eyes().Find(b, new D.Rectangle[0]);
+            Check(clean.Count == 2 && clean[0].Y == 200 && Math.Abs(clean[0].X1 - 100) < 5 && Math.Abs(clean[0].X2 - 800) < 5, "finds the bar, not the text");
+
+            var cat = new D.Rectangle(400, 60, 150, 143);
+            g.FillEllipse(D.Brushes.Orange, cat);
+            var behind = new Eyes().Find(b, new[] { cat }).First();
+            Check(behind.Y == 200 && behind.X1 < 105 && behind.X2 > 790, "sees the bar behind a cat");
+
+            var atEnd = new D.Rectangle(710, 60, 150, 143);
+            g.FillEllipse(D.Brushes.Orange, atEnd);
+            var end = new Eyes().Find(b, new[] { cat, atEnd }).First();
+            Check(end.Spans(785) && end.X2 - Brain.Margin <= 790, "a cat at the end keeps its footing but cannot walk on air");
+        }
+    }
+
+    static byte[] Face(int size)
+    {
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen())
+        {
+            double k = size / 128.0;
+            dc.PushTransform(new ScaleTransform(k, k));
+            dc.PushClip(new RectangleGeometry(new Rect(0, 0, 128, 128), 28, 28));
+            dc.DrawRectangle(new SolidColorBrush(Art.C("#FFD35C")), null, new Rect(0, 0, 128, 128));
+            dc.PushTransform(new TranslateTransform(64 - Art.W / 2, 74 - 100));
+            new Rig(2).Draw(dc, Art.Coats[0], false);
+        }
+        var b = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        b.Render(v);
+        var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b));
+        using (var m = new MemoryStream()) { e.Save(m); return m.ToArray(); }
+    }
+
+    static void MakeIcon(string file)
+    {
+        var sizes = new[] { 16, 32, 48, 256 };
+        var faces = sizes.Select(Face).ToArray();
+        using (var w = new BinaryWriter(File.Create(file)))
+        {
+            w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+            int at = 6 + 16 * sizes.Length;
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                w.Write((byte)sizes[i]); w.Write((byte)sizes[i]); // 256 wraps to 0, which is how .ico says 256
+                w.Write((short)0); w.Write((short)1); w.Write((short)32); w.Write(faces[i].Length); w.Write(at);
+                at += faces[i].Length;
+            }
+            foreach (var f in faces) w.Write(f);
+        }
+    }
+
+    static Rig Settled(Mood m, double step, double vx, double vy, bool left, double start = 2)
+    {
+        var r = new Rig(start);
+        for (int i = 0; i < (m == Mood.Tumble ? 12 : 90); i++) r.Update(.016, m, step, vx, vy, left, new Vector(60, -40));
+        return r;
+    }
+
+    // top rows: every pose of every cat. then a hop, a walk and a gallop, frame by frame, to see that they flow.
+    static void Preview(string file)
+    {
+        const double z = 1;
+        const int columns = 10;
+        var v = new DrawingVisual();
+        double w = Art.W * columns, h = Art.H * (Art.Coats.Length + 6);
+        using (var dc = v.RenderOpen())
+        {
+            dc.DrawRectangle(new LinearGradientBrush(Art.C("#DFF3EE"), Art.C("#FDE7A9"), 90), null, new Rect(0, 0, w, h));
+            for (int r = 0; r < Art.Coats.Length; r++)
+            {
+                var all = new[] { Settled(Mood.Sit, 0, 0, 0, false), Settled(Mood.Walk, 1.3, 75, 0, false), Settled(Mood.Sit, 0, 0, 0, false, 12.5), Settled(Mood.Run, 1.5, 380, 0, false), Settled(Mood.Run, 4.4, 380, 0, false),
+                    Settled(Mood.Crouch, 0, 0, 0, false), Settled(Mood.Jump, 0, 400, -900, false), Settled(Mood.Sleep, 0, 0, 0, false), Settled(Mood.Happy, 0, 0, 0, false), Settled(Mood.Held, 0, 200, 0, false) };
+                for (int i = 0; i < columns; i++) Put(dc, all[i], Art.Coats[r], i, r, i == 0);
+            }
+            for (int i = 0; i < columns; i++)
+            {
+                double phase = i * 2 * Math.PI / columns;
+                Put(dc, Settled(Mood.Walk, phase, 78, 0, false), Art.Coats[1], i, Art.Coats.Length + 1, false);
+                Put(dc, Settled(Mood.Run, phase, 380, 0, false), Art.Coats[0], i, Art.Coats.Length + 2, false);
+            }
+            var tricks = new[] { Mood.Swat, Mood.Groom, Mood.Stretch, Mood.Roll, Mood.Spin, Mood.Slip, Mood.Tumble, Mood.Dizzy, Mood.Eat, Mood.Yawn };
+            for (int i = 0; i < tricks.Length; i++) Put(dc, Settled(tricks[i], 1, 0, 0, false), Art.Coats[i % 4], i, Art.Coats.Length + 3, false);
+            // bottom row: together, ducked in the box, talking, and the things themselves
+            int last = Art.Coats.Length + 4;
+            Put(dc, Settled(Mood.Nuzzle, 0, 0, 0, false), Art.Coats[1], 0, last, false);
+            dc.PushTransform(new TranslateTransform(112 - Art.W, 0)); Put(dc, Settled(Mood.Nuzzle, 0, 0, 0, true), Art.Coats[3], 1, last, false); dc.Pop();
+            var ducked = new Rig(2); for (int i = 0; i < 130; i++) ducked.Update(.016, Mood.Box, 0, 0, 0, false, new Vector());
+            Put(dc, ducked, Art.Coats[0], 2, last, false);
+            dc.PushTransform(new TranslateTransform(3 * Art.W, last * Art.H)); Settled(Mood.Sit, 0, 0, 0, false).Draw(dc, Art.Coats[2], false); dc.PushTransform(new TranslateTransform(Art.W / 2 + 4, 50)); Toys.DrawBubble(dc, Toys.BubbleText(Mimic.Whine("Tối nay đi ăn lẩu không mọi người ơi") + "~"), 10); dc.Pop(); dc.Pop();
+            dc.PushTransform(new TranslateTransform(4 * Art.W, last * Art.H)); Settled(Mood.Held, 0, 0, 0, false).Draw(dc, Art.Coats[3], false); dc.PushTransform(new TranslateTransform(Art.W / 2 + 4, 46)); Toys.DrawBubble(dc, Toys.BubbleText("Làm việc đi!"), 10); dc.Pop(); dc.Pop();
+            // dressed for the office
+            var dressed = new[] { Mood.Sit, Mood.Walk, Mood.Run, Mood.Jump, Mood.Happy };
+            for (int i = 0; i < 10; i++)
+            {
+                dc.PushTransform(new TranslateTransform(i * Art.W, (last + 1) * Art.H));
+                Settled(dressed[i % 5], 1.3, i % 5 == 1 ? 78 : i % 5 == 2 ? 380 : i % 5 == 3 ? 400 : 0, i % 5 == 3 ? -600 : 0, false).Draw(dc, Art.Coats[i % 4], false, i < 5 ? Prop.Backpack : Prop.Tie);
+                dc.Pop();
+            }
+            FormattedText title, body, hint;
+            Toys.NoteText(new Note { Text = "Ăn cơm mẹ nấu nha, đừng có mì gói nữa!", Time = "11:45" }, out title, out body, out hint);
+            dc.PushTransform(new TranslateTransform(1.6 * Art.W, last * Art.H + 170)); Toys.DrawNote(dc, title, body, hint, 60, false); dc.Pop();
+            for (int i = 0; i < 5; i++)
+            {
+                dc.PushTransform(new TranslateTransform((5.4 + i * .8) * Art.W, last * Art.H + Art.Floor));
+                Toys.Draw(dc, new Thing(i == 0 ? Kind.Ball : i == 4 ? Kind.Box : Kind.Fish) { VX = 200, Age = 1, Angle = 20, Eaten = (i - 1) * .5 });
+                dc.Pop();
+            }
+            var hop = new Rig(2);
+            for (int i = 0; i < columns; i++)
+            {
+                for (int k = 0; k < 4; k++)
+                {
+                    int f = i * 4 + k; // 60 frames a second
+                    double vy = -1100 + (f - 14) * 100;
+                    var m = f < 6 ? Mood.Sit : f < 14 ? Mood.Crouch : f < 36 ? Mood.Jump : Mood.Sit;
+                    hop.Update(.016, m, 0, m == Mood.Jump ? 500 : 0, m == Mood.Jump ? vy : 0, false, new Vector());
+                }
+                Put(dc, hop, Art.Coats[0], i, Art.Coats.Length, false);
+            }
+        }
+        var b = new RenderTargetBitmap((int)(w * z), (int)(h * z), 96 * z, 96 * z, PixelFormats.Pbgra32);
+        b.Render(v);
+        var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b));
+        using (var f = File.Create(file)) e.Save(f);
+    }
+
+    static void Put(DrawingContext dc, Rig r, Coat c, int column, int row, bool name)
+    {
+        dc.PushTransform(new TranslateTransform(column * Art.W, row * Art.H));
+        r.Draw(dc, c, name);
+        dc.Pop();
+    }
+}

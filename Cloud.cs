@@ -1,0 +1,469 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+public class Friend
+{
+    public string Id, Name, Cat, Status; // Cat: a line for Coat.Load. Status: on, away, meet, lunch, home, off
+    public long Seen; // server time of the last sign of life, in milliseconds
+}
+
+public class Letter { public string From, Kind, Text; public long At; } // Kind: pet, fish, poke, note
+
+// The friends on the network: a Firebase Realtime Database, spoken to with plain web requests.
+// Nothing here runs before the user goes online. One connection waits for news, everything else is a short request when something happens.
+// All of it on two threads of its own, the cats never wait for the network.
+public class Cloud
+{
+    // The address and the web key of the database. Both are public by nature, what protects the data are the rules (firebase-rules.json).
+    public static string Url = "https://desktop-pets-aadab-default-rtdb.asia-southeast1.firebasedatabase.app", Key = "AIzaSyA1jfgdt6jC0noVQHZBnwySs7bqX2yBm-4", Space = "";
+    public static string SignUpUrl = "https://identitytoolkit.googleapis.com/v1/accounts:signUp", TokenUrl = "https://securetoken.googleapis.com/v1/token";
+    public static bool Ready { get { return Url != "" && Key != ""; } }
+
+    public const int BeatSeconds = 60;
+    public const long GoneAfter = 150000; // no sign of life for this long: offline
+
+    public Action Changed = delegate { }; // something to show is different. Called on the network threads.
+    public Action<Letter> Arrived = delegate { };
+    public Action<string, Exception> Trouble = delegate { };
+    public Action<string> Keep = delegate { }; // save this secret text, it comes back through the constructor
+
+    readonly object gate = new object();
+    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 4 << 20 };
+    BlockingCollection<Action> jobs;
+    volatile int run; // counts up with every start and stop, a thread of an older run ends itself
+    HttpWebRequest listening;
+
+    string id, refresh, code, token;
+    DateTime tokenEnds = DateTime.MinValue;
+    long clockAhead; // of the server, in milliseconds
+    string name = "?", cat = "", status = "on";
+    object feed; // everything under feed/<id>
+    HashSet<string> trusted = new HashSet<string>(); // those I said yes to
+    readonly HashSet<string> met = new HashSet<string>(), greeted = new HashSet<string>(), read = new HashSet<string>();
+    volatile bool connected;
+
+    public bool Connected { get { return connected; } }
+    public string Id { get { return id; } }
+    public string Code { get { return code; } }
+    public string Problem { get; private set; }
+    public long Now { get { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + Interlocked.Read(ref clockAhead); } }
+
+    // secret: what Keep was given before, or empty for someone new
+    public Cloud(string secret)
+    {
+        var p = (secret ?? "").Split('\n');
+        if (p.Length < 4) return;
+        id = p[0]; refresh = p[1]; code = p[2] == "" ? null : p[2];
+        foreach (var f in p[3].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) met.Add(f);
+    }
+    void Remember() { string s; lock (gate) s = id + "\n" + refresh + "\n" + code + "\n" + string.Join(" ", met); Keep(s); }
+
+    // ---- what the app asks for ----
+
+    public void Start()
+    {
+        if (jobs != null || !Ready) return;
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        ServicePointManager.DefaultConnectionLimit = Math.Max(6, ServicePointManager.DefaultConnectionLimit);
+        Problem = null;
+        jobs = new BlockingCollection<Action>();
+        int mine = ++run;
+        var todo = jobs;
+        new Thread(() => Listen(mine)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+        new Thread(() => Work(mine, todo)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+    }
+
+    // Says goodbye and ends the connection. Waits for that no longer than a moment.
+    public void Stop()
+    {
+        if (jobs == null) return;
+        var bye = new ManualResetEvent(false);
+        jobs.Add(() => { try { if (connected) { status = "off"; Tell(Close(), false); } } finally { bye.Set(); } });
+        bye.WaitOne(1500);
+        run++;
+        jobs.CompleteAdding(); jobs = null;
+        var l = listening; if (l != null) try { l.Abort(); } catch (WebException) { }
+        connected = false;
+        lock (gate) { feed = null; greeted.Clear(); }
+        Changed();
+    }
+
+    // Who I am now. Sent only when it is different.
+    public void Publish(string newName, string newCat, string newStatus)
+    {
+        newName = newName.Trim(); if (newName == "") newName = "?";
+        if (newName.Length > 16) newName = newName.Substring(0, 16);
+        if (newCat.Length > 160) newCat = "";
+        if (newName == name && newCat == cat && newStatus == status) return;
+        name = newName; cat = newCat; status = newStatus;
+        Sure(() => Tell(Close(), false));
+    }
+
+    public List<Friend> Friends()
+    {
+        lock (gate) return Children(feed, "who").Where(w => trusted.Contains(w.Key)).Select(w => ToFriend(w.Key, w.Value)).Where(f => f != null).OrderBy(f => f.Name).ToList();
+    }
+    public List<Friend> Asking()
+    {
+        lock (gate) return Children(feed, "ask").Where(w => !trusted.Contains(w.Key)).Select(w => ToFriend(w.Key, w.Value)).Where(f => f != null).ToList();
+    }
+    // asked by me, no answer yet
+    public int Waiting { get { lock (gate) return trusted.Count(t => !met.Contains(t)); } }
+
+    // done gets null when the request is on its way, otherwise what is wrong
+    public void Ask(string friendCode, Action<string> done)
+    {
+        friendCode = friendCode.Trim().ToUpperInvariant();
+        if (friendCode == code) { done("Đây là mã của bạn mà"); return; }
+        if (friendCode.Length != 6 || !friendCode.All(c => c < 128 && char.IsLetterOrDigit(c))) { done("Mã có 6 chữ và số"); return; }
+        if (!connected) { done("Chưa kết nối"); return; }
+        Do(() =>
+        {
+            string answer = "Không gửi được, thử lại sau";
+            try
+            {
+                var who = Get("codes/" + friendCode) as string;
+                if (who == null) { answer = "Không có mã này"; return; }
+                Put("ok/" + id + "/" + who, true);
+                lock (gate) trusted.Add(who);
+                if (Children(feed, "ask").ContainsKey(who)) { Accept(who); answer = null; return; } // both asked each other
+                Put("feed/" + who + "/ask/" + id, new Dictionary<string, object> { { "n", name }, { "c", cat }, { "t", Stamp } });
+                answer = null;
+            }
+            finally { done(answer); Changed(); }
+        });
+    }
+
+    public void Accept(string friend)
+    {
+        Sure(() =>
+        {
+            Put("ok/" + id + "/" + friend, true);
+            lock (gate) trusted.Add(friend);
+            Delete("feed/" + id + "/ask/" + friend);
+            Tell(new[] { friend }, false);
+            Changed();
+        });
+    }
+    public void Decline(string friend) { Sure(() => Delete("feed/" + id + "/ask/" + friend)); }
+
+    public void Unfriend(string friend)
+    {
+        lock (gate) { trusted.Remove(friend); met.Remove(friend); greeted.Remove(friend); }
+        Changed();
+        Remember();
+        Sure(() =>
+        {
+            Delete("feed/" + friend + "/who/" + id);
+            Delete("feed/" + friend + "/ask/" + id);
+            Delete("ok/" + id + "/" + friend);
+            Delete("feed/" + id + "/who/" + friend);
+        });
+    }
+
+    public void Send(string friend, string kind, string text = null)
+    {
+        var m = new Dictionary<string, object> { { "f", id }, { "k", kind }, { "t", Stamp } };
+        if (text != null) m["x"] = text.Length > 120 ? text.Substring(0, 120) : text;
+        // the name is made here and starts with the time: sent twice it is still one letter, and they stay in order
+        string path = "feed/" + friend + "/in/" + Now.ToString("x12") + Guid.NewGuid().ToString("N").Substring(0, 8);
+        if (kind == "note") Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
+    }
+
+    // ---- the thread that sends ----
+
+    void Do(Action job) { var j = jobs; if (j != null && !j.IsAddingCompleted) try { j.Add(job); } catch (InvalidOperationException) { } }
+
+    // Tried again when the line is back.
+    // shortcut: kept in memory only, closing the app without a line loses it. Save to a file if that ever hurts.
+    readonly ConcurrentQueue<Action> unsent = new ConcurrentQueue<Action>();
+    void Sure(Action job)
+    {
+        Do(() =>
+        {
+            try { job(); }
+            catch (Denied) { throw; }
+            catch (WebException e) { var a = e.Response as HttpWebResponse; if (a == null || (int)a.StatusCode >= 500) unsent.Enqueue(() => Sure(job)); throw; } // the server is ill, not saying no
+            catch (IOException) { unsent.Enqueue(() => Sure(job)); throw; }
+        });
+    }
+
+    void Work(int mine, BlockingCollection<Action> todo)
+    {
+        var beat = DateTime.UtcNow;
+        while (mine == run)
+        {
+            Action job;
+            try { if (!todo.TryTake(out job, 1000)) job = null; }
+            catch (InvalidOperationException) { return; }
+            try
+            {
+                if (job != null) job();
+                else if (connected && unsent.TryDequeue(out job)) job();
+                else if (connected && (DateTime.UtcNow - beat).TotalSeconds >= BeatSeconds) { beat = DateTime.UtcNow; Tell(Close(), true); }
+            }
+            catch (WebException e) { Trouble("send", e); }
+            catch (IOException e) { Trouble("send", e); }
+        }
+    }
+
+    // the friends who said yes as well
+    string[] Close() { lock (gate) return Children(feed, "who").Keys.Where(trusted.Contains).ToArray(); }
+
+    static readonly Dictionary<string, object> Stamp = new Dictionary<string, object> { { ".sv", "timestamp" } };
+
+    // Shows my cat to these friends, all in one request. beat: only that I am still here.
+    void Tell(string[] friends, bool beat)
+    {
+        if (friends.Length == 0) return;
+        Func<string, KeyValuePair<string, object>> line = f => beat
+            ? new KeyValuePair<string, object>(f + "/who/" + id + "/t", Stamp)
+            : new KeyValuePair<string, object>(f + "/who/" + id, new Dictionary<string, object> { { "n", name }, { "c", cat }, { "s", status }, { "t", Stamp } });
+        try { Request("PATCH", "feed", friends.Select(line).ToDictionary(x => x.Key, x => x.Value)); }
+        catch (Denied)
+        {
+            if (friends.Length > 1) { foreach (var f in friends) Tell(new[] { f }, beat); return; }
+            if (beat) { Tell(friends, false); return; } // refused as well when my cat never got there, so show it whole first
+            // this one no longer wants to see me
+            lock (gate) { trusted.Remove(friends[0]); met.Remove(friends[0]); greeted.Remove(friends[0]); }
+            Delete("ok/" + id + "/" + friends[0]);
+            Delete("feed/" + id + "/who/" + friends[0]);
+            Remember(); Changed();
+        }
+    }
+
+    // ---- the thread that waits for news ----
+
+    void Listen(int mine)
+    {
+        int failed = 0;
+        while (mine == run)
+        {
+            try
+            {
+                SignIn();
+                if (code == null) MakeCode();
+                var mineOk = Get("ok/" + id) as Dictionary<string, object>;
+                lock (gate) { trusted = new HashSet<string>(mineOk == null ? new string[0] : mineOk.Keys.ToArray()); greeted.Clear(); }
+                Stream(mine, () => failed = 0);
+            }
+            catch (Denied e) { Problem = "Server từ chối"; Trouble("listen", e); token = null; }
+            catch (WebException e) { if (mine == run) { Problem = "Mất mạng, đang nối lại"; Trouble("listen", e); } }
+            catch (IOException) { Problem = "Mất mạng, đang nối lại"; }
+            catch (ObjectDisposedException) { }
+            if (mine != run) return;
+            connected = false;
+            Changed();
+            // 2, 4, 8 ... up to 60 seconds, not all computers at the same moment
+            int wait = (int)(Math.Min(60, 2 << Math.Min(5, failed++)) * (700 + new Random().Next(600)));
+            for (; wait > 0 && mine == run; wait -= 200) Thread.Sleep(200);
+        }
+    }
+
+    void Stream(int mine, Action good)
+    {
+        var r = (HttpWebRequest)WebRequest.Create(Address("feed/" + id));
+        r.Accept = "text/event-stream";
+        r.AllowAutoRedirect = true;
+        r.ReadWriteTimeout = 75000; // the server says something at least every 30 seconds
+        r.Timeout = 20000;
+        r.KeepAlive = true;
+        listening = r;
+        using (var answer = r.GetResponse())
+        using (var lines = new StreamReader(answer.GetResponseStream(), Encoding.UTF8))
+        {
+            string what = null, line;
+            while (mine == run && (line = lines.ReadLine()) != null)
+            {
+                if (line.StartsWith("event: ")) { what = line.Substring(7); continue; }
+                if (!line.StartsWith("data: ")) continue;
+                if (what == "put" || what == "patch")
+                {
+                    var d = (Dictionary<string, object>)json.DeserializeObject(line.Substring(6));
+                    lock (gate) feed = Tree.Apply(feed, (string)d["path"], d["data"], what == "patch");
+                    if (!connected) { connected = true; Problem = null; good(); }
+                    News();
+                }
+                else if (what == "auth_revoked") { tokenEnds = DateTime.MinValue; return; } // comes about every hour
+                else if (what == "cancel") throw new Denied("cancel");
+            }
+        }
+    }
+
+    // Looks through what is there after every change.
+    void News()
+    {
+        var letters = new List<KeyValuePair<string, Letter>>();
+        string[] fresh; string[] left;
+        bool newFaces;
+        lock (gate)
+        {
+            foreach (var x in Children(feed, "in"))
+            {
+                if (!read.Add(x.Key)) continue;
+                var m = x.Value as Dictionary<string, object>;
+                letters.Add(new KeyValuePair<string, Letter>(x.Key, m == null ? null : new Letter { From = Str(m, "f"), Kind = Str(m, "k"), Text = Str(m, "x"), At = Num(m, "t") }));
+            }
+            var who = Children(feed, "who");
+            fresh = who.Keys.Where(f => trusted.Contains(f) && greeted.Add(f)).ToArray();
+            newFaces = fresh.Count(met.Add) > 0;
+            left = met.Where(f => !who.ContainsKey(f)).ToArray(); // was a friend, took the cat back
+            foreach (var f in left) { met.Remove(f); trusted.Remove(f); greeted.Remove(f); }
+        }
+        if (fresh.Length > 0) Sure(() => Tell(fresh, false)); // they show up here: show up there
+        foreach (var f in left) { var gone = f; Sure(() => Delete("ok/" + id + "/" + gone)); }
+        if (newFaces || left.Length > 0) Remember();
+        foreach (var l in letters)
+        {
+            string key = l.Key;
+            Sure(() => Delete("feed/" + id + "/in/" + key));
+            // a pat from yesterday is nothing to wake up for, a message is
+            if (l.Value != null && trusted.Contains(l.Value.From) && Now - l.Value.At < (l.Value.Kind == "note" ? 3 * 24 * 3600000L : 300000)) Arrived(l.Value);
+        }
+        Changed();
+    }
+
+    // ---- who I am for the server ----
+
+    readonly object signing = new object();
+    void SignIn()
+    {
+        lock (signing)
+        {
+            if (token != null && DateTime.UtcNow < tokenEnds) return;
+            Dictionary<string, object> a;
+            if (string.IsNullOrEmpty(refresh))
+            {
+                a = (Dictionary<string, object>)Post(SignUpUrl + "?key=" + Key, "application/json", "{\"returnSecureToken\":true}");
+                id = Str(a, "localId"); refresh = Str(a, "refreshToken"); token = Str(a, "idToken"); code = null;
+                Remember();
+            }
+            else
+            {
+                a = (Dictionary<string, object>)Post(TokenUrl + "?key=" + Key, "application/x-www-form-urlencoded", "grant_type=refresh_token&refresh_token=" + Uri.EscapeDataString(refresh));
+                token = Str(a, "id_token");
+                string next = Str(a, "refresh_token");
+                if (!string.IsNullOrEmpty(next) && next != refresh) { refresh = next; Remember(); }
+            }
+            int seconds; if (!int.TryParse(Str(a, "expiresIn") ?? Str(a, "expires_in"), out seconds)) seconds = 3600;
+            tokenEnds = DateTime.UtcNow.AddSeconds(seconds - 300);
+        }
+    }
+
+    void MakeCode()
+    {
+        const string letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // none that look alike
+        for (int i = 0; ; i++)
+        {
+            var bytes = new byte[6];
+            using (var dice = new RNGCryptoServiceProvider()) dice.GetBytes(bytes);
+            string c = new string(bytes.Select(b => letters[b % letters.Length]).ToArray());
+            try { Put("codes/" + c, id); code = c; Remember(); Changed(); return; }
+            catch (Denied) { if (i > 5) throw; } // taken
+        }
+    }
+
+    // ---- requests ----
+
+    public class Denied : IOException { public Denied(string s) : base(s) { } }
+
+    string Address(string path) { return Url.TrimEnd('/') + "/" + path + ".json?auth=" + token + (Space == "" ? "" : "&ns=" + Space); }
+
+    object Get(string path) { return Request("GET", path, null); }
+    void Put(string path, object value) { Request("PUT", path, value); }
+    void Delete(string path) { try { Request("DELETE", path, null); } catch (Denied) { } } // gone, or never was mine
+
+    object Request(string method, string path, object body)
+    {
+        SignIn();
+        string address = Address(path) + (method == "GET" ? "" : "&print=silent");
+        return Answer(address, method, body == null ? null : json.Serialize(body), "application/json");
+    }
+    object Post(string address, string type, string body) { return Answer(address, "POST", body, type); }
+
+    object Answer(string address, string method, string body, string type)
+    {
+        var r = (HttpWebRequest)WebRequest.Create(address);
+        r.Method = method; r.Timeout = 15000; r.ReadWriteTimeout = 15000; r.UserAgent = "MeoCung";
+        if (body != null)
+        {
+            var b = Encoding.UTF8.GetBytes(body);
+            r.ContentType = type; r.ContentLength = b.Length;
+            using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length);
+        }
+        try
+        {
+            using (var a = (HttpWebResponse)r.GetResponse())
+            using (var text = new StreamReader(a.GetResponseStream(), Encoding.UTF8))
+            {
+                DateTime there;
+                if (DateTime.TryParse(a.Headers["Date"], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out there))
+                    Interlocked.Exchange(ref clockAhead, (long)(there - DateTime.UtcNow).TotalMilliseconds);
+                string s = text.ReadToEnd();
+                return s == "" ? null : json.DeserializeObject(s);
+            }
+        }
+        catch (WebException e)
+        {
+            var a = e.Response as HttpWebResponse;
+            if (a == null) throw;
+            int n = (int)a.StatusCode;
+            string why = ""; using (var t = new StreamReader(a.GetResponseStream())) why = t.ReadToEnd();
+            if (n == 401 || n == 403) throw new Denied(method + " " + new Uri(address).AbsolutePath + ": " + why);
+            if (why.Contains("TOKEN_EXPIRED") || why.Contains("USER_NOT_FOUND") || why.Contains("INVALID_REFRESH_TOKEN")) { refresh = null; token = null; } // the server forgot me: start over
+            throw;
+        }
+    }
+
+    // ---- reading what comes ----
+
+    static Friend ToFriend(string key, object value)
+    {
+        var d = value as Dictionary<string, object>;
+        return d == null || Str(d, "n") == null ? null : new Friend { Id = key, Name = Str(d, "n"), Cat = Str(d, "c") ?? "", Status = Str(d, "s") ?? "off", Seen = Num(d, "t") };
+    }
+    static Dictionary<string, object> Children(object node, string name)
+    {
+        object v; var d = node as Dictionary<string, object>;
+        return d != null && d.TryGetValue(name, out v) && v is Dictionary<string, object> ? (Dictionary<string, object>)v : new Dictionary<string, object>();
+    }
+    static string Str(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : null; }
+    static long Num(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && (v is long || v is int || v is decimal || v is double) ? Convert.ToInt64(v) : 0; }
+}
+
+// A copy of a part of the database, kept up to date by the changes the server sends.
+public static class Tree
+{
+    public static object Apply(object root, string path, object data, bool merge)
+    {
+        var steps = path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+        if (merge)
+        {
+            var parts = data as Dictionary<string, object>;
+            if (parts != null) foreach (var p in parts) root = Put(root, steps.Concat(p.Key.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries)).ToArray(), 0, p.Value);
+            return root;
+        }
+        return Put(root, steps, 0, data);
+    }
+
+    // null when nothing is left, like in the database
+    static object Put(object node, string[] steps, int at, object data)
+    {
+        if (at == steps.Length) return data;
+        var old = node as Dictionary<string, object>;
+        var d = old == null ? new Dictionary<string, object>() : new Dictionary<string, object>(old); // readers may still hold the old one
+        object child; d.TryGetValue(steps[at], out child);
+        child = Put(child, steps, at + 1, data);
+        if (child == null) d.Remove(steps[at]); else d[steps[at]] = child;
+        return d.Count == 0 ? null : d;
+    }
+}

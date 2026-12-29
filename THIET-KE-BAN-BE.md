@@ -1,0 +1,61 @@
+# Bạn bè: thấy mèo nhau trên màn hình
+
+Ngày 28/12/2026. Trạng thái: chờ duyệt.
+
+## Để làm gì
+
+Khoảng 10 đồng nghiệp kết bạn, mèo của người này sống trên màn hình người kia. Nhìn mèo là biết bạn mình đang làm gì, bấm vào là vuốt, cho ăn, chọc, nhắn được.
+
+Ưu tiên theo thứ tự: mượt, nhẹ máy, miễn phí.
+
+## Đợt này làm
+
+- Mục **Bạn bè** trong app: mã của mình, ô nhập mã bạn, danh sách bạn.
+- Hai bên cùng đồng ý mới thấy nhau. Huỷ lúc nào cũng được.
+- Chọn một con mèo đại diện cho mình.
+- Mèo của bạn chạy trên màn hình mình, luôn có bảng tên người. Hiện tối đa 8 bạn, tự ghim ai.
+- Trạng thái: online, đi vắng (nằm ngủ), đang họp (đeo tai nghe), đi ăn, đi về (đeo balo chạy mất), offline (không hiện).
+- Bấm vào mèo bạn để vuốt, cho ăn, chọc, hoặc nhắn tối đa 120 chữ. Lời nhắn hiện bằng bảng vàng, bấm mới tắt.
+
+## Chưa làm
+
+- Nuôi mèo: đói, lên cấp, chăm hộ. Đợt sau.
+- Đua mèo nhiều máy, bảng xếp hạng. Đợt sau.
+- Chat qua lại nhiều câu. Đã có Telegram, Zalo.
+
+## Không bao giờ
+
+- Gửi câu chat mèo nghe lén, tên app đang mở, lời nhắc riêng, giờ làm.
+- Tự nối mạng khi chưa bật mục Bạn bè.
+
+## Các cách đã cân nhắc
+
+| Cách | Được | Mất |
+|---|---|---|
+| **Firebase Realtime Database** (chọn) | Không cần thẻ, 100 kết nối cùng lúc, có máy chủ Singapore, không phải viết và nuôi server | Phụ thuộc Google, tự làm phần phát hiện offline |
+| Cloudflare Durable Objects | Cũng miễn phí, rất nhanh | Phải viết thêm và bảo trì một chương trình server |
+| Mạng nội bộ | Không cần server | Hỏi tường lửa, ở nhà không chơi được |
+
+## Cách chạy
+
+- Mỗi máy giữ **một** kết nối duy nhất, chờ tin tới hộp riêng của mình. 10 người là 10 trên 100 kết nối cho phép.
+- Chỉ gửi khi có chuyện: đổi trạng thái, vuốt, cho ăn, chọc, nhắn. Mèo đi đứng là do từng máy tự diễn, không gửi vị trí.
+- Mỗi phút gửi một nhịp "còn đây". Quá 2 phút rưỡi không thấy thì coi như offline.
+- Ước lượng cho 10 người, 8 tiếng: khoảng 10-20 MB mỗi ngày, hạn mức là 360 MB mỗi ngày. Hết hạn mức thì phần bạn bè ngừng, không bị tính tiền.
+- Mất mạng hoặc server hỏng: mèo của mình vẫn chơi bình thường, tự nối lại sau.
+- Chạy ở luồng riêng, không đụng tới luồng vẽ và chuột. Không thêm thư viện ngoài.
+
+## An toàn
+
+- Mỗi máy có một danh tính ẩn danh, không cần email hay mật khẩu. Khoá đăng nhập được Windows mã hoá trên máy đó.
+- Luật trên server: chỉ mình đọc được hộp của mình, chỉ bạn đã đồng ý mới gửi vào được, giới hạn độ dài và loại tin.
+- Có nút ẩn trạng thái: bạn bè chỉ thấy online hoặc offline.
+- Người giữ tài khoản Firebase xem được dữ liệu trên server, gồm cả lời nhắn. Cần nói trước cho mọi người.
+
+## Coi là xong khi
+
+- Hai máy kết bạn, thấy mèo nhau, đổi trạng thái và nhắn tin tới nơi, thường dưới 1 giây.
+- 8 mèo bạn cộng 5 mèo nhà vẫn mượt trên máy thường.
+- Rút mạng giữa chừng app không treo, cắm lại tự nối.
+- Người lạ không có mã thì không gửi được gì.
+- Đo thật dung lượng mỗi ngày và ghi lại.

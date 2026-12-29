@@ -1,0 +1,303 @@
+using System;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+
+public enum Mood { Sit, Walk, Run, Crouch, Jump, Sleep, Happy, Held, Fall }
+
+public class Coat
+{
+    public string Name;
+    public Color Top, Bottom, Stripe, Light, EyeTop, EyeBottom, Collar;
+    public Coat(string name, string top, string bottom, string stripe, string light, string eyeTop, string eyeBottom, string collar)
+    {
+        Name = name; Top = Art.C(top); Bottom = Art.C(bottom); Stripe = Art.C(stripe); Light = Art.C(light);
+        EyeTop = Art.C(eyeTop); EyeBottom = Art.C(eyeBottom); Collar = Art.C(collar);
+    }
+}
+
+// Draws one cat on a W x H canvas, feet at (W/2, Floor), walking to the right.
+public static class Art
+{
+    public const double W = 200, H = 206, Floor = 180;
+    const double Ground = 148; // the feet line in the coordinates the shapes below use
+
+    public static readonly Coat[] Coats =
+    {
+        new Coat("Mochi", "#B4BED3", "#8493B0", "#6F7E9D", "#FBF6F0", "#F59E1B", "#FFD95E", "#E9504A"),
+        new Coat("Cam",   "#FFC47E", "#F0944A", "#D9772F", "#FFF6E8", "#4FA56B", "#B4E07A", "#3E9BC4"),
+        new Coat("Mực",   "#656A88", "#43475F", "#343850", "#F6F1F0", "#C9B01E", "#F7EE77", "#F0709A"),
+        new Coat("Sữa",   "#FFF7EA", "#EBD6BC", "#C89B72", "#FFFFFF", "#3F8FD6", "#A5DDF8", "#7DBB62"),
+    };
+
+    static readonly Color Ink = C("#2F3654");
+    static readonly Brush InkB = Solid(Ink), Pink = Solid(C("#F597A3")), White = Solid(Colors.White), Pupil = Solid(C("#1B2036"));
+    static readonly Brush Blush = Solid(Color.FromArgb(120, 245, 130, 150)), Shade = Solid(Color.FromArgb(46, 30, 34, 70));
+    static readonly Brush Gloss = Solid(Color.FromArgb(60, 255, 255, 255));
+
+    static readonly Geometry
+        Head = G("M70,35 C99,35 118,53 118,74 C118,93 96,104 70,104 C44,104 22,93 22,74 C22,53 41,35 70,35Z"),
+        HeadShade = G("M22,74 C22,93 44,104 70,104 C96,104 118,93 118,74 C114,90 94,98 70,98 C46,98 26,90 22,74Z"),
+        HeadGloss = G("M34,56 C40,45 52,39.5 64,39 C52,43 42,50 38,59 C36,62 32,60 34,56Z"),
+        EarL = G("M29,60 C27,42 30,25 35,20 C38,17 43,18 46,21 C52,27 57,33 62,40Z"),
+        EarR = G("M111,60 C113,42 110,25 105,20 C102,17 97,18 94,21 C88,27 83,33 78,40Z"),
+        InnerL = G("M34.5,52 C33.5,42 35.5,33 38.5,28.5 C43,32 47,37 50,42Z"),
+        InnerR = G("M105.5,52 C106.5,42 104.5,33 101.5,28.5 C97,32 93,37 90,42Z"),
+        Muzzle = G("M70,58 C73,70 80,77 90,82 C95,92 85,101.5 70,101.5 C55,101.5 45,92 50,82 C60,77 67,70 70,58Z"),
+        Brow = G("M61,41 L61.5,48 M70,39.5 L70,50 M79,41 L78.5,48"),
+        Nose = G("M65.4,81.6 C67,79.6 73,79.6 74.6,81.6 C75,84 71.5,86.6 70,86.6 C68.5,86.6 65,84 65.4,81.6Z"),
+        Mouth = G("M61,89.5 C62,93.6 68.5,93.8 70,88.5 C71.5,93.8 78,93.6 79,89.5 M70,86.6 L70,88.8"),
+        Yelp = G("M66,90 C66,87.8 74,87.8 74,90 C74,97 66,97 66,90Z"),
+        Whisk = G("M35,79 L15,75 M35,85 L16,87 M105,79 L125,75 M105,85 L124,87"),
+        SitBody = G("M46,96 C33,110 31,140 45,145 L99,145 C115,141 112,112 97,96Z"),
+        SitHaunch = G("M91,113 C107,113 113,130 107,145 L88,145"),
+        SitStripes = G("M103,111 C105,114 106,117 106.5,120 M99,121 C103,123 105,126 106,130 M37,120 C39,121 40.5,122.5 41.5,124.5"),
+        SitFoot = G("M88,148 C86,140 94,138 102,139 C111,140 112,148 106,148Z"),
+        SitCollar = G("M43,98 C52,117 88,117 97,98Z"),
+        LegL = G("M50,104 L50,141 C50,149.5 68.5,149.5 68.5,141 L69,104Z"),
+        LegR = G("M71,104 L71.5,141 C71.5,149.5 90,149.5 90,141 L90,104Z"),
+        SockL = G("M50,133 C50,123 68.6,123 68.6,133 L68.5,141 C68.5,149.5 50,149.5 50,141Z"),
+        SockR = G("M71.4,133 C71.4,123 90,123 90,133 L90,141 C90,149.5 71.5,149.5 71.5,141Z"),
+        SitToes = G("M56.5,143 L56.5,146.4 M62,143 L62,146.4 M78,143 L78,146.4 M83.5,143 L83.5,146.4 M99,144 L99,147"),
+        WalkBody = G("M30,99 C40,91 78,92 92,97 C104,103 104,124 93,129 C78,134 44,134 31,129 C17,123 18,107 30,99Z"),
+        WalkBelly = G("M37,131 C52,126 76,126 90,130 C76,134 48,134 37,131Z"),
+        WalkStripes = G("M37,96.5 C36,101 36,105 38,109 M48,94.5 C47,100 47,105 49,110 M59,94 C58,99 58,103 60,107"),
+        SleepBody = G("M20,128 C20,108 42,97 66,97 C96,97 116,110 116,130 C116,143 106,148 92,148 L42,148 C28,148 20,140 20,128Z"),
+        SleepStripes = G("M34,108 C38,111 41,115 42,120 M46,101.5 C50,105 52,109 53,114 M59,98.5 C62,101 64,104 65,108"),
+        Heart = G("M0,4 C-7,-1 -4,-7 0,-3.4 C4,-7 7,-1 0,4Z");
+
+    public static Color C(string hex) { return (Color)ColorConverter.ConvertFromString(hex); }
+    static Geometry G(string path) { return Geometry.Parse(path); }
+    static Brush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    static Brush Fade(Color a, Color b) { var g = new LinearGradientBrush(a, b, 90); g.Freeze(); return g; }
+    static Pen P(Brush b, double w)
+    {
+        var p = new Pen(b, w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+        p.Freeze(); return p;
+    }
+    static Geometry Curve(Point a, Point b, Point c, Point d)
+    {
+        return new PathGeometry(new[] { new PathFigure(a, new[] { new BezierSegment(b, c, d, true) }, false) });
+    }
+    static readonly Pen Line = P(InkB, 2.8), Thin = P(InkB, 1.9), Hair = P(InkB, 1.2);
+
+    // t: seconds the cat has been alive. mood time m: seconds in this mood. step: walking phase in radians.
+    // tilt: degrees the jumping body points down.
+    public static void Draw(DrawingContext dc, Coat c, Mood mood, double t, double m, double step, double tilt, bool left, bool showName)
+    {
+        dc.PushTransform(new TranslateTransform(W / 2 - 70, Floor - Ground));
+        if (mood != Mood.Held && mood != Mood.Fall && mood != Mood.Jump)
+            dc.DrawEllipse(Shade, null, new Point(70, Ground), mood == Mood.Sit || mood == Mood.Happy ? 42 : 52, 4.5);
+        if (left) dc.PushTransform(new ScaleTransform(-1, 1, 70, 0));
+        if (mood == Mood.Walk || mood == Mood.Run) Walk(dc, c, mood, t, step);
+        else if (mood == Mood.Crouch)
+        {
+            // squashed down, bottom wiggling: about to pounce
+            dc.PushTransform(new MatrixTransform(1.05, 0, 0, .84, -3.5 + 2 * Math.Sin(t * 28), Ground * .16));
+            Walk(dc, c, mood, t, 0);
+            dc.Pop();
+        }
+        else if (mood == Mood.Jump)
+        {
+            dc.PushTransform(new RotateTransform(tilt, 66, 110));
+            Walk(dc, c, mood, t, 0);
+            dc.Pop();
+        }
+        else if (mood == Mood.Sleep) Sleep(dc, c, t);
+        else Sit(dc, c, mood, t);
+        if (left) dc.Pop();
+
+        if (mood == Mood.Sleep)
+            for (int i = 0; i < 3; i++)
+            {
+                double k = (m / 3 + i / 3.0) % 1;
+                Text(dc, "z", 9 + 8 * k, new Point((left ? 34 : 106) + (left ? -14 : 14) * k, 84 - 46 * k), Math.Sin(k * Math.PI));
+            }
+        if (mood == Mood.Happy)
+            for (int i = 0; i < 3; i++)
+            {
+                double k = (m / 1.4 + i / 3.0) % 1, s = 1 + 0.7 * k;
+                dc.PushOpacity(Math.Sin(k * Math.PI));
+                dc.PushTransform(new MatrixTransform(s, 0, 0, s, 24 + 46 * i + 4 * Math.Sin(k * 6 + i), 38 - 26 * k));
+                dc.DrawGeometry(Solid(C("#FF6B81")), P(InkB, 1.3), Heart);
+                dc.Pop(); dc.Pop();
+            }
+        if (showName) Tag(dc, c.Name);
+        dc.Pop();
+    }
+
+    static void Sit(DrawingContext dc, Coat c, Mood mood, double t)
+    {
+        bool air = mood == Mood.Held || mood == Mood.Fall;
+        Brush fur = Fade(c.Top, c.Bottom), light = Solid(c.Light);
+        Pen stripe = P(Solid(c.Stripe), 3.6);
+        if (air) dc.PushTransform(new RotateTransform(5 * Math.Sin(t * 9), 70, 30));
+        double wag = Math.Sin(t * (mood == Mood.Happy ? 9 : 2)) * 4;
+        Tail(dc, c, new Point(104, 139), new Point(134, 140), new Point(138 + wag, 100), new Point(114 + wag, 95));
+
+        dc.DrawGeometry(fur, Line, SitBody);
+        dc.DrawGeometry(null, stripe, SitStripes);
+        dc.DrawGeometry(light, Thin, SitFoot);
+        dc.DrawGeometry(fur, Line, LegL);
+        dc.DrawGeometry(fur, Line, LegR);
+        dc.DrawGeometry(light, null, SockL);
+        dc.DrawGeometry(light, null, SockR);
+        dc.DrawGeometry(null, Line, LegL);
+        dc.DrawGeometry(null, Line, LegR);
+        dc.DrawGeometry(null, Thin, SitToes);
+        dc.PushClip(SitBody);
+        dc.DrawEllipse(Shade, null, new Point(70, 102), 44, 18);
+        dc.Pop();
+        dc.DrawGeometry(Solid(c.Collar), Line, SitCollar);
+
+        double breath = Math.Sin(t * 2.2) * 0.7;
+        dc.PushTransform(new TranslateTransform(0, breath));
+        Face(dc, c, mood, t);
+        dc.Pop();
+        Bell(dc, 70, 115);
+        if (air) dc.Pop();
+    }
+
+    static void Walk(DrawingContext dc, Coat c, Mood mood, double t, double step)
+    {
+        // absolute coordinates, so the near legs melt into the body with no seam
+        Brush fur = new LinearGradientBrush(c.Top, c.Bottom, new Point(0, 92), new Point(0, 134)) { MappingMode = BrushMappingMode.Absolute };
+        Brush far = Solid(c.Stripe);
+        bool jump = mood == Mood.Jump, run = mood == Mood.Run;
+        double bob = -Math.Abs(Math.Sin(step)) * (run ? 5 : 2.2), stride = run ? 13 : 8;
+        if (jump) { Leg(dc, c, far, 40, -22, 7, 0, false); Leg(dc, c, far, 92, 24, 13, 0, false); }
+        else { Stride(dc, c, far, 42, step + Math.PI, stride, bob, false); Stride(dc, c, far, 90, step, stride, bob, false); }
+        dc.PushTransform(new TranslateTransform(0, bob));
+        double wag = Math.Sin(t * 4) * 5;
+        Tail(dc, c, new Point(26, 109), new Point(4, 104), new Point(2 + wag, 82), new Point(14 + wag, 66));
+        dc.DrawGeometry(fur, Line, WalkBody);
+        dc.PushClip(WalkBody);
+        dc.DrawGeometry(Solid(c.Light), null, WalkBelly);
+        dc.DrawGeometry(null, P(Solid(c.Stripe), 4), WalkStripes);
+        dc.DrawEllipse(Shade, null, new Point(98, 104), 30, 13);
+        dc.Pop();
+        dc.DrawGeometry(null, Line, WalkBody);
+        dc.Pop();
+        if (jump) { Leg(dc, c, fur, 32, -20, 3, 0, true); Leg(dc, c, fur, 79, 20, 9, 0, true); }
+        else { Stride(dc, c, fur, 32, step, stride, bob, true); Stride(dc, c, fur, 79, step + Math.PI, stride, bob, true); }
+
+        // the head lags the body a little, which reads as weight
+        double nod = -Math.Abs(Math.Sin(step - 0.5)) * 2.2;
+        dc.PushTransform(new MatrixTransform(.8, 0, 0, .8, 96 - 70 * .8, 83 - 70 * .8 + nod));
+        dc.DrawGeometry(Solid(c.Collar), Line, SitCollar);
+        Face(dc, c, mood, t);
+        Bell(dc, 70, 114);
+        dc.Pop();
+    }
+
+    static void Stride(DrawingContext dc, Coat c, Brush fur, double x, double a, double stride, double bob, bool near)
+    {
+        Leg(dc, c, fur, x, stride * Math.Sin(a), Math.Max(0, Math.Cos(a)) * stride * .62, bob, near);
+    }
+
+    static void Leg(DrawingContext dc, Coat c, Brush fur, double x, double reach, double lift, double bob, bool near)
+    {
+        double fx = x + reach, fy = 142 - lift;
+        Point hip = new Point(x, (near ? 118 : 122) + bob), foot = new Point(fx, fy);
+        if (near) dc.PushClip(new RectangleGeometry(new Rect(x - 40, 121 + bob, 80, 40)));
+        dc.DrawLine(P(InkB, 15.6), hip, foot);
+        if (near) dc.Pop();
+        dc.DrawEllipse(InkB, null, new Point(fx + 2, fy + .6), 9.6, 6.9);
+        dc.DrawLine(P(fur, 10.2), hip, foot);
+        dc.DrawEllipse(Solid(c.Light), null, new Point(fx + 2, fy + .6), 6.9, 4.7);
+    }
+
+    static void Sleep(DrawingContext dc, Coat c, double t)
+    {
+        double s = 1 + Math.Sin(t * 1.6) * .018;
+        dc.PushTransform(new ScaleTransform(1, s, 70, Ground));
+        dc.DrawGeometry(Fade(c.Top, c.Bottom), Line, SleepBody);
+        dc.PushClip(SleepBody);
+        dc.DrawGeometry(null, P(Solid(c.Stripe), 4), SleepStripes);
+        dc.DrawEllipse(Shade, null, new Point(84, 128), 42, 28);
+        dc.Pop();
+        dc.DrawGeometry(null, Line, SleepBody);
+        dc.PushTransform(new MatrixTransform(.78, 0, 0, .78, 84 - 70 * .78, 118 - 70 * .78));
+        Face(dc, c, Mood.Sleep, t);
+        dc.Pop();
+        Tail(dc, c, new Point(26, 132), new Point(26, 146), new Point(44, 144), new Point(66, 142));
+        dc.Pop();
+    }
+
+    static void Tail(DrawingContext dc, Coat c, Point a, Point b, Point d, Point e)
+    {
+        var g = Curve(a, b, d, e);
+        dc.DrawGeometry(null, P(InkB, 16), g);
+        dc.DrawGeometry(null, P(Solid(c.Bottom), 10.6), g);
+        // last part of the same curve (de Casteljau at .72) is the white tip
+        const double k = .72;
+        Point ab = Mix(a, b, k), bd = Mix(b, d, k), de = Mix(d, e, k), l = Mix(ab, bd, k), r = Mix(bd, de, k);
+        dc.DrawGeometry(null, P(Solid(c.Light), 10.6), Curve(Mix(l, r, k), r, de, e));
+    }
+    static Point Mix(Point a, Point b, double k) { return a + (b - a) * k; }
+
+    static void Face(DrawingContext dc, Coat c, Mood mood, double t)
+    {
+        Brush fur = Fade(c.Top, c.Bottom);
+        double twitch = t % 5 < .25 ? 5 * Math.Sin(t % 5 / .25 * Math.PI) : 0;
+        dc.PushTransform(new RotateTransform(-twitch, 45, 50));
+        dc.DrawGeometry(fur, Line, EarL); dc.DrawGeometry(Pink, null, InnerL);
+        dc.Pop();
+        dc.DrawGeometry(fur, Line, EarR); dc.DrawGeometry(Pink, null, InnerR);
+
+        dc.DrawGeometry(fur, null, Head);
+        dc.DrawGeometry(Shade, null, HeadShade);
+        dc.DrawGeometry(Gloss, null, HeadGloss);
+        dc.DrawGeometry(null, P(Solid(c.Stripe), 4), Brow);
+        dc.DrawGeometry(Solid(c.Light), null, Muzzle);
+        dc.DrawEllipse(Blush, null, new Point(34, 87), 6.5, 4);
+        dc.DrawEllipse(Blush, null, new Point(106, 87), 6.5, 4);
+        dc.DrawGeometry(null, Line, Head);
+        dc.DrawGeometry(null, Hair, Whisk);
+
+        bool wide = mood == Mood.Held || mood == Mood.Fall;
+        Eye(dc, c, 48.5, mood, wide, t);
+        Eye(dc, c, 91.5, mood, wide, t);
+        dc.DrawGeometry(Pink, P(InkB, 1.5), Nose);
+        if (wide) dc.DrawGeometry(Solid(C("#C94F63")), Thin, Yelp);
+        else dc.DrawGeometry(null, Thin, Mouth);
+    }
+
+    static void Eye(DrawingContext dc, Coat c, double x, Mood mood, bool wide, double t)
+    {
+        const double y = 73;
+        bool blink = !wide && t % 3.7 < .13;
+        if (mood == Mood.Happy) { dc.DrawGeometry(null, P(InkB, 3), Curve(new Point(x - 9, y + 3), new Point(x - 6, y - 8), new Point(x + 6, y - 8), new Point(x + 9, y + 3))); return; }
+        if (mood == Mood.Sleep || blink) { dc.DrawGeometry(null, P(InkB, 3), Curve(new Point(x - 9, y), new Point(x - 6, y + 8), new Point(x + 6, y + 8), new Point(x + 9, y))); return; }
+        double look = mood == Mood.Sit ? 2.5 * Math.Sin(t * .7) : wide ? 0 : 2.5;
+        dc.DrawEllipse(Fade(c.EyeTop, c.EyeBottom), P(InkB, 2.4), new Point(x, y), 11.6, 12.6);
+        dc.DrawEllipse(Pupil, null, new Point(x + look, y + .5), wide ? 5 : 7.6, wide ? 6 : 9.6);
+        dc.DrawEllipse(White, null, new Point(x + look - 2.8, y - 4), 3.5, 3.9);
+        dc.DrawEllipse(White, null, new Point(x + look + 3, y + 5), 1.8, 1.8);
+    }
+
+    static void Bell(DrawingContext dc, double x, double y)
+    {
+        dc.DrawEllipse(Fade(C("#FFE27A"), C("#F2AE2E")), P(InkB, 2.2), new Point(x, y), 6.6, 6.6);
+        dc.DrawLine(P(InkB, 1.4), new Point(x - 5, y - .5), new Point(x + 5, y - .5));
+        dc.DrawLine(P(InkB, 1.6), new Point(x, y + 1.5), new Point(x, y + 4.5));
+        dc.DrawEllipse(White, null, new Point(x - 2.4, y - 3.2), 1.3, 1);
+    }
+
+    static FormattedText Words(string s, double size)
+    {
+        return new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), size, InkB, 1.0);
+    }
+    static void Text(DrawingContext dc, string s, double size, Point at, double opacity)
+    {
+        dc.PushOpacity(opacity); dc.DrawText(Words(s, size), at); dc.Pop();
+    }
+    static void Tag(DrawingContext dc, string name)
+    {
+        var f = Words(name, 13);
+        double w = f.Width + 22;
+        dc.DrawRoundedRectangle(Solid(C("#FFD35C")), P(InkB, 2.4), new Rect(70 - w / 2, 132, w, 22), 11, 11);
+        dc.DrawText(f, new Point(70 - f.Width / 2, 143 - f.Height / 2));
+    }
+}
