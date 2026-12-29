@@ -32,6 +32,10 @@ static class Scenes
 
     static List<Brain> Free { get { return Program.cats.Select(c => c.Mind).Where(c => c.Free).ToList(); } }
 
+    // For going home the cats of friends come along. Our own stand in front.
+    static List<Brain> Crew { get { return Program.Everyone.Select(c => c.Mind).Where(c => c.Free).ToList(); } }
+    public static bool GoingHome { get; private set; } // from lining up until they are back
+
     static void Later(double seconds, Action act)
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
@@ -166,7 +170,7 @@ static class Scenes
     // The whole scene now, at the user's wish. Going home counts down from 15 seconds.
     public static void Rehearse(Scene scene)
     {
-        if (Program.Away || rehearsing || Free.Count == 0) return;
+        if (Program.Away || rehearsing || (scene == Scene.Home ? Crew : Free).Count == 0) return;
         if (scene != Scene.Home) { Play(scene); return; }
         rehearsing = true;
         homeAt = DateTime.Now.AddSeconds(15);
@@ -177,7 +181,7 @@ static class Scenes
 
     public static void Play(Scene scene)
     {
-        var cats = Free;
+        var cats = scene == Scene.PackUp ? Crew : Free;
         if (cats.Count == 0 && scene != Scene.Home) return; // for going home the cats are standing in line, not free
         var s = Screen();
         double gap = Math.Max(46, 125 * Brain.Size);
@@ -205,6 +209,8 @@ static class Scenes
                 Ledge line; double far; int way;
                 Track(out line, out far, out way);
                 wayHome = way; end = far;
+                GoingHome = true;
+                gap = Math.Min(gap, (line.X2 - line.X1 - 120) / Math.Max(1, cats.Count - 1)); // everybody fits
                 for (int i = 0; i < cats.Count; i++)
                 {
                     // the first stands in front, the last with its back to the edge
@@ -224,10 +230,12 @@ static class Scenes
                 }
                 if (wayHome == 0) { Ledge start; Track(out start, out end, out wayHome); } // nobody lined up
                 double goal = end;
-                int clumsy = Program.cats.Count > 1 ? rnd.Next(1, Program.cats.Count) : -1;
-                for (int i = 0; i < Program.cats.Count; i++)
+                GoingHome = true;
+                var all = Program.Everyone.Select(x => x.Mind).ToList();
+                int clumsy = all.Count > 1 ? rnd.Next(1, all.Count) : -1;
+                for (int i = 0; i < all.Count; i++)
                 {
-                    var c = Program.cats[i].Mind;
+                    var c = all[i];
                     int k = i;
                     if (c.Note != null) continue; // stays behind with its message
                     c.Wear = Prop.Backpack;
@@ -296,6 +304,9 @@ static class Scenes
             if (first) { var m = c.Mind; Later(2.5, () => m.Tell(Office.After("home", rnd), 8)); }
             first = false;
         }
+        if (!GoingHome) return;
+        GoingHome = false;
+        Guests.ComeBack();
     }
 
     public static bool Blocking { get { return blockedUntil > 0; } }

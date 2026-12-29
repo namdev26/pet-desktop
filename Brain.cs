@@ -217,6 +217,7 @@ public class Brain
         Tell(words, ReadingTime(words) + 1);
     }
     void RunOn() { Set(Mood.Run, 0); laps = 0; targetX = exit.Value; leaving = true; }
+    public bool Leaving { get { return exit != null; } }
     public void StopLeaving() { exit = null; if (leaving) Set(Mood.Sit, 1); }
     public void Return(double x, double y) { Out = false; exit = null; Wear = Prop.None; X = x; Y = y; Drop(); }
 

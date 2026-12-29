@@ -123,6 +123,7 @@ static class Guests
             if (g == null) g = Welcome(f);
             if (g.Line != f.Cat || g.Name != f.Name) { g.Window.Coat.Become(ToCoat(f)); g.Line = f.Cat; g.Name = f.Name; }
             if (g.Status != f.Status) { Act(g, f.Status); g.Status = f.Status; }
+            else if ((f.Status == "home" || f.Status == "lunch") && !g.Window.Mind.Out && !g.Window.Mind.Leaving) Act(g, f.Status); // was in the air or in a hand when it should have left
         }
     }
 
@@ -161,11 +162,15 @@ static class Guests
         return x - left < right - x ? left + Brain.Margin : right - Brain.Margin;
     }
 
+    // After everybody went home together: back in, except for those whose owner has left as well.
+    public static void ComeBack() { foreach (var g in guests) if (g.LeavingSince < 0) Act(g, g.Status); }
+
     static void Act(Guest g, string status)
     {
         var m = g.Window.Mind;
         bool gone = status == "lunch" || status == "home";
         m.Hold = status == "away" ? Mood.Sleep : status == "meet" ? Mood.Sit : (Mood?)null;
+        if (Scenes.GoingHome) return; // stays in line with the others, ComeBack sees to the rest
         m.Wear = status == "meet" ? Prop.Headset : gone ? Prop.Backpack : Prop.None;
         if (gone) { m.StopLeaving(); m.Leave(Edge(m.X), status == "lunch" ? g.Name + " đi ăn nha~" : g.Name + " về nha, bái bai!"); return; }
         if (m.Out) { var s = F.Screen.PrimaryScreen.WorkingArea; m.Return((s.X + s.Width * rnd.NextDouble()) / Program.Scale, s.Y / Program.Scale - 80); m.Wear = status == "meet" ? Prop.Headset : Prop.None; if (!Program.Away) g.Window.Show(); }
