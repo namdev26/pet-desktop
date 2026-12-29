@@ -118,6 +118,7 @@ static class Fishing
 class FishWindow : Overlay
 {
     readonly Rig rig = new Rig(3);
+    readonly Tackle tackle = new Tackle();
     BubbleWindow bubble;
     double x, y, t, drawn, quietAt;
     bool pressed, carried;
@@ -142,7 +143,7 @@ class FishWindow : Overlay
     protected override void Render(DrawingContext dc)
     {
         dc.PushTransform(new ScaleTransform(Brain.Size, Brain.Size));
-        Pond.Draw(dc, rig, Guests.MyCoat, Fishing.Game, t);
+        Pond.Draw(dc, rig, Guests.MyCoat, Fishing.Game, tackle, t);
         dc.Pop();
     }
 
@@ -164,11 +165,13 @@ class FishWindow : Overlay
             if (carried) { x = to.X; y = to.Y; MoveTo(x, y); }
         }
         var g = Fishing.Game;
-        bool lively = g.Now != Angler.Doing.Waiting;
-        var mood = g.Now == Angler.Doing.Bite ? Mood.Swat : g.Now == Angler.Doing.Landed && g.Since < 3.2 ? Mood.Happy : g.Now == Angler.Doing.Waiting && g.Tired ? Mood.Sleep : Mood.Sit;
-        rig.Update(dt, mood, 0, 0, 0, false, new Vector(90, 25));
+        bool lively = g.Now != Angler.Doing.Waiting || g.Since < 3 || g.Nibble > 0;
+        var mood = g.Now == Angler.Doing.Landed && g.Since > .5 && g.Since < 3.4 ? Mood.Happy : g.Now == Angler.Doing.Waiting && g.Tired ? Mood.Sleep : Mood.Sit;
+        tackle.Step(dt, g);
+        rig.Alert = lively && g.Now != Angler.Doing.Landed;
+        rig.Update(dt, mood, 0, 0, 0, false, tackle.Look);
         drawn += dt;
-        if (drawn >= (lively ? .045 : .1) * Program.Strain) { drawn = 0; Redraw(); }
+        if (drawn >= (lively ? .032 : .055) * Program.Strain) { drawn = 0; Redraw(); }
         if (bubble == null) return;
         if (t > quietAt) { Quiet(); return; }
         var at = CatAt;

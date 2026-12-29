@@ -40,6 +40,7 @@ public class Rig
     readonly double[] p = new double[Count], v = new double[Count], to = new double[Count];
     readonly double[] tail = new double[Links], tailV = new double[Links];
     double t, since, step, lastVy;
+    public bool Alert; // too much going on to yawn
     Mood mood;
 
     public Rig(double age)
@@ -88,7 +89,8 @@ public class Rig
                 double far = Math.Max(1, look.Length);
                 to[LookX] = 2 + 6 * look.X * side / far; to[LookY] = 4 * look.Y / far;
                 to[HRot] = 5 * Math.Sin(t * .8) + 4 * look.Y / far;
-                if (m == Mood.Yawn ? since > .15 && since < 2.1 : m == Mood.Sit && t % 13 < 1.8) { to[Yawn] = 1; to[Eye] = 0; to[HRot] = -13; to[LookX] = 3; to[LookY] = -8; to[Ears] = -9; }
+                if (m == Mood.Sit && Alert) { to[Wide] = .55; to[Ears] = 6; to[HRot] *= .4; }
+                else if (m == Mood.Yawn ? since > .15 && since < 2.1 : m == Mood.Sit && t % 13 < 1.8) { to[Yawn] = 1; to[Eye] = 0; to[HRot] = -13; to[LookX] = 3; to[LookY] = -8; to[Ears] = -9; }
                 if (m == Mood.Happy) { to[Smile] = 1; to[HRot] = 8 * Math.Sin(t * 7); to[HY] += 2 * Math.Sin(t * 14); to[LookX] = 2; }
                 break;
             case Mood.Walk:
@@ -591,19 +593,23 @@ public class Rig
         dc.PushTransform(earR); dc.DrawGeometry(hairR, null, FlopR); dc.DrawGeometry(null, fold, FoldR); dc.Pop();
     }
 
-    static readonly Geometry RodShape = G("M24,-30 Q52,-84 92,-98"), RodThread = G("M92,-98 Q90,-50 97,-10");
+    static Geometry Bow(Point from, Point over, Point to) { return new PathGeometry(new[] { new PathFigure(from, new[] { new QuadraticBezierSegment(over, to, true) }, false) }); }
     static readonly Pen RodOut = P(Ink, 5), RodIn = P(Solid(Art.C("#D9A05B")), 2.4), Thread = P(Solid(Art.C("#A08C80")), 1.2);
     static readonly Brush Pool = Solid(Art.C("#8FD0E8")), Float = Solid(Art.C("#E9604F"));
     // a friend who is fishing: the rod, and just enough water for it
     void Fish(DrawingContext dc, Brush paw)
     {
+        double sway = 1.8 * Math.Sin(t * 1.1) + .7 * Math.Sin(t * 2.7);
+        var tip = new Point(92 + sway * .5, -98 + sway);
+        var rod = Bow(new Point(24, -30), new Point(52, -84 + sway * .3), tip);
         if (mood == Mood.Sit || mood == Mood.Happy)
         {
+            double bob = 1.6 * Math.Sin(t * 1.7) + .8 * Math.Sin(t * 2.9);
             dc.DrawEllipse(Pool, Fine, new Point(97, -2), 17, 5);
-            dc.DrawGeometry(null, Thread, RodThread);
-            dc.DrawEllipse(Float, Fine, new Point(97, -8 + 1.2 * Math.Sin(t * 1.7)), 4, 4.6);
+            dc.DrawGeometry(null, Thread, Bow(tip, new Point(88 + 3 * Math.Sin(t * .9), -46), new Point(97, -12 + bob)));
+            dc.DrawEllipse(Float, Fine, new Point(97, -8 + bob), 4, 4.6);
         }
-        dc.DrawGeometry(null, RodOut, RodShape); dc.DrawGeometry(null, RodIn, RodShape);
+        dc.DrawGeometry(null, RodOut, rod); dc.DrawGeometry(null, RodIn, rod);
         dc.DrawEllipse(paw, Line, new Point(24, -30), 6.2, 5.8);
     }
 

@@ -283,6 +283,19 @@ static class Test
         Check(away.All(a => all(a) == 0 && a.Now == Angler.Doing.Bite), "a fish waits for somebody to be back");
         var saved = normal[0]; var again = new Angler(new Random(1)); again.Load("on 1\nat 5 6\n" + saved.Save() + "\nrubbish\n3 x Cá rô\n5 1.5 Cá không có");
         Check(again.Save() == saved.Save() && again.Dried == saved.Dried && again.Book.Count == saved.Book.Count, "the book is saved and read");
+        // rod and line through a day, also with long pauses between two pictures: never tangled, never off the picture
+        var tackle = new Tackle(); var day2 = new Angler(new Random(8)); var shaky = new Random(2); int thrown = 0; bool wet = true;
+        for (double t = 0; t < 1500; t += .05)
+        {
+            double dt = shaky.NextDouble() < .02 ? .4 : .05;
+            day2.Step(dt, true); tackle.Step(dt, day2);
+            var tip = tackle.Rod(1);
+            Check(tip.X > 60 && tip.X < 290 && tip.Y > 20 && tip.Y < 215, "the rod is where it belongs: " + tip);
+            foreach (var p in tackle.Line) Check(p.X > -20 && p.X < 350 && p.Y > -40 && p.Y < 260, "so is the line: " + p + " " + day2.Now + " " + day2.Since);
+            if (tackle.Wet && !wet) thrown++; wet = tackle.Wet;
+            Check(day2.Now != Angler.Doing.Waiting || day2.Since < 4 || tackle.Wet && Math.Abs(tackle.Float.X - 250) < 25, "the float is on the water: " + tackle.Float);
+        }
+        Check(thrown > 3, "casts again after every catch: " + thrown);
         Check(Species.All.Select(s => s.Name).Distinct().Count() == Species.All.Length, "every kind once");
         int n; var line = Art.Coats[1].Save(2);
         Check(line.StartsWith("2\t") && Coat.Load(line, out n).Look == Art.Coats[1].Look, "friends with an older version still see the cat of one who fishes");
