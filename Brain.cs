@@ -154,6 +154,13 @@ public class Brain
     public bool Dog;
     // the lines are written for cats
     string Mine(string words) { return !Dog ? words : words.Replace("Rừ rừ", "Hì hì").Replace("Meo", "Gâu").Replace("meo", "gâu").Replace("Mèo", "Chó").Replace("mèo", "chó"); }
+    public Outfit Clothes;
+    // In a costume mostly a line of that costume, otherwise the usual one.
+    public string InRole(When w, string usual, double share = .7)
+    {
+        var mine = Voices.Of(Clothes, w);
+        return mine.Length > 0 && rnd.NextDouble() < share ? Mimic.Pick(rnd, mine) : usual;
+    }
     public void Say(string words, double chance) { if (rnd.NextDouble() < chance) { Words = Mine(words); WordsLeft = ReadingTime(words); } }
 
     // Long enough to notice it, look over and read it without hurry.
@@ -338,7 +345,7 @@ public class Brain
         {
             if (Mood == Mood.Crouch && aim != Aim.Chase) Leap();
             else if (Mood == Mood.Swat && aim != Aim.Nothing) Hit(w);
-            else if (Mood == Mood.Eat) { busy.Eaten = 1; Set(Mood.Happy, 1.8); Say(One("Ngon ghê~", "HDPE thì ngon luôn", "Peak!", "Nữa đi!"), .7); }
+            else if (Mood == Mood.Eat) { busy.Eaten = 1; Set(Mood.Happy, 1.8); Say(InRole(When.Eats, One("Ngon ghê~", "HDPE thì ngon luôn", "Peak!", "Nữa đi!")), .7); }
             else if (Mood == Mood.Box) HopOut(on.Value);
             else if (Mood == Mood.Spin && Dog && rnd.NextDouble() < .5) { Set(Mood.Dizzy, 1.6); Bark(.7, "Chóng mặt quá~", "Cái đuôi né hay ghê"); }
             else Decide(on.Value, w, cursor);
@@ -446,7 +453,7 @@ public class Brain
             Mock(words);
             return;
         }
-        if (Mood == Mood.Tumble) { Set(Mood.Dizzy, Rand(1.8, 2.8)); Say(One(Ouch), .7); }
+        if (Mood == Mood.Tumble) { Set(Mood.Dizzy, Rand(1.8, 2.8)); Say(InRole(When.Fell, One(Ouch)), .7); }
         else if (busy != null && !busy.Held && Math.Abs(busy.X - X) < 40 * Size && Math.Abs(busy.Y - Y) < 6)
         {
             X = busy.X;
@@ -469,11 +476,11 @@ public class Brain
         if (exit != null) { RunOn(); return; }
         if (Hold != null) { Set(Hold.Value, 15); return; }
         if (Dog && (prey != null ? Chase(on, w) : Age > nextChase && rnd.NextDouble() < .8 && Invite())) return;
-        if (rnd.NextDouble() < .06) 
+        if (rnd.NextDouble() < (Clothes == Outfit.None ? .06 : .08)) 
         {
             var season = Mimic.Season(DateTime.Now);
             bool night = DateTime.Now.Hour >= 23 || DateTime.Now.Hour < 5;
-            Say(night ? Idle[0] : season.Length > 0 && rnd.NextDouble() < .3 ? One(season) : Idle[rnd.Next(1, Idle.Length)], 1);
+            Say(InRole(When.Idle, night ? Idle[0] : season.Length > 0 && rnd.NextDouble() < .3 ? One(season) : Idle[rnd.Next(1, Idle.Length)]), 1);
         }
         var fish = Things.Where(t => t.Kind == Kind.Fish && t.Free).OrderBy(t => Math.Abs(t.X - X) + Math.Abs(t.Y - Y)).FirstOrDefault();
         if (fish != null && rnd.NextDouble() < .95 && GoFor(fish, on, w)) return;

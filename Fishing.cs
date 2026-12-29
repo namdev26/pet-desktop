@@ -205,7 +205,8 @@ class FishWindow : Overlay
         if (g.Nibble > 0 && !nibbled) { nibbled = true; if (Dice(.25)) Say(Talk.Nibble()); return; }
         if (t < talkAt) return;
         talkAt = t + 60 + 90 * Next();
-        Say(g.Tired ? Talk.Tired() : g.Calm > .5 ? Talk.Quiet() : Talk.Wait(g.Today));
+        var role = Voices.Of(Guests.MyCoat.Clothes, When.Pond);
+        Say(g.Tired ? Talk.Tired() : role.Length > 0 && Dice(.6) ? Mimic.Pick(rnd, role) : g.Calm > .5 ? Talk.Quiet() : Talk.Wait(g.Today));
     }
     public void Bite(bool big) { if (big || Dice(.5)) Say(Talk.Bite(big)); }
     static readonly Random rnd = new Random();

@@ -315,6 +315,18 @@ static class Test
             var c = Art.Coats[2].Copy(); c.Clothes = o; line = c.Save(1); var back = Coat.Load(line, out n);
             Check(back.Clothes == o && back.Modern && back.Look == c.Look && line.Length < 160 && line.Split('\t').Length == 9, "dressed the same over there: " + line);
         }
+        // every costume has a voice of its own
+        var heard = new HashSet<string>(); int spoken = 0;
+        foreach (var w in Wardrobe.All) foreach (When m in Enum.GetValues(typeof(When)))
+        {
+            var lines = Voices.Of(w.Kind, m);
+            Check(lines.Length >= (m == When.Idle ? 8 : m == When.Pond ? 3 : 2), "enough to say: " + w.Name + " " + m);
+            foreach (var l in lines) { spoken++; Check(l.Length > 1 && l.Length <= 52 && heard.Add(l), "short, and said by nobody else: " + l); }
+        }
+        var actor = new Brain(0, 0, new Random(4)) { Clothes = Outfit.King }; var plain = new Brain(0, 0, new Random(4));
+        int inRole = Enumerable.Range(0, 400).Count(i => Voices.Of(Outfit.King, When.Idle).Contains(actor.InRole(When.Idle, "Meo~")));
+        Check(inRole > 230 && inRole < 330 && plain.InRole(When.Idle, "Meo~") == "Meo~", "in the role most of the time, without a costume never: " + inRole);
+        Console.WriteLine(spoken + " lines for " + Wardrobe.All.Length + " costumes");
         var old = Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#E9504A\tBơ", out n); Check(old != null && old.Clothes == Outfit.None && !old.Modern, "cats from before there were clothes");
     }
 

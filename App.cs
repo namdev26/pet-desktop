@@ -249,7 +249,7 @@ class CatWindow : Overlay
         if (Scenes.Petted()) return;
         if (Mind.Note != null && Mind.Mood != Mood.Held) { Scenes.Read(Mind); return; }
         if (Mind.Mood == Mood.Held) Mind.Drop();
-        else if (Mind.Mood != Mood.Jump && Mind.Mood != Mood.Fall && Mind.Mood != Mood.Tumble) { Mind.Set(Mood.Happy, 3); Mind.Say("Rừ rừ~", .6); if (!Coat.IsDog) Voice.Purr(); if (Friend != null) Guests.Send(Friend, "pet"); }
+        else if (Mind.Mood != Mood.Jump && Mind.Mood != Mood.Fall && Mind.Mood != Mood.Tumble) { Mind.Set(Mood.Happy, 3); Mind.Say(Mind.InRole(When.Petted, "Rừ rừ~"), Coat.Clothes == Outfit.None ? .6 : .9); if (!Coat.IsDog) Voice.Purr(); if (Friend != null) Guests.Send(Friend, "pet"); }
     }
 
     protected override void Render(DrawingContext dc)
@@ -299,13 +299,13 @@ class CatWindow : Overlay
 
     public void Tick(double dt)
     {
-        Mind.Dog = Coat.IsDog;
+        Mind.Dog = Coat.IsDog; Mind.Clothes = Coat.Clothes;
         if (Mind.Out) { if (Visible) { Quiet(); Hide(); } return; }
         if (!Visible && !IsDisposed) Show(); // nothing ticks while the cats are hidden on purpose, so this one was left behind
         var mouse = Program.Mouse;
         if (pressed)
         {
-            if (Mind.Mood != Mood.Held && (mouse - pressedAt).Length > 4) { Mind.Set(Mood.Held, 0); Mind.Say("Thả tui raaa", .5); }
+            if (Mind.Mood != Mood.Held && (mouse - pressedAt).Length > 4) { Mind.Set(Mood.Held, 0); Mind.Say(Mind.InRole(When.Held, "Thả tui raaa"), Coat.Clothes == Outfit.None ? .5 : .8); }
             if (Mind.Mood == Mood.Held)
             {
                 double x = mouse.X + grip.X;
@@ -786,7 +786,7 @@ static class Program
         if (crowd.Count == 0) return;
         if (crowd.Count > 1 && rnd.Next(2) == 0) crowd.Reverse(0, 2);
         foreach (var c in cats) if (c.Mind == crowd[0] || crowd.Count > 1 && c.Mind == crowd[1]) c.Raise();
-        crowd[0].MockAt(spot, place == Place.AI ? Mimic.ReactToAI(moment, message, rnd) : Mimic.React(moment, message, rnd));
+        crowd[0].MockAt(spot, place == Place.AI ? Mimic.ReactToAI(moment, message, rnd) : moment == Moment.Typing ? crowd[0].InRole(When.Tease, Mimic.React(moment, message, rnd), .4) : Mimic.React(moment, message, rnd));
         nextRepeat = now + (moment == Moment.Typing ? 1.5 : 4 + 5 * rnd.NextDouble()); // what is sent next deserves an answer
         nextTease = now + 25 + 35 * rnd.NextDouble();
         if (crowd.Count < 2 || moment == Moment.Back || rnd.NextDouble() < .5) return;
