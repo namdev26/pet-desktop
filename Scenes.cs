@@ -130,6 +130,7 @@ static class Scenes
     public static void Read(Brain cat)
     {
         var note = cat.Note;
+        if (note == null) return; // clicked twice
         cat.Note = null;
         global::World.DropPerch("note" + cat.GetHashCode());
         if (note.From != null) { note.From.Showing = false; note.From.Done = DateTime.Today; Program.SaveNotes(); }
