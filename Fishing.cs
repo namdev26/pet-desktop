@@ -16,7 +16,7 @@ static class Fishing
     [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput i); // when something was touched last. Not what: there is no keyboard hook in this app.
 
     public static readonly Angler Game = new Angler(new Random());
-    public static bool On;
+    public static bool On, Left; // Left: the pond is to the left of the cat
     public static Action Changed = delegate { }; // for the page
     static FishWindow window;
     static double x = double.NaN, y;
@@ -29,10 +29,11 @@ static class Fishing
         {
             var p = l.Trim().Split(' '); double a, b;
             if (p[0] == "on") On = p.Length > 1 && p[1] == "1";
+            if (p[0] == "left") Left = p.Length > 1 && p[1] == "1";
             if (p[0] == "at" && p.Length == 3 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { x = a; y = b; }
         }
         Game.Load(text);
-        Game.Bites = () => { if (window != null) window.Say(Game.Catch.Rank >= Rank.Rare ? "Ê ê, con này nặng lắm!!!" : "Ê ê có cá!"); };
+        Game.Bites = () => { if (window != null) window.Say(Talk.Bite(Game.Catch.Rank >= Rank.Rare)); };
         Game.Lands = () =>
         {
             var c = Game.Catch;
@@ -42,9 +43,10 @@ static class Fishing
             Changed();
         };
     }
-    static void Save() { Program.SaveFish(string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y) + Game.Save()); }
+    static void Save() { Program.SaveFish(string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0) + Game.Save()); }
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
+    public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
     public static void MoveTo(double left, double top) { x = left; y = top; Save(); }
 
     // It is at the pond right now.
@@ -110,8 +112,32 @@ static class Fishing
     {
         var m = new F.ContextMenuStrip();
         m.Items.Add("Sổ cá").Click += delegate { Program.OpenPage(5); };
+        m.Items.Add(Left ? "Quay sang phải" : "Quay sang trái").Click += delegate { TurnAround(); };
         m.Items.Add("Thôi câu").Click += delegate { Switch(false); };
         Program.Popup(m);
+    }
+}
+
+// What it says at the pond. Not often, and an old joke only after all the others.
+static class Talk
+{
+    static readonly Random rnd = new Random();
+    public static string Bite(bool big)
+    {
+        return big ? Mimic.Pick(rnd, "Ê ê, con này nặng lắm!!!", "Cần sắp gãy rồi!!!", "Trời ơi con gì bự dữ!!!", "Gọi thêm người lẹ!!!")
+            : Mimic.Pick(rnd, "Ê ê có cá!", "Dính rồi! Gõ tiếp đi!", "Kéo phụ coi!", "Có con cắn câu nè!", "Nó chịu rep rồi!", "Lên lẹ còn họp!", "Nặng dữ, chắc cá có thâm niên");
+    }
+    public static string Cast() { return Mimic.Pick(rnd, "Quăng nè!", "Bay đi cưng!", "Ván mới!", "Lần này con bự!", "Né ra né ra!", "Đi làm đi, phao ơi"); }
+    public static string Nibble() { return Mimic.Pick(rnd, "Suỵt...", "Có gì rỉa rỉa...", "Khoan khoan...", "Nó tới kìa...", "Đừng thở mạnh..."); }
+    public static string Gone() { return Mimic.Pick(rnd, "M đâu rồi? Cá chờ nè!", "Về kéo phụ coi, tay tui mỏi rồi", "Con cá hỏi chừng nào m về"); }
+    public static string Tired() { return Mimic.Pick(rnd, "M đứng dậy đi vòng vòng đi, tui cũng mỏi", "Hơn tiếng rồi đó, cá nó còn nghỉ", "Zzz... cá tự nhảy vô xô đi"); }
+    public static string Quiet() { return Mimic.Pick(rnd, "Nước yên ghê, hình như có con xịn", "Nghỉ tay cái là cá lại gần liền", "Yên quá... nghe được tiếng lương về"); }
+    public static string Wait(int today)
+    {
+        if (today >= 10 && rnd.Next(5) == 0) return Mimic.Pick(rnd, "Nay được " + today + " con, vượt KPI rồi", today + " con rồi, xin tăng lương được chưa?");
+        return Mimic.Pick(rnd, "Tui câu cá, m câu giờ", "Cá nó seen mà hông rep", "Suỵt, cá đang họp", "Mồi hôm nay: deadline của m", "Ngồi đây tính lương theo giờ hay theo con?", "Cá ơi, KPI hôm nay là m đó", "Con hôm qua bự lắm, tại m hông thấy",
+            "Nước yên như nhóm chat lúc sếp hỏi ai rảnh", "Gõ tiếp đi, tui lo phần cá", "Cá cũng né thứ Hai m ơi", "Nghề tay trái của tui đó", "Kiên nhẫn là một kỹ năng mềm", "Tui hông ngủ, tui đang tập trung", "Cá hỏi có trà chiều hông", "Hồ này thuê hay mua vậy?",
+            "Câu hoài hông dính, chắc cá xin nghỉ phép", "M làm việc của m, cá làm việc của cá", "Bún mà nhảy xuống là tui nghỉ luôn", "Ai đi ngang nhớ khen tui nha", "Báo cáo: phao vẫn nổi", "Để tui ước tính: 2 con cá = 1 deadline", "Cá này kho hay chiên?");
     }
 }
 
@@ -120,7 +146,8 @@ class FishWindow : Overlay
     readonly Rig rig = new Rig(3);
     readonly Tackle tackle = new Tackle();
     BubbleWindow bubble;
-    double x, y, t, drawn, quietAt;
+    double x, y, t, drawn, quietAt, talkAt = 12; // when it says something next
+    Angler.Doing was; bool nibbled, called;
     bool pressed, carried;
     Vector grip; Point pressedAt;
 
@@ -138,12 +165,12 @@ class FishWindow : Overlay
     }
     protected override void RightClick() { Fishing.Menu(); }
     public void Fit() { SetSize(Pond.W * Brain.Size, Pond.H * Brain.Size); MoveTo(x, y); Redraw(); }
-    public Point CatAt { get { return new Point(x + Pond.CatX * Brain.Size, y + Pond.Floor * Brain.Size); } }
+    public Point CatAt { get { return new Point(x + (Fishing.Left ? Pond.W - Pond.CatX : Pond.CatX) * Brain.Size, y + Pond.Floor * Brain.Size); } }
 
     protected override void Render(DrawingContext dc)
     {
         dc.PushTransform(new ScaleTransform(Brain.Size, Brain.Size));
-        Pond.Draw(dc, rig, Guests.MyCoat, Fishing.Game, tackle, t);
+        Pond.Draw(dc, rig, Guests.MyCoat, Fishing.Game, tackle, t, Fishing.Left);
         dc.Pop();
     }
 
@@ -153,6 +180,26 @@ class FishWindow : Overlay
         if (bubble == null) bubble = new BubbleWindow(words); else bubble.Change(words);
         quietAt = t + 3.5 + words.Length * .07;
     }
+    // Bites and catches speak up at once, the rest only into the silence.
+    void Chatter(Angler g)
+    {
+        if (g.Now != was)
+        {
+            if (g.Now == Angler.Doing.Waiting && Dice(.45)) Say(Talk.Cast());
+            was = g.Now; nibbled = called = false;
+            talkAt = t + 35 + 50 * Next();
+        }
+        if (g.Now == Angler.Doing.Bite && !called && g.Since > 60) { called = true; Say(Talk.Gone()); }
+        if (g.Now != Angler.Doing.Waiting || bubble != null) return;
+        if (g.Nibble > 0 && !nibbled) { nibbled = true; if (Dice(.6)) Say(Talk.Nibble()); return; }
+        if (t < talkAt) return;
+        talkAt = t + 60 + 90 * Next();
+        Say(g.Tired ? Talk.Tired() : g.Calm > .5 ? Talk.Quiet() : Talk.Wait(g.Today));
+    }
+    static readonly Random rnd = new Random();
+    static double Next() { return rnd.NextDouble(); }
+    static bool Dice(double chance) { return Next() < chance; }
+
     public void Quiet() { if (bubble != null) { bubble.Close(); bubble = null; } }
 
     public void Tick(double dt)
@@ -170,12 +217,13 @@ class FishWindow : Overlay
         tackle.Step(dt, g);
         rig.Alert = lively && g.Now != Angler.Doing.Landed;
         rig.Update(dt, mood, 0, 0, 0, false, tackle.Look);
+        Chatter(g);
         drawn += dt;
         if (drawn >= (lively ? .032 : .055) * Program.Strain) { drawn = 0; Redraw(); }
         if (bubble == null) return;
         if (t > quietAt) { Quiet(); return; }
         var at = CatAt;
-        bubble.Follow(at.X + rig.HeadX * Brain.Size, at.Y + rig.HeadTop * Brain.Size);
+        bubble.Follow(at.X + (Fishing.Left ? -1 : 1) * rig.HeadX * Brain.Size, at.Y + rig.HeadTop * Brain.Size);
     }
 }
 
@@ -211,6 +259,9 @@ class FishPage
         var row = new DockPanel { LastChildFill = false, Margin = new Thickness(4, 0, 4, 12) };
         var left = new StackPanel(); money.HorizontalAlignment = HorizontalAlignment.Left; left.Children.Add(money); left.Children.Add(state);
         row.Children.Add(left);
+        var turnRound = Manager.Press(Manager.Text("Đổi hướng", 13.5, true), Brushes.White, "Đổi hướng câu", Fishing.TurnAround);
+        turnRound.Padding = new Thickness(13, 6, 13, 6); turnRound.Margin = new Thickness(14, 0, 0, 0); turnRound.VerticalAlignment = VerticalAlignment.Center; turnRound.ToolTip = "Hồ ở bên trái hay bên phải mèo";
+        DockPanel.SetDock(turnRound, Dock.Right); row.Children.Add(turnRound);
         DockPanel.SetDock(known, Dock.Right); known.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(known);
         page.Children.Add(row);
         page.Children.Add(book);

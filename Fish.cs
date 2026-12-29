@@ -67,12 +67,13 @@ public class Species
     };
 
     // About 60 wide, (0, 0) in the middle.
-    public void Draw(DrawingContext dc)
+    // mirrored: the picture around it is, writing has to be turned back
+    public void Draw(DrawingContext dc, bool mirrored = false)
     {
         if (Shape != null)
         {
             foreach (var part in Things[Shape]) dc.DrawGeometry(B1(part.Item1), Edge, G(part.Item2));
-            if (Shape == "key") { var t = Rig.Words("Esc", 11); dc.DrawText(t, new Point(-t.Width / 2, -11)); }
+            if (Shape == "key") { var t = Rig.Words("Esc", 11); dc.PushTransform(new ScaleTransform(mirrored ? -1 : 1, 1)); dc.DrawText(t, new Point(-t.Width / 2, -11)); dc.Pop(); }
             return;
         }
         if (Extra == "glow") dc.DrawEllipse(Glow, null, new Point(2, 0), 36, 27);
@@ -391,8 +392,9 @@ public static class Pond
         Pail = G("M20,176 L54,176 L50,205 C50,208 24,208 24,205Z"), Rim = G("M18,176 C18,170 56,170 56,176 C56,182 18,182 18,176Z"), Handle = G("M19,176 C20,154 54,154 55,176"), Tail = G("M0,0 C-2,-8 -9,-13 -8,-18 C-3,-17 -1,-14 0,-11 C1,-14 4,-17 9,-18 C9,-12 3,-8 2,0Z");
     static readonly string[] Tails = { "#8FA86B", "#EE8296", "#4E7FB0", "#E39A4E", "#A694D6" };
 
-    public static void Draw(DrawingContext dc, Rig rig, Coat coat, Angler a, Tackle k, double t)
+    public static void Draw(DrawingContext dc, Rig rig, Coat coat, Angler a, Tackle k, double t, bool left = false)
     {
+        if (left) dc.PushTransform(new ScaleTransform(-1, 1, W / 2, 0)); // the pond on the other side
         bool bite = a.Now == Angler.Doing.Bite, landed = a.Now == Angler.Doing.Landed;
         // water
         dc.DrawGeometry(Bank, Edge, Shore);
@@ -454,7 +456,7 @@ public static class Pond
             dc.PushTransform(new TranslateTransform(end.X, end.Y));
             dc.PushTransform(new RotateTransform(k.FishTurn + (c.Shape == null ? 74 : 0)));
             dc.PushTransform(c.Shape == null ? new TranslateTransform(25 * c.Long, 0) : new TranslateTransform(0, 19));
-            c.Draw(dc);
+            c.Draw(dc, left);
             dc.Pop(); dc.Pop(); dc.Pop();
         }
         else if (!bite)
@@ -471,6 +473,7 @@ public static class Pond
             if (k.Wet) dc.Pop();
         }
         foreach (var o in k.Drops) dc.DrawEllipse(Light, Fine, o.At, 2, 2.6);
+        if (left) dc.Pop();
     }
 
     static readonly Brush Wood = B("#D9A05B"), Cork = B("#F0C894"), Shine = B("#FFD35C");
