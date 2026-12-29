@@ -44,6 +44,7 @@ static class Fishing
             Changed();
         };
     }
+    public static void Keep() { Save(); Changed(); }
     static void Save() { Program.SaveFish(string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0) + Game.Save()); }
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
@@ -240,14 +241,15 @@ class FishWindow : Overlay
 // The book: what has been caught so far, and shadows of the rest.
 class FishPage
 {
-    class Picture : FrameworkElement
+    public class Picture : FrameworkElement
     {
         public Species Kind; public bool Known;
         static readonly Brush Shadow = Manager.Paint("#C4B9AC");
-        public Picture() { Width = 104; Height = 64; }
+        readonly double zoom;
+        public Picture(double zoom = 1) { this.zoom = zoom; Width = 104 * zoom; Height = 64 * zoom; }
         protected override void OnRender(DrawingContext dc)
         {
-            dc.PushTransform(new TranslateTransform(50, 34));
+            dc.PushTransform(new MatrixTransform(zoom, 0, 0, zoom, 50 * zoom, 34 * zoom));
             if (Known) Kind.Draw(dc);
             else
             {
@@ -306,9 +308,9 @@ class FishPage
             inside.Children.Add(new Picture { Kind = s, Known = met });
             var name = Manager.Text(met ? s.Name : "Chưa gặp", 12.5, true); if (!met) name.Foreground = Manager.Quiet; name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center; name.Height = 34;
             inside.Children.Add(name);
-            var line = Manager.Hint(met ? "×" + e.Count + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
+            var line = Manager.Hint(met ? "×" + g.Stock(s.Name) + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
             inside.Children.Add(line);
-            book.Children.Add(new Border { Child = inside, Width = 118, Background = met ? Brushes.White : Manager.Cream, BorderBrush = Manager.Paint(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = met ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô)" : null });
+            book.Children.Add(new Border { Child = inside, Width = 118, Background = met ? Brushes.White : Manager.Cream, BorderBrush = Manager.Paint(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = met ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). Đã câu " + e.Count + " con." : g.Stock(s.Name) > 0 ? "Được cho " + g.Stock(s.Name) + " con, nhưng chưa tự câu" : null });
         }
     }
 }

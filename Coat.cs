@@ -16,6 +16,8 @@ public class Coat
     public Color? Iris; // null: small dark eyes
     public Extra Extra;
     public Color ExtraColor = Art.C("#E9504A");
+    public Outfit Clothes; // bought with fish
+    public bool Modern; // read from a version that knows about clothes and gifts
     string look;
 
     public Coat(string name, Fur fur, string baseColor, string a = "#F7B267", string b = "#8E93A8", string iris = null)
@@ -37,17 +39,19 @@ public class Coat
     public Color? Eyes { get { return Iris ?? (Dark ? Art.C("#F2CF4A") : (Color?)null); } }
 
     // Two cats with the same look can share their pictures. Call Changed after a change.
-    public string Look { get { return look ?? (look = string.Join(" ", Fur, Base, A, B, Iris, Extra, ExtraColor)); } }
+    public string Look { get { return look ?? (look = string.Join(" ", Fur, Base, A, B, Iris, Extra, ExtraColor, Clothes)); } }
     public void Changed() { look = null; }
-    public void Become(Coat o) { Name = o.Name; Fur = o.Fur; Base = o.Base; A = o.A; B = o.B; Iris = o.Iris; Extra = o.Extra; ExtraColor = o.ExtraColor; Changed(); }
+    public void Become(Coat o) { Name = o.Name; Fur = o.Fur; Base = o.Base; A = o.A; B = o.B; Iris = o.Iris; Extra = o.Extra; ExtraColor = o.ExtraColor; Clothes = o.Clothes; Changed(); }
     public Coat Copy() { var c = (Coat)MemberwiseClone(); c.look = null; return c; }
 
     static string Hex(Color c) { return string.Format(CultureInfo.InvariantCulture, "#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B); }
 
-    // one line of the saved herd: how many, the look, the name
+    // One line of the saved herd: how many, the look, the name.
+    // Versions from before there were clothes take exactly these nine parts. So the clothes hide where a colour can say how
+    // transparent it is: 254 for none, 253 for the first... The older ones just paint the bow a little paler.
     public string Save(int count)
     {
-        return string.Join("\t", count, Fur, Hex(Base), Hex(A), Hex(B), Iris == null ? "-" : Hex(Iris.Value), Extra, Hex(ExtraColor), Name.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "));
+        return string.Join("\t", count, Fur, Hex(Base), Hex(A), Hex(B), Iris == null ? "-" : Hex(Iris.Value), Extra, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (int)Clothes) + Hex(ExtraColor).Substring(1), Name.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "));
     }
 
     // null when the line makes no sense
@@ -59,7 +63,10 @@ public class Coat
         if (p.Length != 9 || !int.TryParse(p[0], out count) || !Enum.TryParse(p[1], out fur) || !Enum.IsDefined(typeof(Fur), fur) || !Enum.TryParse(p[6], out extra) || !Enum.IsDefined(typeof(Extra), extra) || p[8].Trim() == "") return null;
         try
         {
-            var c = new Coat(p[8].Trim(), fur, p[2], p[3], p[4], p[5] == "-" ? null : p[5]) { Extra = extra, ExtraColor = Art.C(p[7]) };
+            var c = new Coat(p[8].Trim(), fur, p[2], p[3], p[4], p[5] == "-" ? null : p[5]) { Extra = extra };
+            var x = Art.C(p[7]);
+            c.ExtraColor = Color.FromRgb(x.R, x.G, x.B); c.Modern = x.A < 255;
+            if (Enum.IsDefined(typeof(Outfit), 254 - x.A)) c.Clothes = (Outfit)(254 - x.A);
             count = Math.Max(0, Math.Min(c.Most, count));
             return c;
         }

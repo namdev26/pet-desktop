@@ -176,7 +176,7 @@ public class Cloud
         if (text != null) m["x"] = text.Length > 120 ? text.Substring(0, 120) : text;
         // the name is made here and starts with the time: sent twice it is still one letter, and they stay in order
         string path = "feed/" + friend + "/in/" + Now.ToString("x12") + Guid.NewGuid().ToString("N").Substring(0, 8);
-        if (kind == "note") Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
+        if (text != null) Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
     }
 
     // ---- the thread that sends ----
@@ -326,8 +326,8 @@ public class Cloud
         {
             string key = l.Key;
             Sure(() => Delete("feed/" + id + "/in/" + key));
-            // a pat from yesterday is nothing to wake up for, a message is
-            if (l.Value != null && trusted.Contains(l.Value.From) && Now - l.Value.At < (l.Value.Kind == "note" ? 3 * 24 * 3600000L : 300000)) Arrived(l.Value);
+            // a pat from yesterday is nothing to wake up for, a message or a present is
+            if (l.Value != null && trusted.Contains(l.Value.From) && Now - l.Value.At < (!string.IsNullOrEmpty(l.Value.Text) ? 3 * 24 * 3600000L : 300000)) Arrived(l.Value);
         }
         Changed();
     }

@@ -299,6 +299,23 @@ static class Test
         Check(Species.All.Select(s => s.Name).Distinct().Count() == Species.All.Length, "every kind once");
         int n; var line = Art.Coats[1].Save(37 * 1000 + 10 * 4 + 2);
         Check(line.StartsWith("37042\t") && line.Length < 160 && Coat.Load(line, out n).Look == Art.Coats[1].Look, "friends with an older version still see the cat of one who fishes");
+
+        // the shop: paid with fish, the book stays as it is
+        foreach (var w in Wardrobe.All) Check(w.Price.All(p => Species.Find(p.Key) != null && p.Value > 0) && Wardrobe.All.Count(o => o.Kind == w.Kind) == 1, "there is such a fish: " + w.Name);
+        Check(Enum.GetValues(typeof(Outfit)).Length == Wardrobe.All.Length + 1, "everything can be bought");
+        var shop = new Angler(new Random(1)); var hat = Wardrobe.Of(Outfit.Straw); string fish;
+        Check(!shop.Buy(hat), "not without fish");
+        shop.Load("41 1 Cá lòng tong\n14 2 Cá lóc"); Check(!shop.Buy(hat), "not with too few");
+        Check(shop.Unpack(Angler.Pack("Cá lóc", 1), out fish, out n) && shop.Stock("Cá lóc") == 15 && shop.Book["Cá lóc"].Count == 14, "a present counts for the shop, not for the book");
+        foreach (var bad in new[] { null, "", "Cá lóc", "Cá lóc|0", "Cá lóc|-5", "Cá lóc|100", "Cá lóc|x", "Cá gì đó|3", "Cá lóc|3|3" }) Check(!shop.Unpack(bad, out fish, out n) && shop.Stock("Cá lóc") == 15, "no such present: " + bad);
+        Check(shop.Buy(hat) && shop.Stock("Cá lòng tong") == 1 && shop.Stock("Cá lóc") == 0 && shop.Book["Cá lòng tong"].Count == 41 && !shop.Buy(hat), "paid once, and the book is as it was");
+        var shop2 = new Angler(new Random(1)); shop2.Load(shop.Save()); Check(shop2.Owned.Contains(Outfit.Straw) && shop2.Stock("Cá lòng tong") == 1 && shop2.Stock("Cá lóc") == 0 && shop2.Save() == shop.Save(), "clothes and fish are saved");
+        foreach (Outfit o in Enum.GetValues(typeof(Outfit)))
+        {
+            var c = Art.Coats[2].Copy(); c.Clothes = o; line = c.Save(1); var back = Coat.Load(line, out n);
+            Check(back.Clothes == o && back.Modern && back.Look == c.Look && line.Length < 160 && line.Split('\t').Length == 9, "dressed the same over there: " + line);
+        }
+        var old = Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#E9504A\tBơ", out n); Check(old != null && old.Clothes == Outfit.None && !old.Modern, "cats from before there were clothes");
     }
 
     static void Sight()

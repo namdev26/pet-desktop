@@ -215,6 +215,9 @@ class Manager : Window
         Add(side, "Câu cá", "M3,12 C7,5.5 14,5.5 17,10 L21.5,6.5 L20.5,12 L21.5,17.5 L17,14 C14,18.5 7,18.5 3,12Z M8,10 a1.3,1.3 0 1 0 .1,0Z", FishPage.Make());
         side.Children.Remove(menu[5]); side.Children.Insert(side.Children.IndexOf(menu[1]) + 1, menu[5]);
 
+        Add(side, "Tủ đồ", "M8,3.5 C9.2,6 14.8,6 16,3.5 L22,7 L19.6,12 L17.5,11 L17.5,20.5 L6.5,20.5 L6.5,11 L4.4,12 L2,7Z", ClosetPage.Make());
+        side.Children.Remove(menu[6]); side.Children.Insert(side.Children.IndexOf(menu[5]) + 1, menu[6]);
+
         var foot = new DockPanel { Margin = new Thickness(20, 11, 20, 11), LastChildFill = false };
         status = Text("", 13.5, false); status.Foreground = Quiet;
         foot.Children.Add(status);

@@ -126,6 +126,8 @@ public class Angler
     public int Dried; // dried fish, the money
     public int Today; // caught since the app was started
     public readonly Dictionary<string, Entry> Book = new Dictionary<string, Entry>();
+    public readonly HashSet<Outfit> Owned = new HashSet<Outfit>();
+    readonly Dictionary<string, int> moved = new Dictionary<string, int>(); // given to me, less what I gave away or paid with. The book only counts what was caught.
     public Action Bites = delegate { }, Lands = delegate { };
     public double Since; // in this state
 
@@ -133,6 +135,27 @@ public class Angler
     double line, need; // how long the line has been in, and how long this fish takes
     double pull, heavy;
     double idle, shift; // nobody there for so long; at work without a break for so long
+
+    public int Stock(string fish) { Entry e; int m; return Math.Max(0, (Book.TryGetValue(fish, out e) ? e.Count : 0) + (moved.TryGetValue(fish, out m) ? m : 0)); }
+    public void Move(string fish, int by) { int m; moved.TryGetValue(fish, out m); moved[fish] = m + by; }
+    public bool Enough(Wardrobe w) { return w.Price.All(p => Stock(p.Key) >= p.Value); }
+    public bool Buy(Wardrobe w)
+    {
+        if (Owned.Contains(w.Kind) || !Enough(w)) return false;
+        foreach (var p in w.Price) Move(p.Key, -p.Value);
+        Owned.Add(w.Kind);
+        return true;
+    }
+    // A present on its way: "Cá rô|5".
+    public static string Pack(string fish, int n) { return fish + "|" + n; }
+    public bool Unpack(string text, out string fish, out int n)
+    {
+        var p = (text ?? "").Split('|'); fish = p[0]; n = 0;
+        if (p.Length != 2 || Species.Find(fish) == null || !int.TryParse(p[1], out n) || n < 1 || n > Largest) return false;
+        Move(fish, n);
+        return true;
+    }
+    public const int Largest = 99; // present
 
     public Angler(Random rnd) { this.rnd = rnd; Cast(); }
 
@@ -202,13 +225,15 @@ public class Angler
     }
 
     // "dried 12", then one line per kind: count, best, name
-    public string Save() { return "dried " + Dried + string.Concat(Book.Select(b => "\n" + b.Value.Count + " " + b.Value.Best.ToString("0.###", CultureInfo.InvariantCulture) + " " + b.Key)); }
+    public string Save() { return "dried " + Dried + string.Concat(Book.Select(b => "\n" + b.Value.Count + " " + b.Value.Best.ToString("0.###", CultureInfo.InvariantCulture) + " " + b.Key)) + string.Concat(moved.Where(m => m.Value != 0).Select(m => "\nmoved " + m.Value + " " + m.Key)) + string.Concat(Owned.Select(o => "\nown " + o)); }
     public void Load(string text)
     {
         foreach (var l in text.Split('\n'))
         {
             var p = l.Trim().Split(new[] { ' ' }, 3); int n; double best;
             if (p.Length == 2 && p[0] == "dried" && int.TryParse(p[1], out n)) Dried = Math.Max(0, n);
+            else if (p.Length == 3 && p[0] == "moved" && int.TryParse(p[1], out n) && Species.Find(p[2]) != null) moved[p[2]] = n;
+            else if (p.Length == 2 && p[0] == "own") { Outfit o; if (Enum.TryParse(p[1], out o) && Wardrobe.Of(o) != null) Owned.Add(o); }
             else if (p.Length == 3 && int.TryParse(p[0], out n) && n > 0 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out best) && Species.Find(p[2]) != null) Book[p[2]] = new Entry { Count = n, Best = best };
         }
     }
@@ -457,7 +482,7 @@ public static class Pond
         dc.PushClip(new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, W, H)), new EllipseGeometry(shoulder, 10, 10)));
         dc.DrawGeometry(null, P(Ink, 15), arm);
         dc.Pop();
-        dc.DrawGeometry(null, P(fur, 11), arm);
+        dc.DrawGeometry(null, P(Wardrobe.Cloth(coat.Clothes) ?? fur, 11), arm);
         dc.DrawEllipse(fur, Edge, hand, 6.6, 6);
 
         // line, and what hangs on it

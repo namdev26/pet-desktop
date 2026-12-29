@@ -198,6 +198,14 @@ static class Guests
         return true;
     }
 
+    // Whether fish given to this friend get there: the line is up, and the app over there knows what to do with them.
+    public static bool CanTake(string id)
+    {
+        int n; var f = Cloud.Friends().FirstOrDefault(x => x.Id == id);
+        var c = f == null ? null : Coat.Load(f.Cat, out n);
+        return Cloud.Connected && c != null && c.Modern;
+    }
+
     // One message for every friend, online or not. The sign in front tells them that the others got it as well.
     public const string ToAll = "📢 ";
     public static void SendAll(string text) { foreach (var f in Cloud.Friends()) Send(f.Id, "note", ToAll + text); }
@@ -207,6 +215,14 @@ static class Guests
         var f = Cloud.Friends().FirstOrDefault(x => x.Id == l.From);
         if (f == null) return;
         var guest = guests.FirstOrDefault(g => g.Id == l.From && g.LeavingSince < 0);
+        string fish; int n;
+        if (l.Kind == "fish" && Fishing.Game.Unpack(l.Text, out fish, out n))
+        {
+            Fishing.Keep();
+            var when = new DateTime(1970, 1, 1).AddMilliseconds(l.At).ToLocalTime();
+            Scenes.Remind(new Note { Text = "🐟 Cho bạn " + n + " " + fish + " nè!", Time = Office.Show(when.TimeOfDay), Who = f.Name }, guest == null ? null : guest.Window.Mind);
+            return;
+        }
         if (l.Kind == "note")
         {
             if (string.IsNullOrWhiteSpace(l.Text)) return;
@@ -230,7 +246,7 @@ static class Guests
         var m = new F.ContextMenuStrip();
         m.Items.Add("Nhắn " + f.Name + "...").Click += delegate { new Write(id, f.Name).Show(); };
         if (Cloud.Friends().Count > 1) m.Items.Add("Nhắn tất cả...").Click += delegate { new Write(null, "tất cả").Show(); };
-        m.Items.Add("Cho cá").Click += delegate { Send(id, "fish"); };
+        m.Items.Add("Cho cá...").Click += delegate { Give.Open(id, f.Name); };
         m.Items.Add("Chọc").Click += delegate { Send(id, "poke"); };
         m.Items.Add("Ẩn mèo này").Click += delegate { Pin(new[] { id }, false); };
         Program.Popup(m);
@@ -471,7 +487,7 @@ class FriendsPage
             tick.Unchecked += delegate { Guests.Pin(new[] { id }, false); };
             var row = Row(f, Guests.Doing(f, state[0]), state[1], here,
                 Button("Nhắn", Manager.Yellow, () => new Write(id, who).Show(), "Nhắn " + who),
-                Button("Cá", System.Windows.Media.Brushes.White, () => Guests.Send(id, "fish"), "Cho cá " + who),
+                Button("Cá", System.Windows.Media.Brushes.White, () => Give.Open(id, who), "Cho cá " + who),
                 Button("Chọc", System.Windows.Media.Brushes.White, () => Guests.Send(id, "poke"), "Chọc " + who),
                 drop);
             row.Children.Insert(0, tick);

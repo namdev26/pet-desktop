@@ -221,6 +221,8 @@ public class Rig
             mood = m; since = 0;
         }
         lastVy = vy;
+        double ease = Math.Min(1, dt * 16);
+        flat += ((mood == Mood.Roll ? 1 : 0) - flat) * ease; spun += ((mood == Mood.Tumble ? 1 : 0) - spun) * ease;
         double dStep = newStep - step;
         for (double left0 = dt; left0 > 0; left0 -= .008)
         {
@@ -317,19 +319,24 @@ public class Rig
     static Color Mix(Color a, Color b, double k) { return Color.FromRgb((byte)(a.R + (b.R - a.R) * k), (byte)(a.G + (b.G - a.G) * k), (byte)(a.B + (b.B - a.B) * k)); }
 
     Prop wear;
+    Outfit Clothes;
+    double flat, spun;
     public void Draw(DrawingContext dc, Coat c, bool showName, Prop prop = Prop.None, bool guest = false)
     {
-        wear = prop;
+        wear = prop; Clothes = c.Clothes;
         dc.PushTransform(new TranslateTransform(Art.W / 2, Art.Floor));
         bool air = mood == Mood.Jump || mood == Mood.Fall || mood == Mood.Held || mood == Mood.Tumble;
         if (mood == Mood.Box) Toys.DrawBoxBack(dc);
         else if (!air) dc.DrawEllipse(Shadow, null, new Point(p[BX] * p[Turn], 0), p[BW] + 20, 8);
 
         double turn = Math.Abs(p[Turn]) < .12 ? (p[Turn] < 0 ? -.12 : .12) : p[Turn], q = Math.Max(-.35, Math.Min(.3, p[Squash]));
+        // rolling needs more room than the window has: a bit smaller and off the edge, eased so that nothing jumps
+        double k0 = Clothes == Outfit.None ? 0 : 1;
+        dc.PushTransform(new MatrixTransform(1 - .08 * k0 * Math.Max(flat, spun), 0, 0, 1 - .08 * k0 * Math.Max(flat, spun), -7 * k0 * flat * turn, -28 * spun));
         dc.PushTransform(new ScaleTransform(turn * (1 - q * .8), 1 + q));
         dc.PushTransform(new RotateTransform(p[Rot], 0, p[Pivot]));
         Cat(dc, c);
-        dc.Pop(); dc.Pop();
+        dc.Pop(); dc.Pop(); dc.Pop();
 
         if (mood == Mood.Box) Toys.DrawBoxFront(dc, Math.Max(0, Math.Min(1, (-60 - p[HY]) / 10)), Solid(c.Base));
 
@@ -438,11 +445,17 @@ public class Rig
             dc.DrawGeometry(BagDark, Fine, Pocket);
             dc.Pop(); dc.Pop();
         }
+        double wind = Math.Max(0, Math.Min(1, amp * (.25 + .75 * g) + (mood == Mood.Jump ? .55 : 0)));
+        double beat = mood == Mood.Walk || mood == Mood.Run ? step : t * Math.PI / 2;
+        double neckY = Math.Min(-20, p[HY] + (dog ? 39 : 30) + bob * .6);
+        var back = body; back.Invert(); var neck = back.Transform(new Point(p[HX] * .8 + 2, neckY));
+        dc.PushTransform(new MatrixTransform(body)); Wardrobe.Back(dc, Clothes, w, h, wind, beat); Wardrobe.Cape(dc, Clothes, neck, w, h, wind, beat, false); dc.Pop();
         foreach (var leg in new[] { ff, bf })
         {
             dc.DrawGeometry(null, Outline, leg);
             dc.DrawGeometry(shade, null, leg);
         }
+        Wardrobe.Sleeve(dc, Clothes, ff, MakePaw(FF, .25, .58), shade, true);
         if (dog) { Paw(dc, ff, FF, .25, .58, true); Paw(dc, bf, BF, .5, .08, true); }
 
         // outline of everything in front first, then the fills: the parts merge into one soft shape
@@ -459,8 +472,12 @@ public class Rig
         dc.DrawGeometry(null, Outline, fn); dc.DrawGeometry(null, Outline, bn);
         dc.PushTransform(new MatrixTransform(head));
         dc.DrawGeometry(null, Outline, skull);
-        dc.PushTransform(earL); dc.DrawGeometry(null, Outline, left); dc.Pop();
-        dc.PushTransform(earR); dc.DrawGeometry(null, Outline, right); dc.Pop();
+        bool hood = Wardrobe.Hooded(Clothes);
+        if (!hood)
+        {
+            dc.PushTransform(earL); dc.DrawGeometry(null, Outline, left); dc.Pop();
+            dc.PushTransform(earR); dc.DrawGeometry(null, Outline, right); dc.Pop();
+        }
         dc.Pop();
 
         dc.PushTransform(new MatrixTransform(body)); dc.DrawGeometry(fur, null, blob); dc.Pop();
@@ -481,7 +498,11 @@ public class Rig
         }
         bool pawUp = p[FN + 1] < -48 && p[HRot] < 30; // a paw at the face is drawn over the face
         if (dog) Paw(dc, bn, BN, 0, 0, false);
-        if (!pawUp) { dc.DrawGeometry(fur, null, fn); if (dog) Paw(dc, fn, FN, .75, .5, false); }
+        // the sleeve goes under the shirt, the paw comes out on top
+        if (!pawUp) { dc.DrawGeometry(fur, null, fn); Wardrobe.Sleeve(dc, Clothes, fn, MakePaw(FN, .75, .5), fur, false); }
+        dc.PushTransform(new MatrixTransform(body)); Wardrobe.Body(dc, Clothes, w, h, blob); dc.Pop();
+        if (!pawUp) { Wardrobe.Paw(dc, Clothes, fn, MakePaw(FN, .75, .5), fur); if (dog) Paw(dc, fn, FN, .75, .5, false); }
+        dc.PushTransform(new MatrixTransform(body)); Wardrobe.Cape(dc, Clothes, neck, w, h, wind, beat, true); dc.Pop();
         if (wear == Prop.Backpack)
         {
             dc.PushTransform(new MatrixTransform(body));
@@ -490,7 +511,8 @@ public class Rig
             dc.DrawGeometry(null, new Pen(BagDark, .17), Strap);
             dc.Pop(); dc.Pop(); dc.Pop();
         }
-        if (extra == Extra.Collar)
+        if (Clothes != Outfit.None) { dc.PushTransform(new TranslateTransform(p[HX] * .8 + 2, neckY)); Wardrobe.Neck(dc, Clothes, 3 * Math.Sin(beat) + 24 * wind, -neckY); dc.Pop(); }
+        if (extra == Extra.Collar && Clothes == Outfit.None)
         {
             dc.PushTransform(new TranslateTransform(p[HX] * .8 + 2, p[HY] + (dog ? 41 : 29) + bob * .6)); // below the beard
             dc.DrawGeometry(extraBrush, Fine, Band);
@@ -527,28 +549,32 @@ public class Rig
             dc.Pop();
         }
         if (tabby) { dc.PushClip(Head); dc.DrawGeometry(null, P(Solid(c.A), 4.4), HeadStripes); dc.Pop(); }
+        if (!hood)
+        {
         dc.PushClip(NotHead);
         dc.PushTransform(earL); dc.DrawGeometry(a, null, EarL); dc.Pop();
         dc.PushTransform(earR); dc.DrawGeometry(Solid(c.EarB), null, EarR); dc.Pop();
         dc.Pop();
         dc.PushTransform(earL); dc.DrawGeometry(dark ? DarkEar : Pink, null, InL); dc.Pop();
         dc.PushTransform(earR); dc.DrawGeometry(dark ? DarkEar : Pink, null, InR); dc.Pop();
+        }
         if (dark) dc.DrawGeometry(Sheen, null, HeadSheen);
         dc.DrawGeometry(null, dark ? PaleWhisk : Line, Whiskers);
         }
         Face(dc);
+        Wardrobe.Head(dc, Clothes, beat, new Vector(p[LookX], p[LookY]), dog);
         if (wear == Prop.Headset)
         {
             dc.DrawGeometry(null, P(Solid(Art.C("#4A4F6B")), 5), HeadBand);
             dc.DrawGeometry(Solid(Art.C("#6C8FE0")), Line, Cups);
         }
-        if (extra == Extra.Bow)
+        if (extra == Extra.Bow && Clothes == Outfit.None) // one thing on the head is enough
         {
             dc.PushTransform(new MatrixTransform(.94, -.34, .34, .94, -27, -33));
             dc.DrawGeometry(extraBrush, Fine, BowShape); dc.DrawGeometry(extraBrush, Fine, BowKnot);
             dc.Pop();
         }
-        if (extra == Extra.Crown)
+        if (extra == Extra.Crown && Clothes == Outfit.None)
         {
             dc.PushTransform(new TranslateTransform(0, -29));
             dc.DrawGeometry(extraBrush, Line, CrownShape);
@@ -563,6 +589,7 @@ public class Rig
             var fade = new LinearGradientBrush(Color.FromArgb(0, InkC.R, InkC.G, InkC.B), InkC, fh, new Point(p[FN], p[FN + 1])) { MappingMode = BrushMappingMode.Absolute };
             dc.DrawGeometry(null, P(fade, 3.6), fn);
             dc.DrawGeometry(fur, null, fn);
+            Wardrobe.Sleeve(dc, Clothes, fn, MakePaw(FN, .75, .5), fur, false);
             if (dog) Paw(dc, fn, FN, .75, .5, false);
         }
     }
@@ -592,6 +619,7 @@ public class Rig
         dc.DrawGeometry(pale, null, Muzzle); dc.Pop();
         dc.Pop();
         dc.DrawGeometry(Solid(Mix(c.A, Colors.White, .5)), null, Fringe); dc.DrawGeometry(null, strand, Locks); dc.DrawGeometry(null, strand, Chin);
+        if (Wardrobe.Hooded(Clothes)) return;
         dc.PushTransform(earL); dc.DrawGeometry(hairL, null, FlopL); dc.DrawGeometry(null, fold, FoldL); dc.Pop();
         dc.PushTransform(earR); dc.DrawGeometry(hairR, null, FlopR); dc.DrawGeometry(null, fold, FoldR); dc.Pop();
     }
