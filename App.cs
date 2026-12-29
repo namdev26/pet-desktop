@@ -141,6 +141,15 @@ abstract class Overlay : F.Form
     }
     protected virtual void RightClick() { Program.ShowMenu(); }
 
+    // Only the app itself closes these windows. Alt+F4 or another program would leave a cat that talks but cannot be seen.
+    bool done;
+    public new void Close() { done = true; base.Close(); }
+    protected override void OnFormClosing(F.FormClosingEventArgs e)
+    {
+        if (!done && e.CloseReason != F.CloseReason.WindowsShutDown && e.CloseReason != F.CloseReason.ApplicationExitCall) e.Cancel = true;
+        base.OnFormClosing(e);
+    }
+
     protected override F.CreateParams CreateParams
     {
         get
@@ -268,6 +277,7 @@ class CatWindow : Overlay
     {
         Mind.Dog = Coat.IsDog;
         if (Mind.Out) { if (Visible) { Quiet(); Hide(); } return; }
+        if (!Visible && !IsDisposed) Show(); // nothing ticks while the cats are hidden on purpose, so this one was left behind
         var mouse = Program.Mouse;
         if (pressed)
         {
@@ -600,7 +610,7 @@ static class Program
 
     static void ShowOrHide()
     {
-        foreach (var c in Everyone.Concat<Overlay>(messes).Concat(things)) c.Visible = !hidden && !away && !(c is CatWindow && ((CatWindow)c).Mind.Out);
+        foreach (var c in Everyone.Concat<Overlay>(messes).Concat(things).Where(c => !c.IsDisposed).ToList()) c.Visible = !hidden && !away && !(c is CatWindow && ((CatWindow)c).Mind.Out);
         foreach (var c in Everyone) c.Quiet();
     }
 
