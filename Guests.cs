@@ -198,6 +198,10 @@ static class Guests
         return true;
     }
 
+    // One message for every friend, online or not. The sign in front tells them that the others got it as well.
+    public const string ToAll = "📢 ";
+    public static void SendAll(string text) { foreach (var f in Cloud.Friends()) Send(f.Id, "note", ToAll + text); }
+
     static void Open(Letter l)
     {
         var f = Cloud.Friends().FirstOrDefault(x => x.Id == l.From);
@@ -225,6 +229,7 @@ static class Guests
         if (f == null) return;
         var m = new F.ContextMenuStrip();
         m.Items.Add("Nhắn " + f.Name + "...").Click += delegate { new Write(id, f.Name).Show(); };
+        if (Cloud.Friends().Count > 1) m.Items.Add("Nhắn tất cả...").Click += delegate { new Write(null, "tất cả").Show(); };
         m.Items.Add("Cho cá").Click += delegate { Send(id, "fish"); };
         m.Items.Add("Chọc").Click += delegate { Send(id, "poke"); };
         m.Items.Add("Ẩn mèo này").Click += delegate { Pin(new[] { id }, false); };
@@ -299,7 +304,7 @@ static class Voice
     }
 }
 
-// A line to write to a friend.
+// A line to write to a friend, or to all of them when there is no id.
 class Write : Window
 {
     public Write(string id, string name)
@@ -307,9 +312,9 @@ class Write : Window
         Title = "Nhắn " + name; FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); Background = Manager.Cream;
         Resources.MergedDictionaries.Add(Manager.Look);
         SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
-        var box = new TextBox { Width = 330, MaxLength = 120, FontSize = 15 };
+        var box = new TextBox { Width = 330, MaxLength = 120 - (id == null ? Guests.ToAll.Length : 0), FontSize = 15 };
         System.Windows.Automation.AutomationProperties.SetName(box, "Lời nhắn");
-        Action send = () => { if (box.Text.Trim() == "") return; Guests.Send(id, "note", box.Text.Trim()); Close(); };
+        Action send = () => { if (box.Text.Trim() == "") return; if (id == null) Guests.SendAll(box.Text.Trim()); else Guests.Send(id, "note", box.Text.Trim()); Close(); };
         var go = Manager.Press(Manager.Text("Gửi", 14, true), Manager.Yellow, "Gửi", send);
         go.Padding = new Thickness(18, 6, 18, 6); go.Margin = new Thickness(8, 0, 0, 0);
         box.KeyDown += (s, e) => { if (e.Key == Key.Enter) send(); if (e.Key == Key.Escape) Close(); };
@@ -442,7 +447,7 @@ class FriendsPage
             var ids = all.Select(f => f.Id).ToArray();
             var top = new DockPanel { LastChildFill = false, Margin = new Thickness(4, 0, 0, 10) };
             top.Children.Add(Manager.Text("Hiện " + ids.Count(i => !Guests.Unpinned.Contains(i)) + "/" + ids.Length + " bạn", 15, true));
-            foreach (var b in new[] { Button("Ẩn hết", System.Windows.Media.Brushes.White, () => Guests.Pin(ids, false), "Ẩn hết mèo bạn bè"), Button("Hiện hết", Manager.Yellow, () => Guests.Pin(ids, true), "Hiện hết mèo bạn bè") }) { DockPanel.SetDock(b, Dock.Right); top.Children.Add(b); }
+            foreach (var b in new[] { Button("Ẩn hết", System.Windows.Media.Brushes.White, () => Guests.Pin(ids, false), "Ẩn hết mèo bạn bè"), Button("Hiện hết", System.Windows.Media.Brushes.White, () => Guests.Pin(ids, true), "Hiện hết mèo bạn bè"), Button("Nhắn tất cả", Manager.Yellow, () => new Write(null, "tất cả " + ids.Length + " bạn").Show(), "Nhắn tất cả bạn bè") }) { DockPanel.SetDock(b, Dock.Right); top.Children.Add(b); }
             friends.Children.Add(top);
         }
         bool? alive = null;
