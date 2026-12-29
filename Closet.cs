@@ -101,15 +101,20 @@ class Give : Window
 {
     readonly string id, name;
     readonly WrapPanel fish = new WrapPanel { Width = 480 };
-    readonly TextBlock many = Manager.Text("", 17, true), note = Manager.Hint("");
+    readonly TextBlock many = Manager.Text("", 17, true), note = Manager.Hint(""), hurdle = Manager.Text("", 14, true);
     readonly Button go;
+    readonly DockPanel row = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 12, 0, 0) };
     Species chosen; int n = 1;
 
-    public static void Open(string id, string name)
+    public static void Open(string id, string name) { new Give(id, name).Show(); }
+
+    // Why no fish can go there right now, or null.
+    string Hurdle()
     {
-        // versions from before there was a bucket only know the toy fish
-        if (Guests.CanTake(id) && Species.All.Any(s => Fishing.Game.Stock(s.Name) > 0)) new Give(id, name).Show();
-        else Guests.Send(id, "fish");
+        if (!Guests.Cloud.Connected) return "Đang mất mạng, chờ chút nha.";
+        if (!Guests.CanTake(id)) return name + " còn bản cũ, chưa nhận cá được. Nhắn họ bấm Cập nhật nha.";
+        if (Species.All.All(s => Fishing.Game.Stock(s.Name) == 0)) return "Kho chưa có cá. Vào Câu cá, bật Đi câu trước nha.";
+        return null;
     }
 
     Give(string id, string name)
@@ -120,7 +125,7 @@ class Give : Window
         SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
         var all = new StackPanel { Margin = new Thickness(16) };
         all.Children.Add(new ScrollViewer { Content = fish, MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
-        var row = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 12, 0, 0) };
+        hurdle.TextWrapping = TextWrapping.Wrap; hurdle.MaxWidth = 440; hurdle.HorizontalAlignment = HorizontalAlignment.Left; all.Children.Insert(0, hurdle);
         many.Width = 46; many.TextAlignment = TextAlignment.Center;
         row.Children.Add(Small("−", "Bớt một con", () => n--)); row.Children.Add(many); row.Children.Add(Small("+", "Thêm một con", () => n++)); row.Children.Add(Small("Hết", "Cho hết", () => n = Angler.Largest));
         go = Manager.Press(Manager.Text("Cho", 14, true), Manager.Yellow, "Cho", Hand); go.Padding = new Thickness(22, 7, 22, 7);
@@ -131,7 +136,7 @@ class Give : Window
         KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
         Loaded += delegate { Activate(); };
         Action again = Draw;
-        Fishing.Changed += again; Closed += delegate { Fishing.Changed -= again; };
+        Fishing.Changed += again; Guests.Changed += again; Closed += delegate { Fishing.Changed -= again; Guests.Changed -= again; };
         Draw();
     }
 
@@ -149,6 +154,10 @@ class Give : Window
         if (!have.Contains(chosen)) { chosen = have.FirstOrDefault(); n = 1; }
         n = chosen == null ? 0 : Math.Max(1, Math.Min(Math.Min(Angler.Largest, g.Stock(chosen.Name)), n));
         many.Text = n.ToString(); go.IsEnabled = n > 0;
+        string why = Hurdle();
+        hurdle.Text = why ?? ""; hurdle.Visibility = why == null ? Visibility.Collapsed : Visibility.Visible;
+        row.Visibility = fish.Visibility = why == null ? Visibility.Visible : Visibility.Collapsed;
+        if (why != null) return;
         fish.Children.Clear();
         foreach (var s in have)
         {
@@ -167,8 +176,7 @@ class Give : Window
     void Hand()
     {
         if (chosen == null) return;
-        // without a line the fish would be gone here and never get there
-        if (!Guests.CanTake(id)) { note.Text = "Đang mất mạng, chờ chút"; return; }
+        if (Hurdle() != null) { Draw(); return; } // the fish would be gone here and never get there
         if (!Guests.Send(id, "fish", Angler.Pack(chosen.Name, n))) return; // clicked twice
         Fishing.Game.Move(chosen.Name, -n);
         note.Text = "Đã cho " + n + " " + chosen.Name;
