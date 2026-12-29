@@ -314,7 +314,8 @@ class FriendsPage
 
     readonly StackPanel page = Manager.Page("Bạn bè");
     readonly StackPanel online = new StackPanel(), asking = new StackPanel(), friends = new StackPanel();
-    readonly WrapPanel picks = new WrapPanel { Margin = new Thickness(-3, 6, -3, 0) };
+    readonly WrapPanel picks = new WrapPanel { Margin = new Thickness(-3, 4, -3, 0) };
+    readonly StackPanel myself = new StackPanel { Width = 170, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock code = Manager.Text("", 24, true), note = Manager.Hint("");
     string drawn;
 
@@ -325,24 +326,34 @@ class FriendsPage
         key.Children.Add(Tag("Tên bạn bè", "#D6ECFF", true)); key.Children.Add(Meaning("mèo bạn bè"));
         key.Children.Add(Tag("Tên mèo", "#FFF3D6", false)); key.Children.Add(Meaning("mèo của bạn"));
         page.Children.Add(key);
-        page.Children.Add(asking);
-        page.Children.Add(friends);
 
-        var me = new StackPanel();
+        // me: my cat, big, and everything to change about it
+        var me = new DockPanel();
+        DockPanel.SetDock(myself, Dock.Left); me.Children.Add(myself);
+        var about = new StackPanel { Margin = new Thickness(18, 0, 0, 0) };
         var row = new DockPanel();
         var label = Manager.Text("Tên bạn", 15, true); label.Margin = new Thickness(0, 0, 14, 0);
         var name = new TextBox { Text = Guests.MyName, MaxLength = 12 };
         System.Windows.Automation.AutomationProperties.SetName(name, "Tên bạn");
         name.TextChanged += delegate { Guests.MyName = name.Text.Trim(); Guests.Save(); };
         row.Children.Add(label); row.Children.Add(name);
-        me.Children.Add(row); me.Children.Add(picks);
-        page.Children.Add(Manager.Group(me)); // can be set before going online
+        about.Children.Add(row);
+        var change = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 12, 0, 0) };
+        change.Children.Add(Button("Sửa mèo", Manager.Yellow, () => Program.Edit(Guests.MyCoat), "Sửa mèo của bạn"));
+        change.Children.Add(Button("Mèo mới", Brushes_White, () => { Guests.MyCat = Program.EditNew().Name; Guests.Save(); }, "Tạo mèo mới cho bạn"));
+        about.Children.Add(change);
+        var pick = Manager.Hint("Hoặc chọn con khác"); pick.Margin = new Thickness(0, 14, 0, 0);
+        about.Children.Add(pick); about.Children.Add(picks);
+        me.Children.Add(about);
+        page.Children.Add(Manager.Group(me));
+        page.Children.Add(asking);
+        page.Children.Add(friends);
 
-        var mine = new DockPanel { LastChildFill = false };
+        var codes = new DockPanel { LastChildFill = false };
         var ml = Manager.Text("Mã của bạn", 15, true); ml.Margin = new Thickness(0, 0, 16, 0);
-        mine.Children.Add(ml); mine.Children.Add(code);
+        codes.Children.Add(ml); codes.Children.Add(code);
         var copy = Button("Chép", Brushes_White, () => { if (Guests.Cloud.Code != null) try { Clipboard.SetText(Guests.Cloud.Code); note.Text = "Đã chép"; } catch (System.Runtime.InteropServices.COMException) { } });
-        DockPanel.SetDock(copy, Dock.Right); mine.Children.Add(copy);
+        DockPanel.SetDock(copy, Dock.Right); codes.Children.Add(copy);
         var ask = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
         var box = new TextBox { MaxLength = 6, CharacterCasing = CharacterCasing.Upper, FontSize = 16 };
         System.Windows.Automation.AutomationProperties.SetName(box, "Mã của bạn bè");
@@ -351,7 +362,7 @@ class FriendsPage
         var add = Button("Kết bạn", Manager.Yellow, go);
         DockPanel.SetDock(add, Dock.Right); ask.Children.Add(add); ask.Children.Add(box);
         note.Margin = new Thickness(2, 6, 0, 0);
-        var link = new StackPanel(); link.Children.Add(mine); link.Children.Add(ask); link.Children.Add(note);
+        var link = new StackPanel(); link.Children.Add(codes); link.Children.Add(ask); link.Children.Add(note);
         online.Children.Add(Manager.Group(link));
 
         online.Children.Add(Manager.Group(Manager.Switch("Ẩn trạng thái", "", "Bạn bè chỉ thấy online hoặc offline.", Guests.Quiet, q => { Guests.Quiet = q; Guests.Save(); })));
@@ -383,9 +394,16 @@ class FriendsPage
         if (c.Waiting == 0 && note.Text.StartsWith("Đã gửi")) note.Text = "";
         var all = c.Friends(); var ask = c.Asking();
         // only draw anew what looks different, or a button would vanish under the mouse
-        string look = Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
+        string look = Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Name + x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
         if (look == drawn) return;
         drawn = look;
+
+        myself.Children.Clear();
+        var big = Manager.Press(new Portrait(.62) { Coat = Guests.MyCoat, On = true, Rig = new Rig(2) }, Manager.Lit, "Mèo của bạn: " + Guests.MyCoat.Name, () => Program.Edit(Guests.MyCoat));
+        big.ToolTip = "Bấm để sửa"; big.Padding = new Thickness(4);
+        myself.Children.Add(big);
+        var seen = Manager.Text("Bạn bè thấy bạn là con này", 12, false); seen.Foreground = Manager.Quiet; seen.Margin = new Thickness(0, 6, 0, 0);
+        myself.Children.Add(seen);
 
         picks.Children.Clear();
         foreach (var coat in Program.Coats)

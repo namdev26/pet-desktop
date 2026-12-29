@@ -36,7 +36,10 @@ class Editor
         {
             string n = name.Text.Trim();
             name.Background = n == "" ? Manager.Paint("#FFD9D6") : Brushes.White;
-            if (n != "") { coat.Name = n; Program.SaveHerd(); }
+            if (n == "") return;
+            bool me = Guests.MyCoat == coat; // the one friends see is remembered by its name
+            coat.Name = n; Program.SaveHerd();
+            if (me) { Guests.MyCat = n; Guests.Save(); }
         };
 
         var dice = Wide("Ngẫu nhiên", Brushes.White, () => { coat.Shuffle(rnd); Changed(); });

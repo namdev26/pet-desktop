@@ -256,7 +256,7 @@ class Manager : Window
 
     Editor editor;
     public void Edit(Coat coat) { editor = new Editor(coat, this); stage.Child = editor.Page; }
-    public void CloseEditor() { editor = null; ShowCats(); stage.Child = pages[0]; }
+    public void CloseEditor() { editor = null; ShowCats(); stage.Child = pages[Math.Max(0, menu.FindIndex(b => b.IsChecked == true))]; } // back to where it was opened
 
     public void Open(int page) { menu[page].IsChecked = true; }
 
@@ -300,7 +300,7 @@ class Manager : Window
         if (Program.Coats.Count < 30)
         {
             var plus = Text("+", 44, false); plus.Foreground = Quiet;
-            var add = Press(plus, Brushes.Transparent, "Thêm mèo mới", () => { var c = Coat.New(new Random(), Program.Coats); Program.AddCoat(c); Edit(c); });
+            var add = Press(plus, Brushes.Transparent, "Thêm mèo mới", () => Program.EditNew());
             add.Width = 190; add.MinHeight = 190; add.Margin = new Thickness(6, 0, 6, 12); add.ToolTip = "Mèo mới";
             yard.Children.Add(add);
         }

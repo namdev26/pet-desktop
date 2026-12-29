@@ -598,6 +598,14 @@ static class Program
         manager.Activate();
     }
 
+    public static void Edit(Coat c) { manager.Edit(c); }
+    public static Coat EditNew()
+    {
+        var c = Coat.New(new Random(), Coats);
+        AddCoat(c);
+        Edit(c);
+        return c;
+    }
     public static void ShowState() { if (manager != null) manager.Sync(); }
     public static void Quit() { Application.Current.Shutdown(); }
 
