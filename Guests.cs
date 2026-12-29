@@ -15,7 +15,7 @@ static class Guests
 {
     const int Most = 10; // on the screen at once, to stay smooth
 
-    class Guest { public CatWindow Window; public string Id, Line, Name, Status; public int Sign = 1; public double LeavingSince = -1; } // Sign: see Fishing.Sign
+    class Guest { public CatWindow Window; public string Id, Line, Name, Status; public int Sign = 1, Caught; public double LeavingSince = -1; } // Sign: see Fishing.Sign
 
     public static Cloud Cloud;
     public static bool Online, Quiet, Mute; // Quiet: friends see only online or offline. Mute: no meow, no purr
@@ -122,13 +122,16 @@ static class Guests
             if (g != null && g.LeavingSince >= 0) { Remove(g); g = null; }
             if (g == null) g = Welcome(f);
             if (g.Line != f.Cat || g.Name != f.Name) { g.Window.Coat.Become(ToCoat(f)); g.Line = f.Cat; g.Name = f.Name; }
-            int sign = SignOf(f);
+            int sign, today; Species fish;
+            Fishing.Read(f.Cat, out sign, out fish, out today);
+            if (sign > 1 && today != g.Caught) { g.Window.Follow(g.Caught == 0 && g.Sign == 1 ? null : fish, today); g.Caught = today; } // what was caught before I looked is only in the bucket
             if (g.Status != f.Status || g.Sign != sign) { bool proud = sign == 3 && g.Sign != 3; g.Sign = sign; Act(g, f.Status); g.Status = f.Status; if (proud) { g.Window.Mind.Stay(Mood.Happy, 4, null); g.Window.Mind.Tell("Câu được cá hiếm nè!!!", 7); } }
             else if ((f.Status == "home" || f.Status == "lunch") && !g.Window.Mind.Out && !g.Window.Mind.Leaving) Act(g, f.Status); // was in the air or in a hand when it should have left
         }
     }
 
-    public static int SignOf(Friend f) { return f.Cat.StartsWith("2\t") ? 2 : f.Cat.StartsWith("3\t") ? 3 : 1; }
+    static bool Fishes(Friend f, out int today) { int sign; Species fish; Fishing.Read(f.Cat, out sign, out fish, out today); return sign > 1 && (f.Status == "on" || f.Status == "away"); }
+    public static string Doing(Friend f, string otherwise) { int today; return Alive(f) && Fishes(f, out today) ? "đang câu cá" + (today > 0 ? ", " + today + " con" : "") : otherwise; }
 
     static Coat ToCoat(Friend f)
     {
@@ -404,7 +407,7 @@ class FriendsPage
         if (c.Waiting == 0 && note.Text.StartsWith("Đã gửi")) note.Text = "";
         var all = c.Friends(); var ask = c.Asking();
         // only draw anew what looks different, or a button would vanish under the mouse
-        string look = Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Name + x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
+        string look = Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Name + x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat.Substring(f.Cat.IndexOf('\t') + 1) + Guests.Doing(f, "") + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
         if (look == drawn) return;
         drawn = look;
 
@@ -461,7 +464,7 @@ class FriendsPage
             System.Windows.Automation.AutomationProperties.SetName(tick, "Hiện mèo của " + who);
             tick.Checked += delegate { Guests.Pin(new[] { id }, true); };
             tick.Unchecked += delegate { Guests.Pin(new[] { id }, false); };
-            var row = Row(f, Guests.Alive(f) && Guests.SignOf(f) > 1 && (f.Status == "on" || f.Status == "away") ? "đang câu cá" : state[0], state[1], here,
+            var row = Row(f, Guests.Doing(f, state[0]), state[1], here,
                 Button("Nhắn", Manager.Yellow, () => new Write(id, who).Show(), "Nhắn " + who),
                 Button("Cá", System.Windows.Media.Brushes.White, () => Guests.Send(id, "fish"), "Cho cá " + who),
                 Button("Chọc", System.Windows.Media.Brushes.White, () => Guests.Send(id, "poke"), "Chọc " + who),

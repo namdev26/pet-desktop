@@ -37,6 +37,7 @@ static class Fishing
         Game.Lands = () =>
         {
             var c = Game.Catch;
+            latest = Array.IndexOf(Species.All, c);
             if (window != null) window.Say(c.Name + (c.Rank == Rank.Junk ? "" : " " + Species.Kilos(Game.Weight)) + (Game.Record && c.Rank != Rank.Junk && Game.Book[c.Name].Count > 1 ? " (kỷ lục!)" : "") + "! " + c.Say);
             if (c.Rank >= Rank.Rare) { proudUntil = Program.Now + 45; foreach (var cat in Brain.Cats) cat.Notice("Cá hiếm kìa!!!"); }
             Save();
@@ -60,8 +61,16 @@ static class Fishing
         return true;
     }
     // In the line about my cat that friends get, in place of the number of cats: 1 as usual, 2 fishing, 3 has just caught something rare.
-    // Versions from before there was fishing take it for a number and do not mind.
-    public static int Sign { get { return !Busy ? 1 : Program.Now < proudUntil ? 3 : 2; } }
+    // In front of that the last catch, two digits, and how many today. Versions from before there was fishing take it for a number and do not mind.
+    public static int Sign { get { return !Busy ? 1 : (Program.Now < proudUntil ? 3 : 2) + 10 * latest + 1000 * Math.Min(9999, Game.Today); } }
+    static int latest = 99; // place in Species.All, 99 for nothing yet
+    public static void Read(string cat, out int sign, out Species caught, out int today)
+    {
+        int n; if (!int.TryParse(cat.Split('\t')[0], out n)) n = 1;
+        sign = n % 10; if (sign < 1 || sign > 3) sign = 1;
+        int which = n / 10 % 100; caught = which < Species.All.Length && n >= 1000 ? Species.All[which] : null;
+        today = n / 1000;
+    }
 
     // The cat friends see goes fishing, so it does not run about at the same time.
     static void Assign()

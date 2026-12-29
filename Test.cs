@@ -297,8 +297,8 @@ static class Test
         }
         Check(thrown > 3, "casts again after every catch: " + thrown);
         Check(Species.All.Select(s => s.Name).Distinct().Count() == Species.All.Length, "every kind once");
-        int n; var line = Art.Coats[1].Save(2);
-        Check(line.StartsWith("2\t") && Coat.Load(line, out n).Look == Art.Coats[1].Look, "friends with an older version still see the cat of one who fishes");
+        int n; var line = Art.Coats[1].Save(37 * 1000 + 10 * 4 + 2);
+        Check(line.StartsWith("37042\t") && line.Length < 160 && Coat.Load(line, out n).Look == Art.Coats[1].Look, "friends with an older version still see the cat of one who fishes");
     }
 
     static void Sight()

@@ -352,19 +352,22 @@ public class Rig
                 dc.Pop(); dc.Pop();
             }
         if (mood == Mood.Dizzy) Stars(dc);
-        if (showName)
-        {
-            // readable on small cats too, as far as the picture has room
-            double size = Math.Max(15, Math.Min(26, 11 / Brain.Size));
-            var f = Words(c.Name, size);
-            if (f.Width > Art.W - 50) f = Words(c.Name, size * (Art.W - 50) / f.Width);
-            double dot = guest ? size * .75 : 0; // a green light: this one comes from somebody online
-            double w = f.Width + 22 + dot, high = Math.Max(25, f.Height + 4);
-            dc.DrawRoundedRectangle(Solid(Art.C(guest ? "#D6ECFF" : "#FFF3D6")), Line, new Rect(-w / 2, 21 - high, w, high), high / 2, high / 2);
-            if (guest) dc.DrawEllipse(Online, null, new Point(-w / 2 + 11 + size * .25, 21.5 - high / 2), size * .27, size * .27);
-            dc.DrawText(f, new Point(-f.Width / 2 + dot / 2, 21 - high / 2 - f.Height / 2));
-        }
+        if (showName) Tag(dc, c.Name, guest);
         dc.Pop();
+    }
+
+    // the name, under the feet at (0, 0)
+    public static void Tag(DrawingContext dc, string name, bool guest)
+    {
+        // readable on small cats too, as far as the picture has room
+        double size = Math.Max(15, Math.Min(26, 11 / Brain.Size));
+        var f = Words(name, size);
+        if (f.Width > Art.W - 50) f = Words(name, size * (Art.W - 50) / f.Width);
+        double dot = guest ? size * .75 : 0; // a green light: this one comes from somebody online
+        double w = f.Width + 22 + dot, high = Math.Max(25, f.Height + 4);
+        dc.DrawRoundedRectangle(Solid(Art.C(guest ? "#D6ECFF" : "#FFF3D6")), Line, new Rect(-w / 2, 21 - high, w, high), high / 2, high / 2);
+        if (guest) dc.DrawEllipse(Online, null, new Point(-w / 2 + 11 + size * .25, 21.5 - high / 2), size * .27, size * .27);
+        dc.DrawText(f, new Point(-f.Width / 2 + dot / 2, 21 - high / 2 - f.Height / 2));
     }
 
     // where the speech bubble points
@@ -593,22 +596,12 @@ public class Rig
         dc.PushTransform(earR); dc.DrawGeometry(hairR, null, FlopR); dc.DrawGeometry(null, fold, FoldR); dc.Pop();
     }
 
-    static Geometry Bow(Point from, Point over, Point to) { return new PathGeometry(new[] { new PathFigure(from, new[] { new QuadraticBezierSegment(over, to, true) }, false) }); }
-    static readonly Pen RodOut = P(Ink, 5), RodIn = P(Solid(Art.C("#D9A05B")), 2.4), Thread = P(Solid(Art.C("#A08C80")), 1.2);
-    static readonly Brush Pool = Solid(Art.C("#8FD0E8")), Float = Solid(Art.C("#E9604F"));
-    // a friend who is fishing: the rod, and just enough water for it
+    static readonly Pen RodOut = P(Ink, 5), RodIn = P(Solid(Art.C("#D9A05B")), 2.4);
+    // the rod of a friend's cat while it is carried about; at the pond the picture is that of Pond
     void Fish(DrawingContext dc, Brush paw)
     {
         double sway = 1.8 * Math.Sin(t * 1.1) + .7 * Math.Sin(t * 2.7);
-        var tip = new Point(92 + sway * .5, -98 + sway);
-        var rod = Bow(new Point(24, -30), new Point(52, -84 + sway * .3), tip);
-        if (mood == Mood.Sit || mood == Mood.Happy)
-        {
-            double bob = 1.6 * Math.Sin(t * 1.7) + .8 * Math.Sin(t * 2.9);
-            dc.DrawEllipse(Pool, Fine, new Point(97, -2), 17, 5);
-            dc.DrawGeometry(null, Thread, Bow(tip, new Point(88 + 3 * Math.Sin(t * .9), -46), new Point(97, -12 + bob)));
-            dc.DrawEllipse(Float, Fine, new Point(97, -8 + bob), 4, 4.6);
-        }
+        var rod = new PathGeometry(new[] { new PathFigure(new Point(24, -30), new[] { new QuadraticBezierSegment(new Point(52, -84 + sway * .3), new Point(92 + sway * .5, -98 + sway), true) }, false) });
         dc.DrawGeometry(null, RodOut, rod); dc.DrawGeometry(null, RodIn, rod);
         dc.DrawEllipse(paw, Line, new Point(24, -30), 6.2, 5.8);
     }

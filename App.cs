@@ -213,6 +213,11 @@ class CatWindow : Overlay
     public readonly Coat Coat;
     public string Friend; // whose cat this is, null for our own
     readonly Rig rig;
+    // a friend at the pond: the same picture as in the corner, with what that friend really catches
+    Rig pondRig; Tackle tackle; readonly Angler angler = new Angler(new Random());
+    double pondTime;
+    public void Follow(Species caught, int today) { angler.Follow(caught, today); }
+    bool AtPond { get { return Friend != null && Mind.Wear == Prop.Rod && Mind.Mood != Mood.Held && Mind.Mood != Mood.Fall && Mind.Mood != Mood.Jump && Mind.Mood != Mood.Tumble && Mind.Mood != Mood.Slip && Mind.Mood != Mood.Walk && Mind.Mood != Mood.Run; } }
     BubbleWindow bubble;
     NoteWindow note;
     bool pressed;
@@ -249,6 +254,14 @@ class CatWindow : Overlay
     protected override void Render(DrawingContext dc)
     {
         dc.PushTransform(new ScaleTransform(Brain.Size, Brain.Size));
+        if (tackle != null)
+        {
+            Pond.Draw(dc, pondRig, Coat, angler, tackle, pondTime, Mind.Left);
+            dc.PushTransform(new TranslateTransform(Mind.Left ? Pond.W - Pond.CatX : Pond.CatX, Pond.Floor));
+            Rig.Tag(dc, Coat.Name, true);
+            dc.Pop(); dc.Pop();
+            return;
+        }
         rig.Draw(dc, Coat, Over || Guests.Online || Friend != null || Mind.Mood == Mood.Held, Mind.Wear, Friend != null); // online every cat shows whose it is
         dc.Pop();
     }
@@ -264,12 +277,16 @@ class CatWindow : Overlay
 
     public void ResizeCat()
     {
-        SetSize(Art.W * Brain.Size, Art.H * Brain.Size);
+        if (tackle != null) SetSize(Pond.W * Brain.Size, Pond.H * Brain.Size); else SetSize(Art.W * Brain.Size, Art.H * Brain.Size);
         Place();
         Redraw();
     }
 
-    void Place() { MoveTo(Mind.X - Art.W * Brain.Size / 2, Mind.Y - Art.Floor * Brain.Size); }
+    void Place()
+    {
+        if (tackle != null) MoveTo(Mind.X - (Mind.Left ? Pond.W - Pond.CatX : Pond.CatX) * Brain.Size, Mind.Y - Pond.Floor * Brain.Size);
+        else MoveTo(Mind.X - Art.W * Brain.Size / 2, Mind.Y - Art.Floor * Brain.Size);
+    }
 
     double sinceDrawn;
 
@@ -296,17 +313,31 @@ class CatWindow : Overlay
         var toy = Brain.Things.LastOrDefault(t => t.Kind != Kind.Box && t.Eaten < 1);
         var watch = toy != null ? new Point(toy.X, toy.Y) : mouse;
         rig.Update(dt, Mind.Mood, Mind.Step, Mind.VX / Brain.Size, Mind.VY / Brain.Size, Mind.Left, watch - face);
+        if (AtPond != (tackle != null))
+        {
+            if (tackle == null) { tackle = new Tackle(); pondRig = new Rig(Mind.Age); } else { tackle = null; pondRig = null; }
+            ResizeCat();
+        }
+        if (tackle != null)
+        {
+            pondTime += dt;
+            angler.StepAlong(dt);
+            tackle.Step(dt, angler);
+            pondRig.Alert = angler.Now == Angler.Doing.Bite;
+            pondRig.Update(dt, Mind.Mood == Mood.Happy || angler.Now == Angler.Doing.Landed && angler.Since > .5 && angler.Since < 3.4 ? Mood.Happy : Mood.Sit, 0, 0, 0, false, tackle.Look);
+        }
         Place();
         // It moves with every tick. A new pose costs a hundred times more, so there are fewer of those,
         // fewer still for a cat that hardly moves, and fewer again on a slow computer.
         sinceDrawn += dt;
         double every = (Mind.Fast ? .032 : Mind.Mood == Mood.Sleep ? .1 : Mind.Mood == Mood.Sit || Mind.Mood == Mood.Box ? .06 : .04) * (Key != null ? 1 : Program.Strain);
+        if (tackle != null) every = (angler.Now != Angler.Doing.Waiting || angler.Since < 3 ? .036 : .06) * Program.Strain;
         if (sinceDrawn >= every - .004) { sinceDrawn = 0; Redraw(); }
 
         if (Mind.Note != null)
         {
             if (note == null || note.Note != Mind.Note) { Quiet(); note = new NoteWindow(Mind.Note, () => Scenes.Read(Mind)); }
-            note.Follow(Mind.X + rig.HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
+            note.Follow(Mind.X + HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
             note.Tick(dt);
             return;
         }
@@ -314,8 +345,9 @@ class CatWindow : Overlay
         if (Mind.WordsLeft <= 0) { Quiet(); return; }
         if (bubble == null) bubble = new BubbleWindow(Mind.Words);
         else if (bubble.Words != Mind.Words) bubble.Change(Mind.Words);
-        bubble.Follow(Mind.X + rig.HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
+        bubble.Follow(Mind.X + HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
     }
+    double HeadX { get { return pondRig == null ? rig.HeadX : (Mind.Left ? -1 : 1) * pondRig.HeadX; } }
 
     public void Quiet()
     {

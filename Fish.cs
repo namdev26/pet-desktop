@@ -176,6 +176,20 @@ public class Angler
         else if (Since > (Catch.Rank >= Rank.Rare ? 9 : 5.5)) Cast();
     }
 
+    // The angler of a friend, seen from here: nothing is decided, only what they caught is shown.
+    public void Follow(Species caught, int today)
+    {
+        Today = today;
+        if (caught == null) return;
+        Catch = caught; Now = Doing.Bite; Since = 0; pull = 0; heavy = 1;
+    }
+    public void StepAlong(double dt)
+    {
+        Since += dt;
+        if (Now == Doing.Bite) { pull = Since / 4; if (Since > 4) { Now = Doing.Landed; Since = 0; } }
+        else if (Now == Doing.Landed && Since > (Catch.Rank >= Rank.Rare ? 9 : 5.5)) Cast();
+    }
+
     void Pick()
     {
         // a quiet pond brings the rare ones closer
