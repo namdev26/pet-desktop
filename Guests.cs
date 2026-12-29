@@ -87,6 +87,9 @@ static class Guests
 
     public static Coat MyCoat { get { return Program.Coats.FirstOrDefault(c => c.Name == MyCat) ?? Program.Coats[0]; } }
 
+    // What a cat of mine is called on the screen. Online the one that stands for me has my name, the one friends see.
+    public static string Label(Coat c) { return Online && MyName != "" && c == MyCoat ? MyName : c.Name; }
+
     // The cat that stands for me is out where I can see it as well.
     public static void WakeMine() { int i = Program.Coats.IndexOf(MyCoat); if (Program.Counts[i] == 0) Program.SetCount(i, 1); }
 

@@ -263,7 +263,13 @@ class CatWindow : Overlay
             dc.Pop(); dc.Pop();
             return;
         }
-        rig.Draw(dc, Coat, Over || Guests.Online || Friend != null || Mind.Mood == Mood.Held, Mind.Wear, Friend != null); // online every cat shows whose it is
+        rig.Draw(dc, Coat, false, Mind.Wear);
+        if (Over || Guests.Online || Friend != null || Mind.Mood == Mood.Held) // online every cat shows whose it is
+        {
+            dc.PushTransform(new TranslateTransform(Art.W / 2, Art.Floor));
+            Rig.Tag(dc, Friend != null ? Coat.Name : Guests.Label(Coat), Friend != null);
+            dc.Pop();
+        }
         dc.Pop();
     }
 
@@ -272,7 +278,7 @@ class CatWindow : Overlay
         get
         {
             string pose = Over || Mind.Wear != Prop.None ? null : rig.Loop;
-            return pose == null ? null : Coat.Look + pose + (Friend != null ? "|" + Coat.Name : Guests.Online ? "/" + Coat.Name : "");
+            return pose == null ? null : Coat.Look + pose + (Friend != null ? "|" + Coat.Name : Guests.Online ? "/" + Guests.Label(Coat) : "");
         }
     }
 

@@ -181,7 +181,7 @@ class FishWindow : Overlay
     {
         dc.PushTransform(new ScaleTransform(Brain.Size, Brain.Size));
         Pond.Draw(dc, rig, Guests.MyCoat, Fishing.Game, tackle, t, Fishing.Left);
-        if (Guests.Online) { dc.PushTransform(new TranslateTransform(Fishing.Left ? Pond.W - Pond.CatX : Pond.CatX, Pond.Floor)); Rig.Tag(dc, Guests.MyCoat.Name, false); dc.Pop(); } // whose it is, like the others
+        if (Guests.Online) { dc.PushTransform(new TranslateTransform(Fishing.Left ? Pond.W - Pond.CatX : Pond.CatX, Pond.Floor)); Rig.Tag(dc, Guests.Label(Guests.MyCoat), false); dc.Pop(); } // whose it is, like the others
         dc.Pop();
     }
 
