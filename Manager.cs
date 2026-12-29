@@ -127,7 +127,8 @@ class Manager : Window
     readonly List<UIElement> pages = new List<UIElement>();
     readonly Dictionary<Kind, TextBlock> toyStates = new Dictionary<Kind, TextBlock>();
     readonly Border stage = new Border();
-    Button hide, update;
+    Button hide, update, offline, online;
+    TextBlock herdTitle;
     TextBlock status;
     int turn;
 
@@ -193,9 +194,21 @@ class Manager : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         var side = new StackPanel { Width = 172, Margin = new Thickness(12, 18, 12, 12) };
+        // two modes, one always lit
+        var modes = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+        modes.ColumnDefinitions.Add(new ColumnDefinition()); modes.ColumnDefinitions.Add(new ColumnDefinition());
+        offline = Press(Text("Offline", 14, true), Brushes.White, "Chế độ Offline", () => SetMode(false));
+        offline.ToolTip = Tip("Chỉ có mèo của bạn. Không dùng mạng.");
+        online = Press(Text("Online", 14, true), Brushes.White, "Chế độ Online", () => SetMode(true));
+        online.ToolTip = Tip(Cloud.Ready ? "Có thêm mèo của bạn bè. Bạn bè thấy mèo, tên và trạng thái của bạn: online, đi vắng, đang họp, đi ăn, đi về. Không gửi câu chat, tên app hay lời nhắc riêng. Người giữ server xem được lời nhắn." : "Chưa nối server");
+        online.IsEnabled = Cloud.Ready;
+        foreach (var b in new[] { offline, online }) { b.Padding = new Thickness(0, 9, 0, 9); modes.Children.Add(b); }
+        offline.Margin = new Thickness(0, 0, 3, 0); online.Margin = new Thickness(3, 0, 0, 0); Grid.SetColumn(online, 1);
+        side.Children.Add(modes);
         Add(side, "Bầy mèo", "M12,13.5 C15,13.5 18.4,16.4 17.4,19.2 C16.4,21.8 13.8,20.4 12,20.4 C10.2,20.4 7.6,21.8 6.6,19.2 C5.6,16.4 9,13.5 12,13.5Z M5.4,9.4 a1.9,2.5 -20 1 0 .1,0Z M9.6,5.4 a2,2.7 0 1 0 .1,0Z M14.4,5.4 a2,2.7 0 1 0 .1,0Z M18.6,9.4 a1.9,2.5 20 1 0 .1,0Z", CatsPage());
         Add(side, "Đồ chơi", "M12,4 a8,8 0 1 0 .1,0Z M5.5,9 C9,7.6 15,7.6 18.6,9.4 L18.9,10.6 C15,8.9 9,8.9 5,10.4Z M4.3,13 C9,11 15,11 19.8,13.2 L19.6,14.6 C15,12.4 9,12.4 4.5,14.4Z", ToysPage());
         Add(side, "Bạn bè", "M12,20.5 C5,15.5 2.5,12 2.5,8.7 C2.5,5.9 4.6,4 7,4 C9,4 10.9,5.1 12,7 C13.1,5.1 15,4 17,4 C19.4,4 21.5,5.9 21.5,8.7 C21.5,12 19,15.5 12,20.5Z", FriendsPage.Make());
+        side.Children.Remove(menu[2]); side.Children.Insert(1, menu[2]); // friends come first, when they are there at all
         Add(side, "Trò chuyện", "M5,5 L19,5 C20.6,5 21.5,6 21.5,7.4 L21.5,14.6 C21.5,16 20.6,17 19,17 L11.5,17 L7,21 L7,17 L5,17 C3.4,17 2.5,16 2.5,14.6 L2.5,7.4 C2.5,6 3.4,5 5,5Z", ChatPage());
         Add(side, "Giờ giấc", "M12,3.5 a8.5,8.5 0 1 0 .1,0Z M11.2,7.5 L12.8,7.5 L12.8,11.7 L15.8,13.5 L15,14.9 L11.2,12.6Z", Planner.Make());
 
@@ -216,7 +229,14 @@ class Manager : Window
         Content = all;
 
         Closing += (s, e) => { e.Cancel = true; Hide(); };
-        Open(0);
+        Open(Guests.Online ? 2 : 0);
+        Sync();
+    }
+
+    void SetMode(bool on)
+    {
+        if (on != Guests.Online) Guests.Switch(on);
+        if (on) Open(2); else if (menu[2].IsChecked == true) Open(0);
         Sync();
     }
 
@@ -249,7 +269,7 @@ class Manager : Window
         var wake = Press(Text("Gọi cả bầy", 13.5, true), Yellow, "Gọi cả bầy ra chơi", () => { for (int i = 0; i < Program.Counts.Length; i++) if (Program.Counts[i] == 0) Program.SetCount(i, 1); });
         var sleep = Press(Text("Cho ngủ hết", 13.5, true), Brushes.White, "Cho cả bầy đi ngủ", () => { for (int i = 0; i < Program.Counts.Length; i++) if (Program.Counts[i] > 0) Program.SetCount(i, 0); });
         var top = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 14) };
-        var title = (TextBlock)page.Children[0]; page.Children.RemoveAt(0); title.Margin = new Thickness(0);
+        var title = herdTitle = (TextBlock)page.Children[0]; page.Children.RemoveAt(0); title.Margin = new Thickness(0);
         top.Children.Add(title);
         foreach (var b in new[] { sleep, wake }) { b.Padding = new Thickness(14, 6, 14, 6); b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); top.Children.Add(b); }
         page.Children.Add(top);
@@ -351,7 +371,12 @@ class Manager : Window
     public void Sync()
     {
         int playing = Program.Counts.Sum();
-        status.Text = Program.Hidden ? "Đang trốn" : playing == 0 ? "Đang ngủ hết" : playing + " con đang chơi";
+        int guests = Guests.Windows.Count();
+        status.Text = Program.Hidden ? "Đang trốn" : Guests.Online ? playing + " mèo của bạn, " + guests + " mèo bạn bè" : playing == 0 ? "Đang ngủ hết" : playing + " con đang chơi";
+        offline.Background = Guests.Online ? Brushes.White : Yellow; online.Background = Guests.Online ? Paint("#BFE3FF") : Brushes.White;
+        AutomationProperties.SetItemStatus(offline, Guests.Online ? "" : "đang chọn"); AutomationProperties.SetItemStatus(online, Guests.Online ? "đang chọn" : "");
+        menu[2].Visibility = Guests.Online ? Visibility.Visible : Visibility.Collapsed;
+        ((TextBlock)((Panel)menu[0].Content).Children[1]).Text = herdTitle.Text = Guests.Online ? "Mèo của bạn" : "Bầy mèo";
         if (cards.Count != Program.Coats.Count) return; // a cat was just added or removed, the page is about to be made anew
         for (int i = 0; i < cards.Count; i++)
         {

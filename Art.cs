@@ -355,10 +355,12 @@ public class Rig
             // readable on small cats too, as far as the picture has room
             double size = Math.Max(15, Math.Min(26, 11 / Brain.Size));
             var f = Words(c.Name, size);
-            if (f.Width > Art.W - 30) f = Words(c.Name, size * (Art.W - 30) / f.Width);
-            double w = f.Width + 22, high = Math.Max(25, f.Height + 4);
+            if (f.Width > Art.W - 50) f = Words(c.Name, size * (Art.W - 50) / f.Width);
+            double dot = guest ? size * .75 : 0; // a green light: this one comes from somebody online
+            double w = f.Width + 22 + dot, high = Math.Max(25, f.Height + 4);
             dc.DrawRoundedRectangle(Solid(Art.C(guest ? "#D6ECFF" : "#FFF3D6")), Line, new Rect(-w / 2, 21 - high, w, high), high / 2, high / 2);
-            dc.DrawText(f, new Point(-f.Width / 2, 21 - high / 2 - f.Height / 2));
+            if (guest) dc.DrawEllipse(Online, null, new Point(-w / 2 + 11 + size * .25, 21.5 - high / 2), size * .27, size * .27);
+            dc.DrawText(f, new Point(-f.Width / 2 + dot / 2, 21 - high / 2 - f.Height / 2));
         }
         dc.Pop();
     }
@@ -367,6 +369,7 @@ public class Rig
     public double HeadX { get { return p[HX] * p[Turn]; } }
     public double HeadTop { get { return p[HY] - 52; } }
 
+    static readonly Brush Online = Solid(Art.C("#3FAE5A"));
     static readonly Geometry Star = G("M0,-6 L1.7,-2 L6,-1.8 L2.7,1 L3.8,5.2 L0,2.8 L-3.8,5.2 L-2.7,1 L-6,-1.8 L-1.7,-2Z");
     static readonly Brush Gold = Solid(Art.C("#FFD766"));
     void Stars(DrawingContext dc)

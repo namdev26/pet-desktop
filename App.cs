@@ -249,7 +249,7 @@ class CatWindow : Overlay
     protected override void Render(DrawingContext dc)
     {
         dc.PushTransform(new ScaleTransform(Brain.Size, Brain.Size));
-        rig.Draw(dc, Coat, Over || Friend != null || Mind.Mood == Mood.Held, Mind.Wear, Friend != null);
+        rig.Draw(dc, Coat, Over || Guests.Online || Friend != null || Mind.Mood == Mood.Held, Mind.Wear, Friend != null); // online every cat shows whose it is
         dc.Pop();
     }
 
@@ -258,7 +258,7 @@ class CatWindow : Overlay
         get
         {
             string pose = Over || Mind.Wear != Prop.None ? null : rig.Loop;
-            return pose == null ? null : Coat.Look + pose + (Friend == null ? "" : "|" + Coat.Name);
+            return pose == null ? null : Coat.Look + pose + (Friend != null ? "|" + Coat.Name : Guests.Online ? "/" + Coat.Name : "");
         }
     }
 
@@ -598,6 +598,7 @@ static class Program
         manager.Activate();
     }
 
+    public static void ShowState() { if (manager != null) manager.Sync(); }
     public static void Quit() { Application.Current.Shutdown(); }
 
     public static void ToggleHidden()

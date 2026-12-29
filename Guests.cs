@@ -54,12 +54,12 @@ static class Guests
         Cloud = new Cloud(open)
         {
             Keep = s => Program.SaveFriendSecret(Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser))),
-            Changed = () => ui.BeginInvoke(new Action(() => { Sync(); Changed(); })),
+            Changed = () => ui.BeginInvoke(new Action(() => { Sync(); Changed(); Program.ShowState(); })),
             Arrived = l => ui.BeginInvoke(new Action(() => Open(l))),
             Trouble = (where, e) => { if (!(e is System.Net.WebException)) Trouble.Note("friends " + where, e); },
         };
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        t.Tick += delegate { if (Online) Tell(); if (Online || guests.Count > 0) Sync(); }; // offline: until the last guest has left
+        t.Tick += delegate { if (Online) Tell(); if (Online || guests.Count > 0) { Sync(); Program.ShowState(); } }; // offline: until the last guest has left
         t.Start();
         if (Online && Cloud.Ready) { Tell(); Cloud.Start(); }
     }
@@ -320,9 +320,11 @@ class FriendsPage
 
     FriendsPage()
     {
-        var on = Manager.Switch("Online", Cloud.Ready ? "" : "Chưa nối server", "Bạn bè thấy mèo, tên và trạng thái của bạn: online, đi vắng, đang họp, đi ăn, đi về. Không gửi câu chat, tên app hay lời nhắc riêng. Người giữ server xem được lời nhắn. Tắt đi thì app không dùng mạng.", Guests.Online, Guests.Switch);
-        on.IsEnabled = Cloud.Ready;
-        page.Children.Add(Manager.Group(on));
+        // which cat is whose, in the colours they have on the screen
+        var key = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, -6, 0, 14) };
+        key.Children.Add(Tag("Tên bạn bè", "#D6ECFF", true)); key.Children.Add(Meaning("mèo bạn bè"));
+        key.Children.Add(Tag("Tên mèo", "#FFF3D6", false)); key.Children.Add(Meaning("mèo của bạn"));
+        page.Children.Add(key);
         page.Children.Add(asking);
         page.Children.Add(friends);
 
@@ -375,7 +377,6 @@ class FriendsPage
     void Draw()
     {
         if (!page.IsVisible) return;
-        foreach (var part in new[] { asking, friends, online }) { part.IsEnabled = Guests.Online; part.Opacity = Guests.Online ? 1 : .45; }
         var c = Guests.Cloud;
         code.Text = c.Code ?? "······";
         if (Guests.Online && !c.Connected) note.Text = c.Problem ?? "Đang kết nối..."; else if (note.Text == "Đang kết nối..." || note.Text.StartsWith("Mất mạng")) note.Text = "";
@@ -413,8 +414,16 @@ class FriendsPage
             foreach (var b in new[] { Button("Ẩn hết", System.Windows.Media.Brushes.White, () => Guests.Pin(ids, false), "Ẩn hết mèo bạn bè"), Button("Hiện hết", Manager.Yellow, () => Guests.Pin(ids, true), "Hiện hết mèo bạn bè") }) { DockPanel.SetDock(b, Dock.Right); top.Children.Add(b); }
             friends.Children.Add(top);
         }
-        foreach (var f in all)
+        bool? alive = null;
+        foreach (var f in all.OrderBy(f => Guests.Alive(f) ? 0 : 1))
         {
+            if (alive != Guests.Alive(f))
+            {
+                alive = Guests.Alive(f);
+                var title = Manager.Text((alive.Value ? "Đang online" : "Offline") + " (" + all.Count(x => Guests.Alive(x) == alive) + ")", 13.5, true);
+                title.Foreground = Manager.Quiet; title.HorizontalAlignment = HorizontalAlignment.Left; title.Margin = new Thickness(4, 4, 0, 6);
+                friends.Children.Add(title);
+            }
             string id = f.Id, who = f.Name;
             var state = Words[Guests.Alive(f) && Words.ContainsKey(f.Status) ? f.Status : "off"];
             bool here = !Guests.Unpinned.Contains(id);
@@ -435,6 +444,15 @@ class FriendsPage
             friends.Children.Add(frame);
         }
     }
+
+    static UIElement Tag(string text, string color, bool dot)
+    {
+        var inside = new StackPanel { Orientation = Orientation.Horizontal };
+        if (dot) inside.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = Manager.Paint("#3FAE5A"), Margin = new Thickness(0, 1, 5, 0) });
+        inside.Children.Add(Manager.Text(text, 12, true));
+        return new Border { Child = inside, Background = Manager.Paint(color), BorderBrush = Manager.Ink, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(11), Padding = new Thickness(9, 1, 9, 3) };
+    }
+    static UIElement Meaning(string text) { var t = Manager.Hint(text); t.Margin = new Thickness(7, 2, 20, 0); return t; }
 
     static DockPanel Row(Friend f, string state, string color, bool here, params Button[] buttons)
     {
