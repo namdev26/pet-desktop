@@ -467,7 +467,12 @@ public class Brain
         if (exit != null) { RunOn(); return; }
         if (Hold != null) { Set(Hold.Value, 15); return; }
         if (Dog && (prey != null ? Chase(on, w) : Age > nextChase && rnd.NextDouble() < .8 && Invite())) return;
-        if (rnd.NextDouble() < .06) Say(Idle[DateTime.Now.Hour >= 23 || DateTime.Now.Hour < 5 ? 0 : rnd.Next(1, Idle.Length)], 1);
+        if (rnd.NextDouble() < .06) 
+        {
+            var season = Mimic.Season(DateTime.Now);
+            bool night = DateTime.Now.Hour >= 23 || DateTime.Now.Hour < 5;
+            Say(night ? Idle[0] : season.Length > 0 && rnd.NextDouble() < .3 ? One(season) : Idle[rnd.Next(1, Idle.Length)], 1);
+        }
         var fish = Things.Where(t => t.Kind == Kind.Fish && t.Free).OrderBy(t => Math.Abs(t.X - X) + Math.Abs(t.Y - Y)).FirstOrDefault();
         if (fish != null && rnd.NextDouble() < .95 && GoFor(fish, on, w)) return;
         var box = Things.FirstOrDefault(t => t.Kind == Kind.Box && t.Free);
@@ -504,8 +509,10 @@ public class Brain
         if (r > .91) { Set(Mood.Run, 0); laps = rnd.Next(1, 5); }
     }
 
-    static readonly string[] Idle = { "Khuya rồi, ngủ thôi~", "Meo~", "Chơi hông?", "Đói quá à...", "Nhìn gì đó?", "Hmm...", "Chán ghê", "Vuốt tui đi", "Ủa alo?", "Hey Siri, tua về Chủ nhật", "Khá niche", "Chan đê~", "Đang tích lũy tài sản" };
-    static readonly string[] Ouch = { "Ui da...", "Khê quá...", "Thua đời 1-0", "Hên lắm mới xui vậy", "Giỡn vậy có nên không trời", "Ai thấy gì chưa?" };
+    static readonly string[] Idle = { "Khuya rồi, ngủ thôi~", "Meo~", "Chơi hông?", "Đói quá à...", "Nhìn gì đó?", "Hmm...", "Chán ghê", "Vuốt tui đi", "Ủa alo?", "Hey Siri, tua về Chủ nhật", "Khá niche", "Chan đê~", "Đang tích lũy tài sản",
+        "Trùng sinh chắc luôn", "Tui nằm thôi cũng bá khí", "Peak của tui là lúc ngủ", "Lười nhưng mà có gu", "Một ngày làm mèo, cả đời khoẻ", "Ai trả lương cho tui dễ thương vậy?", "Tui đang họp với cái gối", "Ngồi thẳng lưng lên coi!", "Uống nước chưa đó?" };
+    static readonly string[] Ouch = { "Ui da...", "Khê quá...", "Thua đời 1-0", "Hên lắm mới xui vậy", "Giỡn vậy có nên không trời", "Ai thấy gì chưa?",
+        "Té mà vẫn điện ảnh", "Mời đoàn mình quay mặt đi giùm", "Trùng sinh lại được hông?", "Tui cố tình á", "Sàn nhà ôm tui trước nha" };
     string One(params string[] of) { return of[rnd.Next(of.Length)]; }
 
     bool GoFor(Thing t, Ledge on, World w)
@@ -582,7 +589,7 @@ public class Brain
         double under = Math.Max(on.X1 + Margin, Math.Min(on.X2 - Margin, prey.X));
         if (Math.Abs(under - X) > 80) { targetX = under; Set(Mood.Run, 0); return true; }
         // no way up
-        if (++tries > 3) { GiveUp(); Bark(1, "Hứ, hông thèm chơi nữa", "Chơi gì kỳ, toàn trốn trên cao", "Mệt... nghỉ xíu"); return true; }
+        if (++tries > 3) { GiveUp(); Bark(1, "Hứ, hông thèm chơi nữa", "Thôi, move on", "Tui ủ tê rồi nha", "Chơi gì kỳ, toàn trốn trên cao", "Mệt... nghỉ xíu"); return true; }
         Left = prey.X < X;
         if (prey.Y < Y && rnd.NextDouble() < .6) { targetX = prey.X; targetY = prey.Y; Set(Mood.Crouch, .6); Bark(.5, "Xem tui nhảy nè!", "Lên luôn!", "Tui làm được mà!"); return true; }
         if (rnd.NextDouble() < .5) { targetX = X; targetY = Y; Set(Mood.Crouch, .2); } else Set(Mood.Sit, Rand(1, 2)); // bounces, or sits and begs
@@ -647,14 +654,14 @@ public class Brain
             Left = targetX < X; Leap();
         }
         else { Set(Mood.Run, 0); laps = 0; scared = true; targetX = X + away * Math.Min(room, Rand(350, 800)); }
-        if (woken) Say("Hả?! Chó!!!", 1); else Say(One("Áaaa chó!", "Meo!!!", "Né né né!", "Đố bắt được!", "Cứu tui!"), .8);
+        if (woken) Say("Hả?! Chó!!!", 1); else Say(One("Áaaa chó!", "Meo!!!", "Né né né!", "Đố bắt được!", "Cứu tui!", "Move on đi chó ơi!", "Tui có làm gì đâu?!"), .8);
     }
 
     void Taunt(Brain dog)
     {
         if (!Friendly || Mood == Mood.Sleep || Y > dog.Y) return;
         Set(Mood.Sit, Rand(2, 4)); Left = dog.X < X;
-        Say(One("Lêu lêu~", "Lên đây coi!", "Chân ngắn quá hà", "Với tới hông?", "Haha, chó té kìa!"), .8);
+        Say(One("Lêu lêu~", "Lên đây coi!", "Chân ngắn quá hà", "Với tới hông?", "Haha, chó té kìa!", "Tuyệt đối điện ảnh!", "Quay lại chưa mọi người?", "Manifest cái chân dài đi"), .8);
     }
 
     // The next step on the way there over short hops only, like on stairs. False when there is no such way.

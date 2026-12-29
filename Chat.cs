@@ -60,7 +60,27 @@ public static class Mimic
     {
         "Ê ê, nhắn ai đó?", "É é é~", "Làm việc đi!", "Lại tám chuyện à?", "Sếp tới kìa!", "Nhắn gì mà lắm thế", "Tám ít thôi~",
         "Rep lẹ dữ ta", "Crush hả? Crush hả?", "Ủa rồi việc xong chưa?", "Bla bla bla bla", "Cho tui nhắn với!", "Deadline kìa má ơi", "Đi làm công ty hông, tui xin cho?", "Chan đê, chan đê!", "Bàn dự án ma nữa hả?", "Động lực làm việc thoái hóa rồi", "Bớt ảo tưởng đi má", "Ủa alo? Giờ làm việc mà",
+        "Gõ gì mà bá khí dữ", "Nhắn dài vậy, tuyệt đối điện ảnh luôn", "Rep nhanh vậy là lốp người ta rồi đó", "Suộc quá ta, nhắn gì mà cười?", "Sợ lỡ kèo hả? FOMO dữ", "Việc thì ủ tê, chat thì nhanh như gió", "Mãi keo! Vừa họp vừa tám",
+        "Câu này mà gửi nhầm nhóm công ty là xong", "Xoá đi viết lại lần 3 rồi đó", "Nhắn sếp mà để icon cười hả? Gan!",
     };
+
+    // What everybody talks about at this time of the year. Empty most of the time.
+    public static string[] Season(DateTime day)
+    {
+        int left = (Tet(day) - day.Date).Days;
+        if (left == 0) return new[] { "Chúc mừng năm mới!!!", "Lì xì tui con cá đi!", "Mùng 1 mà mở máy hả?!", "Năm mới bớt deadline nha" };
+        if (left <= 7) return new[] { "Còn " + left + " ngày nữa Tết!!!", "Máy thì mở, hồn thì về quê rồi", "Để ra Tết tính nha~", "Vé xe mua chưa đó?", "Task này để sang năm đi" };
+        if (day.Month == 12 && day.Day >= 30 || day.Month == 1 && day.Day <= 2) return new[] { "Năm mới tui vẫn béo như cũ", "Mục tiêu năm nay: ngủ nhiều hơn", "Dự án ma năm ngoái tính sao đây?", "Happy new year~ Cá đâu?", "Năm cũ qua đi, bug cũ ở lại" };
+        if (left <= 60) return new[] { "Còn " + left + " ngày nữa Tết!", "Thưởng Tết có chưa, bao tui đi", "Đang manifest thưởng tháng 13", "Cuối năm KPI chạy, tui cũng chạy", "Tết này ai hỏi lương thì cho tui cào nha" };
+        return new string[0];
+    }
+    // The first day of the next lunar year, today included.
+    public static DateTime Tet(DateTime day)
+    {
+        var moon = new ChineseLunisolarCalendar();
+        var tet = moon.ToDateTime(day.Year, 1, 1, 0, 0, 0, 0);
+        return tet >= day.Date ? tet : moon.ToDateTime(day.Year + 1, 1, 1, 0, 0, 0, 0);
+    }
     static readonly Queue<string> told = new Queue<string>();
 
     // A line that was not heard lately. An old joke is no joke.

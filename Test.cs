@@ -141,6 +141,8 @@ static class Test
         Check(log.Feed("{broken") == null, "survives a broken line");
         var heard = Enumerable.Range(0, 11).Select(i => Mimic.ReactToAI(Moment.Done, null, dice)).ToList();
         Check(heard.Distinct().Count() == 11, "does not tell the same joke twice in a row");
+        Check(Mimic.Tet(new DateTime(2026, 12, 29)) == new DateTime(2027, 2, 6) && Mimic.Tet(new DateTime(2027, 2, 6)) == new DateTime(2027, 2, 6) && Mimic.Tet(new DateTime(2027, 2, 7)) == new DateTime(2028, 1, 26), "knows when Tet is");
+        Check(Mimic.Season(new DateTime(2026, 12, 29)).Contains("Còn 39 ngày nữa Tết!") && Mimic.Season(new DateTime(2027, 2, 6)).Length > 0 && Mimic.Season(new DateTime(2027, 6, 1)).Length == 0 && Enumerable.Range(0, 800).All(d => Mimic.Season(new DateTime(2026, 12, 1).AddDays(d)) != null), "and talks about it only then");
     }
 
     // 20 rounds of 10 minutes with two cats on two screens, ledges that come and go, and things to play with
