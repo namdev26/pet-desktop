@@ -795,7 +795,7 @@ static class Program
     static void Main()
     {
         AppDomain.CurrentDomain.UnhandledException += (o, e) => Trouble.Fatal(e.ExceptionObject as Exception);
-        try { Start(); }
+        try { Updater.WaitForOld(Environment.GetCommandLineArgs()); Start(); }
         catch (Exception e) { Trouble.Fatal(e); }
     }
 
@@ -839,6 +839,17 @@ static class Program
         Scenes.Office.LoadNotes(Load(savedNotes));
         Scenes.Start();
         Guests.Load(Load(savedFriends), Load(savedSecret));
+        Updater.Start();
+        // looks for a new version by itself only for those who are online anyway
+        bool told = false;
+        Updater.Changed = () => app.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            manager.Sync();
+            if (Updater.Ready && !told && !manager.IsActive) { told = true; Scenes.Remind("Có bản mới nè! Mở app, bấm nút Cập nhật nha"); }
+        }));
+        var news = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        news.Tick += delegate { if (!Guests.Online || Updater.Ready) return; news.Interval = TimeSpan.FromHours(4); Updater.Check(); };
+        news.Start();
         app.Exit += delegate { Guests.Cloud.Stop(); };
 
         D.Icon icon;

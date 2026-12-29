@@ -8,4 +8,4 @@ if not "%1"=="test" goto app
 "%FW%\csc.exe" %OPT% /out:"%TEMP%\MeoCungTest.exe" Art.cs Coat.cs Brain.cs Eyes.cs Chat.cs Office.cs Test.cs || exit /b 1
 "%TEMP%\MeoCungTest.exe" preview.png %2 %3 || exit /b 1
 :app
-"%FW%\csc.exe" %OPT% /target:winexe /win32icon:cat.ico /resource:cat.ico /resource:gru.wav /out:MeoCung.exe Art.cs Coat.cs Brain.cs Eyes.cs Chat.cs Office.cs Scenes.cs Manager.cs Planner.cs Editor.cs Cloud.cs Guests.cs App.cs
+"%FW%\csc.exe" %OPT% /target:winexe /win32icon:cat.ico /resource:cat.ico /resource:gru.wav /out:MeoCung.exe Art.cs Coat.cs Brain.cs Eyes.cs Chat.cs Office.cs Scenes.cs Manager.cs Planner.cs Editor.cs Cloud.cs Guests.cs Update.cs App.cs

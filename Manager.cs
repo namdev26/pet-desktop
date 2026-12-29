@@ -127,7 +127,7 @@ class Manager : Window
     readonly List<UIElement> pages = new List<UIElement>();
     readonly Dictionary<Kind, TextBlock> toyStates = new Dictionary<Kind, TextBlock>();
     readonly Border stage = new Border();
-    Button hide;
+    Button hide, update;
     TextBlock status;
     int turn;
 
@@ -204,7 +204,9 @@ class Manager : Window
         foot.Children.Add(status);
         var quit = Press(Text("Tắt hẳn", 13.5, true), Brushes.White, "Tắt hẳn app", Program.Quit);
         hide = Press(Text("", 13.5, true), Brushes.White, "Giấu hoặc hiện mèo", Program.ToggleHidden);
-        foreach (var b in new[] { quit, hide }) { b.Padding = new Thickness(16, 7, 16, 7); b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); foot.Children.Add(b); }
+        update = Press(Text("", 13.5, true), Brushes.White, "Cập nhật app", () => { if (Updater.Ready) Updater.Install(() => Dispatcher.BeginInvoke(new Action(Program.Quit))); else Updater.Check(); });
+        update.ToolTip = Tip("Tải bản mới nhất từ GitHub, tự thay và mở lại. Mèo, bạn bè và cài đặt giữ nguyên.");
+        foreach (var b in new[] { quit, hide, update }) { b.Padding = new Thickness(16, 7, 16, 7); b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); foot.Children.Add(b); }
 
         var all = new DockPanel();
         var bottom = new Border { Child = foot, Background = Brushes.White, BorderBrush = Edge, BorderThickness = new Thickness(0, 1.5, 0, 0) };
@@ -367,6 +369,8 @@ class Manager : Window
         toyStates[Kind.Fish].Text = "Thả";
         toyStates[Kind.Ball].Text = Program.IsOut(Kind.Ball) ? "Cất" : "Thả";
         toyStates[Kind.Box].Text = Program.IsOut(Kind.Box) ? "Cất" : "Đặt";
+        ((TextBlock)update.Content).Text = Updater.State;
+        update.Background = Updater.Ready ? Yellow : Brushes.White;
         ((TextBlock)hide.Content).Text = Program.Hidden ? "Hiện mèo" : "Giấu mèo";
     }
 
