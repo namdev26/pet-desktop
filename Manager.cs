@@ -212,6 +212,9 @@ class Manager : Window
         Add(side, "Trò chuyện", "M5,5 L19,5 C20.6,5 21.5,6 21.5,7.4 L21.5,14.6 C21.5,16 20.6,17 19,17 L11.5,17 L7,21 L7,17 L5,17 C3.4,17 2.5,16 2.5,14.6 L2.5,7.4 C2.5,6 3.4,5 5,5Z", ChatPage());
         Add(side, "Giờ giấc", "M12,3.5 a8.5,8.5 0 1 0 .1,0Z M11.2,7.5 L12.8,7.5 L12.8,11.7 L15.8,13.5 L15,14.9 L11.2,12.6Z", Planner.Make());
 
+        Add(side, "Câu cá", "M3,12 C7,5.5 14,5.5 17,10 L21.5,6.5 L20.5,12 L21.5,17.5 L17,14 C14,18.5 7,18.5 3,12Z M8,10 a1.3,1.3 0 1 0 .1,0Z", FishPage.Make());
+        side.Children.Remove(menu[5]); side.Children.Insert(side.Children.IndexOf(menu[1]) + 1, menu[5]);
+
         var foot = new DockPanel { Margin = new Thickness(20, 11, 20, 11), LastChildFill = false };
         status = Text("", 13.5, false); status.Foreground = Quiet;
         foot.Children.Add(status);

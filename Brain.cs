@@ -166,6 +166,7 @@ public class Brain
     bool staying, leaving; // told to stay here, on the way out
     public Prop Wear;
     public bool Out; // went home, not on the screen
+    public bool Fishing; // sits at the pond, which is a window of its own
     public Mood? Hold; // what it does whenever it has nothing else to do
     public void Stir() { if (Free && Grounded) Set(Mood.Sit, .1); }
     public Note Note; // holds this up until the user has clicked it

@@ -15,7 +15,7 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Sight(); Chatting(); OfficeDay(); Paws();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws();
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -263,6 +263,29 @@ static class Test
         Check(no.All(x => x.Item1 > 590), "but cannot jump as high as a cat");
         Check(no.Sum(x => x.Item2) > 20, "and falls when it tries");
         Check(flat.Count(x => x.Item3) > 10, "gets hold of a cat now and then");
+    }
+
+    // days at the desk with the cat fishing
+    static void Angling()
+    {
+        Func<int, int, Func<double, bool>, Angler> day = (seed, hours, at) => { var a = new Angler(new Random(seed)); var d = new Random(seed); for (double t = 0; t < hours * 3600; t += .1) a.Step(.1, at(t) && d.NextDouble() < .5); return a; };
+        Func<Angler, int> all = a => a.Book.Values.Sum(e => e.Count);
+        Func<Angler, int> rare = a => a.Book.Where(b => Species.Find(b.Key).Rank >= Rank.Rare).Sum(b => b.Value.Count);
+        Func<double, bool> breaks = t => t % 3300 < 3000; // five minutes off every 55
+        var normal = Enumerable.Range(0, 30).Select(k => day(k, 8, breaks)).ToList();
+        var never = Enumerable.Range(0, 30).Select(k => day(k, 8, t => true)).ToList();
+        var away = Enumerable.Range(0, 5).Select(k => day(k, 8, t => false)).ToList();
+        var slow = Enumerable.Range(0, 30).Select(k => day(k, 8, t => breaks(t) && t % 1 < .15)).ToList();
+        Console.WriteLine("fishing, 8 hours: {0:N0} with breaks, {1:N1} of them rare, {2:N0} dried fish, {3:N0} of {4} kinds; {5:N0} without a break; {6:N0} typing slowly", normal.Average(all), normal.Average(rare), normal.Average(a => a.Dried), normal.Average(a => a.Book.Count), Species.All.Length, never.Average(all), slow.Average(all));
+        Check(normal.Average(all) > 80 && normal.Average(all) < 250, "a fish every few minutes");
+        Check(never.Average(all) < .7 * normal.Average(all), "breaks pay off");
+        Check(Math.Abs(slow.Average(all) / normal.Average(all) - 1) < .15, "hammering the keys does not");
+        Check(away.All(a => all(a) == 0 && a.Now == Angler.Doing.Bite), "a fish waits for somebody to be back");
+        var saved = normal[0]; var again = new Angler(new Random(1)); again.Load("on 1\nat 5 6\n" + saved.Save() + "\nrubbish\n3 x Cá rô\n5 1.5 Cá không có");
+        Check(again.Save() == saved.Save() && again.Dried == saved.Dried && again.Book.Count == saved.Book.Count, "the book is saved and read");
+        Check(Species.All.Select(s => s.Name).Distinct().Count() == Species.All.Length, "every kind once");
+        int n; var line = Art.Coats[1].Save(2);
+        Check(line.StartsWith("2\t") && Coat.Load(line, out n).Look == Art.Coats[1].Look, "friends with an older version still see the cat of one who fishes");
     }
 
     static void Sight()

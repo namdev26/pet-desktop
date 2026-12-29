@@ -114,7 +114,7 @@ static class Scenes
     {
         if (Program.Away) return;
         var note = waiting.FirstOrDefault(n => Free.Count > 0 || n.Carrier != null && n.Carrier.Free);
-        if (note == null) return;
+        if (note == null) { if (waiting.Count > 0) Fishing.GetUp(20); return; } // the only cat is fishing: it brings the message first
         waiting.Remove(note);
         Point spot = Program.ChatSpot();
         var cat = note.Carrier != null && note.Carrier.Free ? note.Carrier : Free.OrderBy(c => c.Dog ? 1 : 0).ThenBy(c => Math.Abs(c.X - spot.X) + Math.Abs(c.Y - spot.Y)).FirstOrDefault();
@@ -170,7 +170,9 @@ static class Scenes
     // The whole scene now, at the user's wish. Going home counts down from 15 seconds.
     public static void Rehearse(Scene scene)
     {
-        if (Program.Away || rehearsing || (scene == Scene.Home ? Crew : Free).Count == 0) return;
+        if (Program.Away || rehearsing) return;
+        if (scene == Scene.Home) Fishing.GetUp(5);
+        if ((scene == Scene.Home ? Crew : Free).Count == 0) return;
         if (scene != Scene.Home) { Play(scene); return; }
         rehearsing = true;
         homeAt = DateTime.Now.AddSeconds(15);
@@ -181,6 +183,7 @@ static class Scenes
 
     public static void Play(Scene scene)
     {
+        if (scene == Scene.PackUp || scene == Scene.Home) Fishing.GetUp(5); // the one at the pond comes along
         var cats = scene == Scene.PackUp ? Crew : Free;
         if (cats.Count == 0 && scene != Scene.Home) return; // for going home the cats are standing in line, not free
         var s = Screen();
@@ -297,6 +300,7 @@ static class Scenes
         bool first = true;
         foreach (var c in Program.cats.ToList())
         {
+            if (c.Mind.Fishing) continue;
             c.Mind.Wear = Prop.None;
             if (!c.Mind.Out) { c.Mind.StopLeaving(); continue; }
             c.Mind.Return(s.Left + s.Width * (.1 + .8 * rnd.NextDouble()), s.Top - 80);

@@ -15,7 +15,7 @@ static class Guests
 {
     const int Most = 10; // on the screen at once, to stay smooth
 
-    class Guest { public CatWindow Window; public string Id, Line, Name, Status; public double LeavingSince = -1; }
+    class Guest { public CatWindow Window; public string Id, Line, Name, Status; public int Sign = 1; public double LeavingSince = -1; } // Sign: see Fishing.Sign
 
     public static Cloud Cloud;
     public static bool Online, Quiet, Mute; // Quiet: friends see only online or offline. Mute: no meow, no purr
@@ -87,7 +87,7 @@ static class Guests
 
     public static Coat MyCoat { get { return Program.Coats.FirstOrDefault(c => c.Name == MyCat) ?? Program.Coats[0]; } }
 
-    static void Tell() { Cloud.Publish(MyName == "" ? "Bạn" : MyName, MyCoat.Save(1), Status()); }
+    static void Tell() { Cloud.Publish(MyName == "" ? "Bạn" : MyName, MyCoat.Save(Fishing.Sign), Status()); }
 
     static string Status()
     {
@@ -122,10 +122,13 @@ static class Guests
             if (g != null && g.LeavingSince >= 0) { Remove(g); g = null; }
             if (g == null) g = Welcome(f);
             if (g.Line != f.Cat || g.Name != f.Name) { g.Window.Coat.Become(ToCoat(f)); g.Line = f.Cat; g.Name = f.Name; }
-            if (g.Status != f.Status) { Act(g, f.Status); g.Status = f.Status; }
+            int sign = SignOf(f);
+            if (g.Status != f.Status || g.Sign != sign) { bool proud = sign == 3 && g.Sign != 3; g.Sign = sign; Act(g, f.Status); g.Status = f.Status; if (proud) { g.Window.Mind.Stay(Mood.Happy, 4, null); g.Window.Mind.Tell("Câu được cá hiếm nè!!!", 7); } }
             else if ((f.Status == "home" || f.Status == "lunch") && !g.Window.Mind.Out && !g.Window.Mind.Leaving) Act(g, f.Status); // was in the air or in a hand when it should have left
         }
     }
+
+    public static int SignOf(Friend f) { return f.Cat.StartsWith("2\t") ? 2 : f.Cat.StartsWith("3\t") ? 3 : 1; }
 
     static Coat ToCoat(Friend f)
     {
@@ -171,9 +174,11 @@ static class Guests
         bool gone = status == "lunch" || status == "home";
         m.Hold = status == "away" ? Mood.Sleep : status == "meet" ? Mood.Sit : (Mood?)null;
         if (Scenes.GoingHome) return; // stays in line with the others, ComeBack sees to the rest
-        m.Wear = status == "meet" ? Prop.Headset : gone ? Prop.Backpack : Prop.None;
+        bool fishes = g.Sign > 1 && (status == "on" || status == "away");
+        if (fishes) m.Hold = Mood.Sit;
+        m.Wear = status == "meet" ? Prop.Headset : gone ? Prop.Backpack : fishes ? Prop.Rod : Prop.None;
         if (gone) { m.StopLeaving(); m.Leave(Edge(m.X), status == "lunch" ? g.Name + " đi ăn nha~" : g.Name + " về nha, bái bai!"); return; }
-        if (m.Out) { var s = F.Screen.PrimaryScreen.WorkingArea; m.Return((s.X + s.Width * rnd.NextDouble()) / Program.Scale, s.Y / Program.Scale - 80); m.Wear = status == "meet" ? Prop.Headset : Prop.None; if (!Program.Away) g.Window.Show(); }
+        if (m.Out) { var s = F.Screen.PrimaryScreen.WorkingArea; m.Return((s.X + s.Width * rnd.NextDouble()) / Program.Scale, s.Y / Program.Scale - 80); m.Wear = status == "meet" ? Prop.Headset : fishes ? Prop.Rod : Prop.None; if (!Program.Away) g.Window.Show(); }
         else m.StopLeaving();
         m.Stir();
     }
@@ -456,7 +461,7 @@ class FriendsPage
             System.Windows.Automation.AutomationProperties.SetName(tick, "Hiện mèo của " + who);
             tick.Checked += delegate { Guests.Pin(new[] { id }, true); };
             tick.Unchecked += delegate { Guests.Pin(new[] { id }, false); };
-            var row = Row(f, state[0], state[1], here,
+            var row = Row(f, Guests.Alive(f) && Guests.SignOf(f) > 1 && (f.Status == "on" || f.Status == "away") ? "đang câu cá" : state[0], state[1], here,
                 Button("Nhắn", Manager.Yellow, () => new Write(id, who).Show(), "Nhắn " + who),
                 Button("Cá", System.Windows.Media.Brushes.White, () => Guests.Send(id, "fish"), "Cho cá " + who),
                 Button("Chọc", System.Windows.Media.Brushes.White, () => Guests.Send(id, "poke"), "Chọc " + who),

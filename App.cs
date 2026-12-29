@@ -564,7 +564,9 @@ static class Program
     public static double Strain = 1; // 1 on a computer that keeps up, up to 4 on one that does not
     static readonly Random rnd = new Random();
     public static readonly List<CatWindow> cats = new List<CatWindow>();
-    static readonly string savedCats = SavePath("cats.txt") /* before cats could be changed */, savedHerd = SavePath("herd.txt"), savedSize = SavePath("size.txt"), savedChat = SavePath("chat.txt"), savedOffice = SavePath("office.txt"), savedNotes = SavePath("notes.txt"), savedFriends = SavePath("friends.txt"), savedSecret = SavePath("friends.key");
+    static readonly string savedCats = SavePath("cats.txt") /* before cats could be changed */, savedHerd = SavePath("herd.txt"), savedSize = SavePath("size.txt"), savedChat = SavePath("chat.txt"), savedOffice = SavePath("office.txt"), savedNotes = SavePath("notes.txt"), savedFriends = SavePath("friends.txt"), savedSecret = SavePath("friends.key"), savedFish = SavePath("fish.txt");
+    public static void SaveFish(string s) { Save(savedFish, s); }
+    public static void OpenPage(int page) { ShowManager(); manager.Open(page); }
     public static void SaveFriendSettings(string s) { Save(savedFriends, s); }
     public static void SaveFriendSecret(string s) { Save(savedSecret, s); }
     public static readonly ChatWatch Chat = new ChatWatch();
@@ -778,6 +780,7 @@ static class Program
         Painter.Forget();
         foreach (var c in Everyone) c.ResizeCat();
         foreach (var t in things) t.ResizeThing();
+        Fishing.Resize();
         Save(savedSize, percent.ToString());
     }
 
@@ -869,6 +872,7 @@ static class Program
         var news = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         news.Tick += delegate { if (!Guests.Online || Updater.Ready) return; news.Interval = TimeSpan.FromHours(4); Updater.Check(); };
         news.Start();
+        Fishing.Load(Load(savedFish));
         app.Exit += delegate { Guests.Cloud.Stop(); };
 
         D.Icon icon;
@@ -910,6 +914,7 @@ static class Program
             double dt = Math.Min(.05, now - last);
             last = now;
             if (++frame % 2 == 0) { manager.Tick(Math.Min(.05, now - drawn)); drawn = now; }
+            Fishing.Tick(dt);
             if (hidden || away) return;
             global::World.Expire(now);
             foreach (var c in Everyone.ToArray()) c.Tick(dt);
@@ -922,7 +927,7 @@ static class Program
                 work = Painter.Busy; judged = now;
                 if (load > .35) Strain = Math.Min(4, Strain * 1.3); else if (load < .2) Strain = Math.Max(1, Strain * .9);
             }
-            spots = Everyone.SelectMany(c => c.Windows).Concat(things).Select(c => c.Spot).ToArray();
+            spots = Everyone.SelectMany(c => c.Windows).Concat(things).Concat(Fishing.Windows).Select(c => c.Spot).ToArray();
         };
         // Another thread waits for the screen refresh and asks for one frame at a time, so clicks always get their turn.
         new Thread(() =>

@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 
 public enum Mood { Sit, Walk, Run, Crouch, Jump, Sleep, Happy, Held, Fall, Swat, Groom, Stretch, Roll, Spin, Slip, Tumble, Dizzy, Eat, Nuzzle, Box, Yawn }
-public enum Prop { None, Backpack, Tie, Headset }
+public enum Prop { None, Backpack, Tie, Headset, Rod }
 
 public static class Art
 {
@@ -551,6 +551,7 @@ public class Rig
             dc.Pop();
         }
         dc.Pop();
+        if (wear == Prop.Rod) Fish(dc, fur);
         if (pawUp)
         {
             // the line fades towards the shoulder, so the raised leg grows out of the chest
@@ -588,6 +589,22 @@ public class Rig
         dc.DrawGeometry(Solid(Mix(c.A, Colors.White, .5)), null, Fringe); dc.DrawGeometry(null, strand, Locks); dc.DrawGeometry(null, strand, Chin);
         dc.PushTransform(earL); dc.DrawGeometry(hairL, null, FlopL); dc.DrawGeometry(null, fold, FoldL); dc.Pop();
         dc.PushTransform(earR); dc.DrawGeometry(hairR, null, FlopR); dc.DrawGeometry(null, fold, FoldR); dc.Pop();
+    }
+
+    static readonly Geometry RodShape = G("M24,-30 Q52,-84 92,-98"), RodThread = G("M92,-98 Q90,-50 97,-10");
+    static readonly Pen RodOut = P(Ink, 5), RodIn = P(Solid(Art.C("#D9A05B")), 2.4), Thread = P(Solid(Art.C("#A08C80")), 1.2);
+    static readonly Brush Pool = Solid(Art.C("#8FD0E8")), Float = Solid(Art.C("#E9604F"));
+    // a friend who is fishing: the rod, and just enough water for it
+    void Fish(DrawingContext dc, Brush paw)
+    {
+        if (mood == Mood.Sit || mood == Mood.Happy)
+        {
+            dc.DrawEllipse(Pool, Fine, new Point(97, -2), 17, 5);
+            dc.DrawGeometry(null, Thread, RodThread);
+            dc.DrawEllipse(Float, Fine, new Point(97, -8 + 1.2 * Math.Sin(t * 1.7)), 4, 4.6);
+        }
+        dc.DrawGeometry(null, RodOut, RodShape); dc.DrawGeometry(null, RodIn, RodShape);
+        dc.DrawEllipse(paw, Line, new Point(24, -30), 6.2, 5.8);
     }
 
     // for the test: where the four paws are, in units from the middle of the cat
