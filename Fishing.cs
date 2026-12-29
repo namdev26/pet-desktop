@@ -33,7 +33,7 @@ static class Fishing
             if (p[0] == "at" && p.Length == 3 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { x = a; y = b; }
         }
         Game.Load(text);
-        Game.Bites = () => { if (window != null) window.Say(Talk.Bite(Game.Catch.Rank >= Rank.Rare)); };
+        Game.Bites = () => { if (window != null) window.Bite(Game.Catch.Rank >= Rank.Rare); };
         Game.Lands = () =>
         {
             var c = Game.Catch;
@@ -185,17 +185,18 @@ class FishWindow : Overlay
     {
         if (g.Now != was)
         {
-            if (g.Now == Angler.Doing.Waiting && Dice(.45)) Say(Talk.Cast());
+            if (g.Now == Angler.Doing.Waiting && Dice(.15)) Say(Talk.Cast());
             was = g.Now; nibbled = called = false;
-            talkAt = t + 35 + 50 * Next();
+            talkAt = Dice(.4) ? t + 12 + 22 * Next() : double.MaxValue; // a fish a minute: it need not talk every time
         }
         if (g.Now == Angler.Doing.Bite && !called && g.Since > 60) { called = true; Say(Talk.Gone()); }
         if (g.Now != Angler.Doing.Waiting || bubble != null) return;
-        if (g.Nibble > 0 && !nibbled) { nibbled = true; if (Dice(.6)) Say(Talk.Nibble()); return; }
+        if (g.Nibble > 0 && !nibbled) { nibbled = true; if (Dice(.25)) Say(Talk.Nibble()); return; }
         if (t < talkAt) return;
         talkAt = t + 60 + 90 * Next();
         Say(g.Tired ? Talk.Tired() : g.Calm > .5 ? Talk.Quiet() : Talk.Wait(g.Today));
     }
+    public void Bite(bool big) { if (big || Dice(.5)) Say(Talk.Bite(big)); }
     static readonly Random rnd = new Random();
     static double Next() { return rnd.NextDouble(); }
     static bool Dice(double chance) { return Next() < chance; }
@@ -233,14 +234,23 @@ class FishPage
     class Picture : FrameworkElement
     {
         public Species Kind; public bool Known;
+        static readonly Brush Shadow = Manager.Paint("#C4B9AC");
         public Picture() { Width = 104; Height = 64; }
         protected override void OnRender(DrawingContext dc)
         {
-            dc.PushOpacity(Known ? 1 : .13);
             dc.PushTransform(new TranslateTransform(50, 34));
             if (Known) Kind.Draw(dc);
-            else dc.DrawText(Rig.Words("?", 34), new Point(-9, -26));
-            dc.Pop(); dc.Pop();
+            else
+            {
+                // only its shadow
+                var shape = new DrawingGroup();
+                using (var inside = shape.Open()) Kind.Draw(inside);
+                var all = shape.Bounds;
+                dc.PushOpacityMask(new DrawingBrush(shape) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = all, ViewportUnits = BrushMappingMode.Absolute, Viewport = all });
+                dc.DrawRectangle(Shadow, null, all);
+                dc.Pop();
+            }
+            dc.Pop();
         }
     }
 
@@ -285,7 +295,7 @@ class FishPage
             Angler.Entry e; bool met = g.Book.TryGetValue(s.Name, out e);
             var inside = new StackPanel();
             inside.Children.Add(new Picture { Kind = s, Known = met });
-            var name = Manager.Text(met ? s.Name : "???", 12.5, true); name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center; name.Height = 34;
+            var name = Manager.Text(met ? s.Name : "Chưa gặp", 12.5, true); if (!met) name.Foreground = Manager.Quiet; name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center; name.Height = 34;
             inside.Children.Add(name);
             var line = Manager.Hint(met ? "×" + e.Count + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
             inside.Children.Add(line);

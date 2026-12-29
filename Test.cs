@@ -277,7 +277,7 @@ static class Test
         var away = Enumerable.Range(0, 5).Select(k => day(k, 8, t => false)).ToList();
         var slow = Enumerable.Range(0, 30).Select(k => day(k, 8, t => breaks(t) && t % 1 < .15)).ToList();
         Console.WriteLine("fishing, 8 hours: {0:N0} with breaks, {1:N1} of them rare, {2:N0} dried fish, {3:N0} of {4} kinds; {5:N0} without a break; {6:N0} typing slowly", normal.Average(all), normal.Average(rare), normal.Average(a => a.Dried), normal.Average(a => a.Book.Count), Species.All.Length, never.Average(all), slow.Average(all));
-        Check(normal.Average(all) > 80 && normal.Average(all) < 250, "a fish every few minutes");
+        Check(normal.Average(all) > 330 && normal.Average(all) < 560, "about a fish a minute");
         Check(never.Average(all) < .7 * normal.Average(all), "breaks pay off");
         Check(Math.Abs(slow.Average(all) / normal.Average(all) - 1) < .15, "hammering the keys does not");
         Check(away.All(a => all(a) == 0 && a.Now == Angler.Doing.Bite), "a fish waits for somebody to be back");

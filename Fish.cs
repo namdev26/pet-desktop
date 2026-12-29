@@ -137,12 +137,13 @@ public class Angler
     public Angler(Random rnd) { this.rnd = rnd; Cast(); }
 
     public bool Tired { get { return shift > 3600; } } // an hour without a break
-    public double Calm { get { return Math.Max(0, Math.Min(1, (idle - 90) / 300)); } } // the water, while nobody works
+    public double Calm { get { return Math.Max(0, Math.Min(1, (idle - 20) / 60)); } } // the water, while nobody works
     public double Pulled { get { return Math.Min(1, pull / heavy); } }
     double calmest; // the best moment of this cast
     public double Nibble { get { return Now == Doing.Waiting ? Math.Max(0, (line / need - .9) / .1) : 0; } } // something is sniffing at the bait
 
-    void Cast() { Now = Doing.Waiting; Since = 0; line = 0; need = 110 + 150 * rnd.NextDouble(); calmest = 0; Catch = null; }
+    // about a minute from fish to fish
+    void Cast() { Now = Doing.Waiting; Since = 0; line = 0; need = 32 + 40 * rnd.NextDouble(); calmest = 0; Catch = null; }
 
     public void Step(double dt, bool touched)
     {
@@ -162,8 +163,7 @@ public class Angler
         else if (Now == Doing.Bite)
         {
             // Whatever is done at the desk reels it in. It stays on the hook until somebody is back.
-            if (touched) pull += 1;
-            if (working) pull += dt * .25;
+            if (working) pull += dt * 1.7;
             if (pull < heavy || Since < 2.5) return;
             Entry e;
             if (!Book.TryGetValue(Catch.Name, out e)) Book[Catch.Name] = e = new Entry();
@@ -180,7 +180,7 @@ public class Angler
     {
         // a quiet pond brings the rare ones closer
         double r = rnd.NextDouble(), luck = 1 + 3 * calmest;
-        var rank = r < .0012 * luck ? Rank.Legend : r < .022 * luck ? Rank.Rare : r < .022 * luck + .2 ? Rank.Good : r > .87 ? Rank.Junk : Rank.Common;
+        var rank = r < .0004 * luck ? Rank.Legend : r < .0075 * luck ? Rank.Rare : r < .0075 * luck + .2 ? Rank.Good : r > .87 ? Rank.Junk : Rank.Common;
         var some = Species.All.Where(s => s.Rank == rank).ToArray();
         Catch = some[rnd.Next(some.Length)];
         Weight = Catch.Least + (Catch.Most - Catch.Least) * Math.Pow(rnd.NextDouble(), 2.2); // big ones are seldom
