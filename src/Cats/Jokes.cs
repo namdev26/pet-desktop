@@ -177,7 +177,7 @@ static class Jokes
         }
         if (o == Outfit.Noodle)
         {
-            foreach (var s in new[] { Palette.Shape("M10,-56 L35,-81"), Palette.Shape("M18,-54 L45,-75") }) { dc.DrawGeometry(null, Palette.Pen(Ink, 6.4), s); dc.DrawGeometry(null, Palette.Pen(Wood, 3), s); }
+            foreach (var s in new[] { Palette.Shape("M10,-56 L29,-75"), Palette.Shape("M18,-54 L39,-70") }) { dc.DrawGeometry(null, Palette.Pen(Ink, 6.4), s); dc.DrawGeometry(null, Palette.Pen(Wood, 3), s); }
             dc.PushTransform(new SkewTransform(sway * 1.6, 0, 0, -24)); dc.DrawGeometry(null, Palette.Pen(Ink, 7.2), Strands); dc.DrawGeometry(null, Palette.Pen(Noodles, 4), Strands); dc.Pop();
             dc.DrawGeometry(China, Edge, Bowl); dc.DrawGeometry(null, Palette.Pen(Jade, 2.6), BowlRim); dc.DrawGeometry(null, Fine, BowlFoot);
             dc.DrawGeometry(Red, null, Rooster.CloneAt(new Point(-11, -46))); dc.DrawGeometry(null, Palette.Pen(Jade, 2.4), Palette.Shape("M-16,-39 L-17,-36 M-10,-38.5 L-10,-36 M-32,-39 C-29,-43 -28,-47 -29,-50 M-33,-44 L-29,-44"));

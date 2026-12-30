@@ -206,7 +206,8 @@ public partial class Rig
         }
         lastVy = vy;
         double ease = Math.Min(1, dt * 16);
-        flat += ((mood == Mood.Roll ? 1 : 0) - flat) * ease; spun += ((mood == Mood.Tumble ? 1 : 0) - spun) * ease;
+        double off = ease * .3; // it gets up slower than it lies down, and needs the room until then
+        flat += mood == Mood.Roll ? (1 - flat) * ease : -flat * off; spun += mood == Mood.Tumble ? (1 - spun) * ease : -spun * off; roped += ((mood == Mood.Pull ? 1 : 0) - roped) * ease;
         double dStep = newStep - step;
         for (double left0 = dt; left0 > 0; left0 -= .008)
         {

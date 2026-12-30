@@ -57,19 +57,23 @@ public partial class Rig
 
     Prop wear;
     Outfit Clothes;
-    double flat, spun;
+    public bool Cutout; // no shadow on the ground
+    double flat, spun, roped;
     public void Draw(DrawingContext dc, Coat c, bool showName, Prop prop = Prop.None, bool guest = false)
     {
         wear = prop; Clothes = c.Clothes;
         dc.PushTransform(new TranslateTransform(Art.W / 2, Art.Floor));
         bool air = mood == Mood.Jump || mood == Mood.Fall || mood == Mood.Held || mood == Mood.Tumble;
         if (mood == Mood.Box) Toys.DrawBoxBack(dc);
-        else if (!air) dc.DrawEllipse(Shadow, null, new Point(p[BX] * p[Turn], 0), p[BW] + 20, 8);
+        else if (!air && !Cutout) dc.DrawEllipse(Shadow, null, new Point(p[BX] * p[Turn], 0), p[BW] + 20, 8);
 
         double turn = Math.Abs(p[Turn]) < .12 ? (p[Turn] < 0 ? -.12 : .12) : p[Turn], q = Math.Max(-.35, Math.Min(.3, p[Squash]));
         // rolling needs more room than the window has: a bit smaller and off the edge, eased so that nothing jumps
-        double k0 = Clothes == Outfit.None ? 0 : Clothes >= Outfit.Noodle ? 1.9 : 1; // the big headgear of Jokes needs still more
-        dc.PushTransform(new MatrixTransform(1 - .08 * k0 * Math.Max(flat, spun), 0, 0, 1 - .08 * k0 * Math.Max(flat, spun), -7 * k0 * flat * turn, -28 * spun));
+        double k0 = Clothes >= Outfit.Noodle ? 1.9 : 1; // the big headgear of Jokes needs still more
+        // the same for one that leans in a leap: the tail hangs lower and the head sticks out further. Not at the rope, see Hold.
+        double lean = (1 - Math.Max(roped, Math.Max(flat, spun))) * Math.Min(1, 3.2 * Math.Abs(Math.Sin(p[Rot] * Math.PI / 360)));
+        double fit = 1 - .08 * k0 * Math.Max(flat, spun) - .12 * lean;
+        dc.PushTransform(new MatrixTransform(fit, 0, 0, fit, -7 * k0 * flat * turn, -34 * spun - 11 * lean));
         dc.PushTransform(new ScaleTransform(turn * (1 - q * .8), 1 + q));
         dc.PushTransform(new RotateTransform(p[Rot], 0, p[Pivot]));
         Cat(dc, c);

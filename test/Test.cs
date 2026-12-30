@@ -15,7 +15,7 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots();
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -55,6 +55,27 @@ static class Test
         var again = new Angler(new Random(1)); again.Load(a.Save()); Check(again.Save() == a.Save() && again.Book.ContainsKey(Giant.Fish(77).Name), "and still there after a restart");
         string f; int m; Check(!a.Unpack(Species.Giants[0].Name + "|1", out f, out m), "a giant is no present");
         Check(Enumerable.Range(0, 60).Select(r => Giant.Fish(r)).Distinct().Count() == Species.Giants.Length, "all of them come");
+    }
+
+    // The pictures to keep: nothing cut off in any clothes, see-through where nothing is, and the very colour that was chosen.
+    static void Shots()
+    {
+        const int n = 160;
+        Func<BitmapSource, byte[]> read = b => { var all = new byte[n * n * 4]; new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0).CopyPixels(all, n * 4, 0); return all; };
+        foreach (var coat in new[] { Art.Coats[0], Art.Dog })
+            foreach (Outfit o in Enum.GetValues(typeof(Outfit)))
+                foreach (var pose in Studio.Poses)
+                {
+                    var dressed = coat.Copy(); dressed.Clothes = o;
+                    var dots = read(new Shot { Coat = dressed, Pose = pose, Left = (int)o % 2 == 0 }.Print(n));
+                    Check(Enumerable.Range(0, n).All(i => dots[i * 4 + 3] == 0 && dots[(i * n) * 4 + 3] == 0 && dots[(i * n + n - 1) * 4 + 3] == 0 && dots[((n - 1) * n + i) * 4 + 3] == 0), "whole, with air around it: " + o + " " + pose);
+                    Check(Enumerable.Range(0, n * n).Count(i => dots[i * 4 + 3] == 255) > n * n / 12, "and there is a cat: " + o + " " + pose);
+                }
+        var plain = read(new Shot { Coat = Art.Coats[0], Back = Art.C("#A9DAE3"), Glow = false }.Print(n));
+        Check(plain[0] == 0xE3 && plain[1] == 0xDA && plain[2] == 0xA9 && plain[3] == 255, "the colour that was chosen");
+        var packed = Studio.Pack(new Shot { Coat = Art.Coats[0] }); var c = new byte[4];
+        BitmapFrame.Create((Stream)packed.GetData("PNG")).CopyPixels(new Int32Rect(0, 0, 1, 1), c, 4, 0); Check(c[3] == 0, "copied see-through");
+        packed.GetImage().CopyPixels(new Int32Rect(0, 0, 1, 1), c, 4, 0); Check(c.All(x => x == 255), "and white for those who cannot take that");
     }
 
     // How often a new pose is drawn on a screen with 60 refreshes a second, and that a crowd takes turns.

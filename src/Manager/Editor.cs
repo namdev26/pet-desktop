@@ -43,6 +43,8 @@ class Editor
         };
 
         var dice = Wide("Ngẫu nhiên", Brushes.White, () => { coat.Shuffle(rnd); Changed(); });
+        var photo = Wide("Chụp ảnh", Brushes.White, () => new Studio(coat).Show());
+        photo.ToolTip = "Lưu ảnh nét cao để làm avatar";
         var done = Wide("Xong", Manager.Yellow, owner.CloseEditor);
         Button drop = null;
         bool sure = false;
@@ -55,7 +57,7 @@ class Editor
         drop.IsEnabled = Program.Coats.Count > 1;
 
         var left = new StackPanel { Width = 232, Margin = new Thickness(0, 0, 18, 0) };
-        foreach (var e in coat.IsDog ? new UIElement[] { stage, name, done } : new UIElement[] { stage, name, dice, done, drop }) left.Children.Add(e); // there is no second dog
+        foreach (var e in coat.IsDog ? new UIElement[] { stage, name, photo, done } : new UIElement[] { stage, name, dice, photo, done, drop }) left.Children.Add(e); // there is no second dog
         var page = new DockPanel { Margin = new Thickness(26, 22, 8, 0) };
         DockPanel.SetDock(left, Dock.Left);
         page.Children.Add(left);
@@ -139,8 +141,10 @@ class Editor
         return row;
     }
 
+    UIElement Colors(string what, string[] palette, Color? now, Action<Color?> set, bool none = false) { return Dots(what, palette, now, c => { set(c); Changed(); }, none); }
+
     // dots to pick a colour from. With none also "no colour", and at the end every colour there is.
-    UIElement Colors(string what, string[] palette, Color? now, Action<Color?> set, bool none = false)
+    public static UIElement Dots(string what, string[] palette, Color? now, Action<Color?> set, bool none = false)
     {
         var row = new WrapPanel { Margin = new Thickness(-3, 4, -3, 0) };
         Action<Color?, string> dot = (c, label) =>
@@ -149,7 +153,7 @@ class Editor
             var face = new Grid { Width = 26, Height = 26 };
             face.Children.Add(new Ellipse { Fill = c == null ? Palette.Brush("#43201A") : new SolidColorBrush(c.Value), Stroke = chosen ? Manager.Ink : Palette.Brush("#D9C8B0"), StrokeThickness = chosen ? 3 : 1.2, Margin = c == null ? new Thickness(5) : new Thickness(0) });
             if (c == null && chosen) face.Children.Add(new Ellipse { Stroke = Manager.Ink, StrokeThickness = 2 });
-            row.Children.Add(Dot(face, what + " " + label, () => { set(c); Changed(); }));
+            row.Children.Add(Dot(face, what + " " + label, () => set(c)));
         };
         if (none) dot(null, "tự nhiên");
         foreach (var hex in palette) dot(Art.C(hex), hex);
@@ -164,7 +168,6 @@ class Editor
             {
                 if (pick.ShowDialog() != F.DialogResult.OK) return;
                 set(Color.FromRgb(pick.Color.R, pick.Color.G, pick.Color.B));
-                Changed();
             }
         }));
         return row;

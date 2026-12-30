@@ -40,6 +40,8 @@ class ClosetPage
             if (coat == chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
             cats.Children.Add(b);
         }
+        var photo = Manager.Press(Manager.Text("Chụp ảnh", 14, true), Brushes.White, "Chụp ảnh " + chosen.Name, () => new Studio(chosen).Show());
+        photo.ToolTip = "Lưu ảnh nét cao để làm avatar"; photo.Padding = new Thickness(14, 0, 14, 0); photo.Margin = new Thickness(3); cats.Children.Add(photo);
         clothes.Children.Clear();
         foreach (var w in Wardrobe.All.OrderBy(w => g.Owned.Contains(w.Kind) ? 0 : g.Enough(w) ? 1 : 2)) clothes.Children.Add(Card(w));
     }
