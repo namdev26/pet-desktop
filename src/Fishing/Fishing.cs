@@ -49,7 +49,7 @@ static class Fishing
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
     public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
-    public static void MoveTo(double left, double top) { x = left; y = top; if (window != null) window.Put(x, y); Save(); }
+    public static void MoveTo(double left, double top) { x = left; y = top; Save(); }
 
     // It is at the pond right now.
     public static bool Busy { get { return On && !Scenes.GoingHome && Program.Now > until; } }
@@ -94,9 +94,9 @@ static class Fishing
         bool now = i.Time != touched; touched = i.Time;
         Haul.Tick(dt, now);
         Game.Luck = Throne.Mine ? 1.5 : 1;
-        if (On && Busy && !Haul.Shown) Game.Step(dt, now); // all paws are on the rope
+        if (On && Busy && !Haul.Busy) Game.Step(dt, now); // all paws are on the rope
         Assign();
-        bool show = Busy && !Program.Away && !Haul.Shown;
+        bool show = Busy && !Program.Away && !Haul.Busy;
         if (show && window == null)
         {
             Place();

@@ -76,14 +76,14 @@ Phải dán lại `firebase-rules.json` lên Firebase trước khi phát hành, 
 
 ## Cá khổng lồ (30/12/2026, đã duyệt)
 
-Cứ 2,5-5 phút có một con cá to lên ở hồ của mọi người cùng lúc (hai bản đầu là 5-10 phút, vẫn kéo chung được cứ hai con một con). Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Không cần bấm gì, nhưng bấm phải vào mèo bạn vẫn nhắn được như thường (cả lúc chạy giành cá), và nắm kéo được cả cụm sang chỗ khác. Hồ câu dời theo tới đó.
+Cứ 5-10 phút có một con cá to lên ở hồ của mọi người cùng lúc (các bản chiều 30/12 là 2,5-5 phút, dày quá nên giãn lại; vẫn gặp nhau ở đúng những con này). Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Không cần bấm gì, nhưng bấm phải vào mèo bạn vẫn nhắn được như thường (cả lúc chạy giành cá), và nắm kéo được cả cụm sang chỗ khác. Hồ câu dời theo tới đó.
 
-- Báo trước 20 giây, kéo 1 phút, rồi khoảng 20 giây xem kết quả. Phải có từ 2 người đang câu và đang ngồi máy. Người không ngồi máy thì mèo ngủ gật, cá không nặng thêm vì họ.
+- Không ai bị ép: cá sủi bọt 20 giây rồi kéo 1 phút, ai cũng thấy một nút bàn chân ở cuối dây. Bấm thì mèo chạy vào kéo, không bấm thì mèo cứ câu một mình hay làm gì tuỳ nó. Bấm trễ cũng được, tới khi còn 10 giây. Không ai vào sau 25 giây thì cá lặn. Phải có từ 2 người kéo mới lên được.
 - Ai vừa đụng phím hay chuột trong 2 giây thì mèo người đó đang kéo. Bốn lần "HÒ DÔ" mỗi vòng, càng nhiều người đang làm việc đúng lúc đó thì kéo càng khoẻ.
 - Kéo được thì quay số, một người trong những ai có kéo được hết: con cá vào sổ, kèm 1 con hiếm và 3 con ngon. Cá khổng lồ không tặng được.
 - Cảnh kéo không có tên mèo, dòng "HÒ DÔ", đồng hồ hay thanh tiến trình (nhìn rối), chỉ có mèo nói. Kéo được rồi mới hiện chữ báo ai được cá.
 - Người trúng đội cá chạy qua chạy lại ở cạnh dưới màn hình, đúng tốc độ mèo chạy bình thường, cả nhóm đuổi theo đòi chia, khóc, trêu, rồi quây lại ăn vạ. Khoảng 16 giây.
-- Hiện khi bật Bạn bè. Chỉ ai đang câu cá mới vào kéo, người không câu thì đứng xem, mèo của họ vẫn đi lại như thường. Mọi bạn bè đang câu đều nắm dây; ai còn bản cũ hay đang mở toàn màn hình thì mèo kéo cho vui, không tính sức và không quay số. Mèo to bằng cỡ đã chỉnh trong app. Đang họp, đang giấu mèo, đang mở toàn màn hình thì không hiện.
+- Hiện khi bật Bạn bè và có bạn đang online. Đang câu cá mà vào kéo thì quay số như thường, không câu mà vào phụ thì cơ hội bằng một nửa và đứng cuối hàng. Máy bản cũ tự vào, chỉ được tính nếu người đó đang câu. Cảnh kéo nằm cạnh hồ của mình, kéo thả đi được, lần sau vẫn ở chỗ đó. Mèo to bằng cỡ đã chỉnh trong app. Đang họp, đang giấu mèo, đang mở toàn màn hình thì không hiện.
 
 Không có máy nào làm chủ. Giờ cá lên, loại cá, ai trúng, đường chạy, lời mèo nói đều tính từ đồng hồ của server. Mỗi máy chỉ gửi "tôi kéo được bao nhiêu" vào ngăn `pull` của từng bạn, khoảng 1,5 giây một lần lúc đang kéo, rồi tự cộng. Mọi máy cộng cùng những số đó nên ra cùng kết quả.
 

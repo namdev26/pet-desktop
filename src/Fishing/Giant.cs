@@ -11,9 +11,9 @@ public class Pull
     public int Heaves; // a bit for every "HÒ DÔ" they were in time for
     public bool Active; // at it right now
     public bool Awake; // was at the desk when it began, the fish is as heavy as there are of those
-    public bool Angler; // it said itself that it is fishing, older versions pull without
-    public bool Along; // fishing, but nothing comes from there (an older version, a full screen): pulls to be seen, and counts for nothing
-    public bool Up { get { return Awake || Along; } }
+    public bool Joined; // pressed the button for it. Older versions pull without being asked
+    public bool Helper; // is not fishing and came to help: half the luck
+    public bool Up { get { return Awake || Joined; } }
 }
 
 // The rules of the giant fish that all friends pull out together. Nobody is in charge: when it comes and how it goes follows from the clock
@@ -25,7 +25,7 @@ public static class Giant
     public const double CallLength = 3.5;
     // after it is out: they draw lots, it is known who gets it, that one runs off with it, and all is over. When it got away it is over sooner.
     public const double Lots = 1.2, Known = 4.2, Chase = 6.4, Over = Chase + 16, Away = 8;
-    const int Slot = 225, Spread = 150; // one in every three and three quarter minutes, so two and a half to five from one to the next
+    const int Slot = 450, Spread = 150; // one in every seven and a half minutes, so five to ten from one to the next
 
     // The same number on every computer.
     public static int Dice(long round, int which, int sides)
@@ -36,9 +36,8 @@ public static class Giant
     }
 
     // When the one of this slot starts. Slots are counted from 1970, so nobody has to tell anybody.
-    // The even ones are those that the first versions with giants know (commits 03498a9, 9fbd1ed), so they still pull along. The odd ones are halfway between two of them.
-    public static long Start(long slot) { return (Even(slot / 2) + Even((slot + 1) / 2)) / 2; }
-    static long Even(long pair) { return pair * 2 * Slot + (long)Gather + Dice(pair, 0, Spread + 1); }
+    // Every version knows these seconds. Those from the evening of 30/12/2026 have one more halfway between two of them.
+    public static long Start(long slot) { return slot * Slot + (long)Gather + Dice(slot, 0, Spread + 1); }
     // The one that is on right now, or 0. Not when it is almost over.
     public static long Planned(double now)
     {
@@ -59,11 +58,10 @@ public static class Giant
 
     public static int Heads(IEnumerable<Pull> all) { return all.Count(p => p.Awake); }
     public static int Up(IEnumerable<Pull> all) { return all.Count(p => p.Up); }
-    // Every friend who is fishing is on the rope. What they add up to stays what the older versions add up as well.
-    public static List<Pull> Everybody(ICollection<Pull> told, IEnumerable<Friend> anglers, long round, bool pulling)
+    // Who is on the rope: those who joined, and of the older versions, which join by themselves, only those who are fishing. Helpers at the end.
+    public static List<Pull> Everybody(IEnumerable<Pull> told, IEnumerable<Friend> anglers)
     {
-        return told.Where(p => p.Angler || anglers.Any(f => f.Id == p.Id)).Concat(anglers.Where(f => told.All(p => p.Id != f.Id)).Select(f => new Pull { Id = f.Id, Round = round, Along = f.Status == "on", Active = pulling && f.Status == "on" }))
-            .OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+        return told.Where(p => p.Joined || anglers.Any(f => f.Id == p.Id)).OrderBy(p => p.Helper).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
     }
     // Everybody at work two thirds of the time is enough, and so is less with good "HÒ DÔ"s.
     public static double Need(int heads) { return 45.0 * Math.Max(1, heads); }
@@ -82,11 +80,18 @@ public static class Giant
 
     // Those who pulled draw lots, one of them gets everything.
     public static List<Pull> Hopeful(IEnumerable<Pull> all) { return all.Where(p => Score(p) > 0).OrderBy(p => p.Id, StringComparer.Ordinal).ToList(); }
-    public static Pull Lucky(long round, IEnumerable<Pull> all) { var some = Hopeful(all); return some.Count == 0 ? null : some[Dice(round, 5, some.Count)]; }
-    // Where the arrow is while they draw: k from 0 to 1, round and round, slower and slower, and at the end on the lucky one.
-    public static int Arrow(long round, int count, double k)
+    // A helper who is drawn has to be lucky once more, or it is drawn again: that makes half the chance. Without helpers it is the first draw, as in older versions.
+    public static Pull Lucky(long round, IEnumerable<Pull> all)
     {
-        int hops = count * Math.Max(2, 14 / count) + Dice(round, 5, count);
+        var some = Hopeful(all); if (some.Count == 0) return null;
+        var p = some[Dice(round, 5, some.Count)];
+        for (int k = 0; k < 40 && p.Helper && Dice(round, 1000 + k, 2) == 0; k++) p = some[Dice(round, 1100 + k, some.Count)];
+        return p;
+    }
+    // Where the arrow is while they draw: k from 0 to 1, round and round, slower and slower, and at the end on the lucky one.
+    public static int Arrow(int lucky, int count, double k)
+    {
+        int hops = count * Math.Max(2, 14 / count) + lucky;
         return (int)Math.Min(hops, Math.Floor((hops + .999) * (1 - Math.Pow(1 - Math.Max(0, Math.Min(1, k)), 2.2)))) % count;
     }
 

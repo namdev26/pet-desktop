@@ -24,18 +24,19 @@ class HaulWindow : Overlay
     bool pressed, carried; Point pressedAt; Vector grip;
     double wide, aside; // the writing may need more room than small cats do, then they stand in the middle of it
 
+    static Point? kept; // where the user has put it, for the next ones as well
+
     // The cats of friends are in here for now, so they can be written to in here, and the whole row can be carried away like the pond.
     public HaulWindow() : base(false)
     {
         MouseDown += (s, e) => { if (e.Button != F.MouseButtons.Left) return; pressed = true; carried = false; pressedAt = Program.Mouse; grip = at - pressedAt; };
         MouseCaptureChanged += delegate { LetGo(); };
-        MouseUp += (s, e) => { if (e.Button == F.MouseButtons.Left) LetGo(); };
+        MouseUp += (s, e) => { if (e.Button != F.MouseButtons.Left) return; if (pressed && !carried && OnButton) Haul.Join(); LetGo(); };
         Look(); Fit(); Redraw();
     }
-    // The pond comes along: this is where it is not in the way.
     void LetGo()
     {
-        if (pressed && carried) Fishing.MoveTo(at.X - Pond.W * Zoom / 2, at.Y - Pond.Floor * Zoom);
+        if (pressed && carried) kept = at;
         pressed = carried = false;
     }
     protected override void OnFormClosing(F.FormClosingEventArgs e) { LetGo(); base.OnFormClosing(e); } // it is over while the user still holds it
@@ -53,12 +54,25 @@ class HaulWindow : Overlay
 
     static double Apart { get { int n = Haul.All.Count; return n < 6 ? 92 : n < 9 ? 76 : 64; } }
 
-    // At the pond of this user, who has put it where it is not in the way.
+    // The next place on the rope is free: a paw to press for it.
+    double End { get { return Water + 60 + Apart * Math.Max(0, count - 1) + (count == 0 ? 0 : 66); } }
+    Point Button { get { return new Point(End - slip + 17 * Px, Floor - 12 * Px); } }
+    bool OnButton { get { return Haul.CanJoin && (new Point((Program.Mouse.X - corner.X) / Zoom - aside, (Program.Mouse.Y - corner.Y) / Zoom) - Button).Length < 14 * Px; } }
+
+    // Next to the pond of this user, who has put that where it is not in the way: whoever does not join fishes on there.
     void Fit()
     {
-        count = Haul.All.Count; double scene = Water + 60 + Apart * count + 50; wide = Math.Max(scene, 380 * Px); aside = (wide - scene) / 2;
+        count = Haul.All.Count; double scene = Math.Max(Water + 60 + Apart * count + 50, End + 14 + 38 * Px); wide = Math.Max(scene, 380 * Px); aside = (wide - scene) / 2;
         SetSize(wide * Zoom, High * Zoom);
-        Put(carried ? at : Fishing.Middle);
+        Put(carried ? at : kept ?? Beside());
+    }
+    Point Beside()
+    {
+        Point pond = Fishing.Middle; if (!Fishing.On) return pond;
+        double s = Program.Scale, far = (Pond.W + wide) / 2 * Zoom + 6; var a = F.Screen.FromPoint(new D.Point((int)(pond.X * s), (int)(pond.Y * s))).WorkingArea;
+        if (pond.X - far - wide * Zoom / 2 >= a.Left / s) return new Point(pond.X - far, pond.Y);
+        if (pond.X + far + wide * Zoom / 2 <= a.Right / s) return new Point(pond.X + far, pond.Y);
+        return new Point(pond.X, pond.Y - Pond.H * Zoom);
     }
     // As near to there as it fits on the screen.
     void Put(Point to)
@@ -157,6 +171,7 @@ class HaulWindow : Overlay
         Rope(dc, end, won || lost);
         for (int i = Haul.All.Count - 1; i >= 0; i--) Cat(dc, i);
         Paws(dc);
+        if (Haul.CanJoin) Paw(dc);
         if (won) Lots(dc, after);
         if (given) Fish(dc, fish, done, after, won, lost, pull, false); else if (won) Sparkle(dc, after);
         dc.Pop();
@@ -203,7 +218,7 @@ class HaulWindow : Overlay
     {
         var at = new List<Point> { from };
         for (int i = 0; i < Haul.All.Count; i++) if (hands[Haul.All[i].Id].Mood == Mood.Pull) at.Add(Hold(i));
-        double last = Water + 60 + Apart * (Haul.All.Count - 1) + 44 - slip;
+        double last = End - 22 - slip;
         if (at.Count == 1) at.Add(new Point(last - 60, Floor - 3)); // nobody holds it: it lies on the ground
         at.Add(new Point(last, Floor - 3)); at.Add(new Point(last + 22, Floor - 5));
         var g = new StreamGeometry();
@@ -227,6 +242,20 @@ class HaulWindow : Overlay
         h.Rig.Draw(dc, h.Coat, false);
         dc.Pop();
         if (h.Mood == Mood.Pull) for (int k = 0; k < 2; k++) { double q = (t * 1.3 + k * .5 + i * .3) % 1; dc.PushTransform(new TranslateTransform(h.X - slip + 26 + 20 * q + k * 6, Floor - 112 + 24 * q * q - 10 * q)); dc.DrawGeometry(Faded(0x86C8E8, 1 - q), null, Drop); dc.Pop(); }
+    }
+
+    static readonly Brush Pink = Palette.Brush("#EE8296"), Cream = Palette.Brush("#FFF3D6"), Lit = Palette.Brush("#FFD766"), Shade = Palette.Brush("#33553B6A");
+    static readonly Pen Rim = Palette.Pen(Ink, 1.4), Halo = Palette.Pen(White, 1.2), Cross = Palette.Pen(White, 1.6);
+    static readonly Geometry Pad = Palette.Shape("M0,-.5 C2.6,-.5 4.8,2 4.6,4 C4.4,5.8 2.2,5.4 0,5.4 C-2.2,5.4 -4.4,5.8 -4.6,4 C-4.8,2 -2.6,-.5 0,-.5Z");
+    // As large as a head of a small cat, and in pixels, so that it can be hit.
+    void Paw(DrawingContext dc)
+    {
+        bool over = Over && OnButton; double k = Px * (over ? 1.08 : 1 + .05 * Math.Sin(t * 4));
+        dc.PushTransform(new MatrixTransform(k, 0, 0, k, Button.X, Button.Y - (over ? 1.5 * Px : 0)));
+        dc.DrawEllipse(Shade, null, new Point(0, 2), 11, 11); dc.DrawEllipse(over ? Lit : Cream, Rim, new Point(), 11, 11);
+        dc.PushTransform(new ScaleTransform(1.12, 1.12)); dc.DrawGeometry(Pink, null, Pad); foreach (var p in new[] { new Point(-5, -1.6), new Point(-1.8, -4.4), new Point(1.8, -4.4), new Point(5, -1.6) }) dc.DrawEllipse(Pink, null, p, 1.55, 2); dc.Pop();
+        dc.DrawEllipse(Good, Halo, new Point(8.5, -8.5), 5, 5); dc.DrawLine(Cross, new Point(6.3, -8.5), new Point(10.7, -8.5)); dc.DrawLine(Cross, new Point(8.5, -10.7), new Point(8.5, -6.3));
+        dc.Pop();
     }
 
     // over the rope
@@ -253,7 +282,7 @@ class HaulWindow : Overlay
     void Lots(DrawingContext dc, double after)
     {
         var some = Giant.Hopeful(Haul.All); if (some.Count == 0 || after < Giant.Lots) return;
-        var h = hands[some[Giant.Arrow(Haul.Round, some.Count, (after - Giant.Lots) / (Giant.Known - Giant.Lots))].Id]; bool sure = after > Giant.Known;
+        var h = hands[some[Giant.Arrow(some.IndexOf(Haul.Lucky), some.Count, (after - Giant.Lots) / (Giant.Known - Giant.Lots))].Id]; bool sure = after > Giant.Known;
         if (sure && after > Giant.Known + .5) return;
         double x = h.X - slip, y = Floor - 158 + 5 * Math.Sin(t * 12), k = sure ? 1.5 : 1.15;
         dc.PushTransform(new MatrixTransform(k, 0, 0, k, x, y)); dc.DrawGeometry(sure ? Red : Gold, Edge, Arrow); dc.Pop();
@@ -280,7 +309,7 @@ class HaulWindow : Overlay
     void Talk(DrawingContext dc, double z)
     {
         double clock = Haul.Since + Giant.Gather; int turn = (int)(clock / 6);
-        if (Haul.Calling >= 0 || clock % 6 > 4.2 || clock < 0) return;
+        if (Haul.All.Count == 0 || Haul.Calling >= 0 || clock % 6 > 4.2 || clock < 0) return;
         var all = Haul.All; int who = Giant.Dice(Haul.Round, 100 + turn, all.Count);
         for (int i = 0; i < all.Count && !all[who].Up; i++) who = (who + 1) % all.Count;
         var asleep = all.Where(p => !p.Active && p != all[who]).ToList(); var best = Giant.Best(all);

@@ -30,8 +30,8 @@ static class Test
     static void Giants()
     {
         var starts = Enumerable.Range(0, 2000).Select(i => Giant.Start(4000000 + i)).ToArray(); var gaps = starts.Skip(1).Zip(starts, (b, a0) => b - a0).ToArray();
-        Check(gaps.Min() >= 150 && gaps.Max() <= 300 && gaps.Distinct().Count() > 100, "one every two and a half to five minutes: " + gaps.Min() + " to " + gaps.Max());
-        Check(Enumerable.Range(3970000, 1000).All(s => Giant.Start(2L * s) == s * 450L + 20 + Giant.Dice(s, 0, 151)), "older versions are there for every other one");
+        Check(gaps.Min() >= 300 && gaps.Max() <= 600 && gaps.Distinct().Count() > 100, "one every five to ten minutes: " + gaps.Min() + " to " + gaps.Max());
+        Check(Enumerable.Range(3970000, 1000).All(s => Giant.Start(s) == s * 450L + 20 + Giant.Dice(s, 0, 151)), "older versions are there at the same second");
         Check(gaps.Min() > Giant.Gather + Giant.Length + Giant.Tally + Giant.Over, "one is over before the next");
         Check(starts.All(r => Giant.Planned(r - 19) == r && Giant.Planned(r + 20) == r && Giant.Planned(r - 25) == 0 && Giant.Planned(r + 50) == 0), "it is there at its time, and not joined at the very end");
         for (long r = 1000; r < 1200; r++) for (int k = 0; k < Giant.Calls; k++)
@@ -49,14 +49,15 @@ static class Test
         var sleeper = new List<Pull> { new Pull { Id = "b", Effort = 50, Awake = true }, new Pull { Id = "a", Effort = 45, Awake = true }, new Pull { Id = "c" } };
         Check(Giant.Heads(sleeper) == 2 && Giant.Done(sleeper) == 1 && Giant.Best(sleeper).Id == "b", "one who is not at the desk makes it no heavier");
         sleeper.Reverse(); Check(Giant.Best(sleeper).Id == "b" && Giant.Best(new[] { new Pull { Id = "z" } }) == null, "the strongest is the same in every order");
-        var told = new List<Pull> { new Pull { Id = "m", Effort = 50, Awake = true } };
-        var crew = Giant.Everybody(told, new[] { new Friend { Id = "z", Status = "on" }, new Friend { Id = "m", Status = "on" }, new Friend { Id = "c", Status = "away" } }, 7, true);
-        Check(string.Join("", crew.Select(p => p.Id)) == "cmz" && Giant.Up(crew) == 2 && crew[2].Active && !crew[0].Active && crew[1] == told[0], "every friend who is fishing is on the rope, once");
-        Check(Giant.Everybody(new List<Pull> { new Pull { Id = "o", Effort = 9, Awake = true }, new Pull { Id = "n", Angler = true } }, new Friend[0], 7, true).Single().Id == "n", "who sends without fishing, as older versions do, is not on it");
-        Check(Giant.Total(crew) == Giant.Total(told) && Giant.Heads(crew) == 1 && Giant.Hopeful(crew).Count == 1, "those who only come along change nothing, older versions add up the same");
-        var wins = new int[3]; for (long r = 0; r < 3000; r++) { var p = Giant.Lucky(r, sleeper.Concat(new[] { new Pull { Id = "d", Effort = 2 } })); wins["abd".IndexOf(p.Id)]++; Check(Giant.Arrow(r, 3, 1) == "abd".IndexOf(p.Id) && Giant.Arrow(r, 3, 0) == 0, "the arrow stops at the one who gets it"); }
+        var crew = Giant.Everybody(new[] { new Pull { Id = "a", Helper = true, Joined = true }, new Pull { Id = "z", Joined = true }, new Pull { Id = "o", Effort = 9, Awake = true }, new Pull { Id = "m", Effort = 9, Awake = true } }, new[] { new Friend { Id = "m" }, new Friend { Id = "q" } });
+        Check(string.Join("", crew.Select(p => p.Id)) == "mza", "who joined, who fishes with an older version, helpers at the end, and nobody who was not asked");
+        var three = new[] { new Pull { Id = "a", Effort = 9, Helper = true }, new Pull { Id = "b", Effort = 9 }, new Pull { Id = "c", Effort = 9 } }; var luck = new int[3];
+        for (long r = 0; r < 20000; r++) luck["abc".IndexOf(Giant.Lucky(r, three).Id)]++;
+        Check(Math.Abs(luck[0] - 4000) < 250 && Math.Abs(luck[1] - 8000) < 350, "a helper is half as lucky: " + string.Join(" ", luck));
+        Check(Giant.Lucky(3, new[] { three[0] }) == three[0], "but not when there is nobody else");
+        var wins = new int[3]; for (long r = 0; r < 3000; r++) { var p = Giant.Lucky(r, sleeper.Concat(new[] { new Pull { Id = "d", Effort = 2 } })); wins["abd".IndexOf(p.Id)]++; Check(p.Id[0] == "abd"[Giant.Dice(r, 5, 3)] && Giant.Arrow("abd".IndexOf(p.Id), 3, 1) == "abd".IndexOf(p.Id) && Giant.Arrow(2, 3, 0) == 0, "the arrow stops at the one who gets it"); }
         Check(wins.All(w => w > 900) && Giant.Lucky(5, new[] { new Pull { Id = "z" } }) == null, "all who pulled are as lucky: " + string.Join(" ", wins));
-        for (int k = 0; k < 100; k++) { int step = Giant.Arrow(9, 7, (k + 1) / 100.0) - Giant.Arrow(9, 7, k / 100.0); Check(step == 0 || step == 1 || step == -6, "the arrow skips nobody"); }
+        for (int k = 0; k < 100; k++) { int step = Giant.Arrow(4, 7, (k + 1) / 100.0) - Giant.Arrow(4, 7, k / 100.0); Check(step == 0 || step == 1 || step == -6, "the arrow skips nobody"); }
         var a = new Angler(new Random(1)); a.Haul(Giant.Fish(77), Giant.Weight(77), Giant.Share(77));
         Check(a.Book[Giant.Fish(77).Name].Count == 1 && Giant.Share(77).All(s => a.Stock(s.Key.Name) == s.Value), "it is in the book, the rest in the stock");
         var again = new Angler(new Random(1)); again.Load(a.Save()); Check(again.Save() == a.Save() && again.Book.ContainsKey(Giant.Fish(77).Name), "and still there after a restart");
