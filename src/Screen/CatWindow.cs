@@ -144,7 +144,7 @@ class CatWindow : Overlay
         pondTime += dt;
         bool pulling = angler.Now == Angler.Doing.Bite;
         angler.StepAlong(dt);
-        if (pulling && angler.Now == Angler.Doing.Landed) Crowd.See(Mind, Coat.Name, angler.Catch);
+        if (pulling && angler.Now == Angler.Doing.Landed) { if (angler.Catch.Rank == Rank.Legend) Party.Begin(new Point(Mind.X + (Mind.Left ? -1 : 1) * (Pond.W / 2 - Pond.CatX) * Brain.Size, Mind.Y), angler.Catch); Crowd.See(Mind, Coat.Name, angler.Catch); }
         tackle.Step(dt, angler);
         pondRig.Alert = angler.Now == Angler.Doing.Bite;
         pondRig.Update(dt, Mind.Mood == Mood.Happy || angler.Now == Angler.Doing.Landed && angler.Since > .5 && angler.Since < 3.4 ? Mood.Happy : Mood.Sit, 0, 0, 0, false, tackle.Look);
@@ -169,6 +169,9 @@ class CatWindow : Overlay
         bubble.Follow(Mind.X + HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
     }
     double HeadX { get { return pondRig == null ? rig.HeadX : (Mind.Left ? -1 : 1) * pondRig.HeadX; } }
+
+    public Point Feet { get { return new Point(Mind.X, Mind.Y - lift); } }
+    public Point Head { get { return new Point(HeadX, (pondRig ?? rig).HeadTop); } } // seen from the feet
 
     public void Quiet()
     {

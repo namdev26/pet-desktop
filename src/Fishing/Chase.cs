@@ -28,7 +28,7 @@ class Chase
         {
             int i = all.Count;
             all.Add(new Runner { Who = p, Place = i, From = scene.Feet(p.Id), X = scene.Feet(p.Id).X, Part = (Part)((Giant.Dice(round, 40, 3) + i) % 3), Late = i == 0 ? 0 : .3 + .17 * i,
-                Window = new RunnerWindow(scene.CoatOf(p.Id), scene.NameOf(p.Id), i == 0 ? Giant.Fish(round).Shape : null, zoom, i * 1.7) });
+                Window = new RunnerWindow(Haul.Mine(p) ? null : p.Id, scene.CoatOf(p.Id), scene.NameOf(p.Id), i == 0 ? Giant.Fish(round).Shape : null, zoom, i * 1.7) });
         }
         double s = Program.Scale; var at = all[0].From;
         var a = F.Screen.FromPoint(new D.Point((int)(at.X * s), (int)(at.Y * s))).WorkingArea;
@@ -104,8 +104,12 @@ class RunnerWindow : Overlay
     public readonly string Whose;
     double high, step; public bool West;
 
-    public RunnerWindow(Coat coat, string owner, string shape, double zoom, double age) : base(true)
+    readonly string friend; // whose cat this is, null for our own
+    protected override void RightClick() { if (friend != null) Guests.Menu(friend); else base.RightClick(); }
+
+    public RunnerWindow(string friend, Coat coat, string owner, string shape, double zoom, double age) : base(false)
     {
+        this.friend = friend;
         this.coat = coat; Whose = owner; this.shape = shape; this.zoom = zoom; rig = new Rig(age) { Alert = true };
         high = shape == null ? Bare : High;
         SetSize(W * zoom, high * zoom);

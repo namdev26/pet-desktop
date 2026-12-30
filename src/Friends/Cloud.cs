@@ -229,6 +229,7 @@ public partial class Cloud
     // ---- pulling together ----
 
     Pull latest; int pulling; // what is still to be sent, and whether that is under way
+    const double Fishes = .25; // on top of the seconds: whoever sends this is fishing. The rules allow no field more, and older versions cut it off
     volatile bool unknown; // the server has the rules from before there were giants
     long pulledAt, stamped; // when mine was sent, by the clock here, and the time the server gave to it
 
@@ -242,7 +243,7 @@ public partial class Cloud
         {
             Interlocked.Exchange(ref pulling, 0);
             Pull now; lock (gate) now = latest;
-            var m = new Dictionary<string, object> { { "r", now.Round }, { "e", now.Effort }, { "h", now.Heaves }, { "a", now.Active }, { "w", now.Awake }, { "t", Stamp } };
+            var m = new Dictionary<string, object> { { "r", now.Round }, { "e", now.Effort + Fishes }, { "h", now.Heaves }, { "a", now.Active }, { "w", now.Awake }, { "t", Stamp } };
             Interlocked.Exchange(ref pulledAt, Here);
             var all = new[] { id }.Concat(Close()).ToArray();
             try { Request("PATCH", "feed", all.ToDictionary(f => f + "/pull/" + id, f => (object)m)); }
@@ -258,8 +259,9 @@ public partial class Cloud
     {
         lock (gate)
             return Children(feed, "pull").Where(p => p.Key == id || trusted.Contains(p.Key)).Select(p => new { p.Key, Data = p.Value as Dictionary<string, object> }).Where(p => p.Data != null && Num(p.Data, "r") == round)
-                .Select(p => new Pull { Id = p.Key, Round = round, Effort = (int)Num(p.Data, "e"), Heaves = (int)Num(p.Data, "h"), Active = Is(p.Data, "a"), Awake = Is(p.Data, "w") }).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+                .Select(p => new Pull { Id = p.Key, Round = round, Effort = (int)Num(p.Data, "e"), Angler = Part(p.Data, "e"), Heaves = (int)Num(p.Data, "h"), Active = Is(p.Data, "a"), Awake = Is(p.Data, "w") }).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
     }
+    static bool Part(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && (v is decimal || v is double) && Convert.ToDouble(v) % 1 != 0; } // there is something behind the comma
     static bool Is(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v is bool && (bool)v; }
 
     // The server says it either way: {"path":"/pull/x"} or {"path":"/","data":{"pull/x":...}}

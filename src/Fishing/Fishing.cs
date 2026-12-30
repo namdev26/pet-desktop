@@ -38,6 +38,7 @@ static class Fishing
             latest = Array.IndexOf(Species.All, c);
             if (window != null) window.Say(c.Name + (c.Rank == Rank.Junk ? "" : " " + Species.Kilos(Game.Weight)) + (Game.Record && c.Rank != Rank.Junk && Game.Book[c.Name].Count > 1 ? " (kỷ lục!)" : "") + "! " + c.Say);
             if (c.Rank >= Rank.Rare) { proudUntil = Program.Now + 45; }
+            if (c.Rank == Rank.Legend) Party.Begin(Middle, c);
             Crowd.See(null, Guests.Label(Guests.MyCoat), c);
             Save();
             Changed();
@@ -48,7 +49,7 @@ static class Fishing
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
     public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
-    public static void MoveTo(double left, double top) { x = left; y = top; Save(); }
+    public static void MoveTo(double left, double top) { x = left; y = top; if (window != null) window.Put(x, y); Save(); }
 
     // It is at the pond right now.
     public static bool Busy { get { return On && !Scenes.GoingHome && Program.Now > until; } }
@@ -92,6 +93,7 @@ static class Fishing
         GetLastInputInfo(ref i);
         bool now = i.Time != touched; touched = i.Time;
         Haul.Tick(dt, now);
+        Game.Luck = Throne.Mine ? 1.5 : 1;
         if (On && Busy && !Haul.Shown) Game.Step(dt, now); // all paws are on the rope
         Assign();
         bool show = Busy && !Program.Away && !Haul.Shown;
@@ -119,7 +121,11 @@ static class Fishing
     public static void Laugh(string words) { if (window != null) window.Laugh(words); }
     public static void Answer(string words) { if (window != null) window.Say(words); }
     public static void Resize() { if (window != null) window.Fit(); }
-    public static IEnumerable<Overlay> Windows { get { return (window != null && window.Visible ? new Overlay[] { window } : new Overlay[0]).Concat(Haul.Windows); } }
+    public static IEnumerable<Overlay> Windows { get { return (window != null && window.Visible ? new Overlay[] { window } : new Overlay[0]).Concat(Haul.Windows).Concat(Throne.Windows).Concat(Party.Windows); } }
+    // After the cats have moved: what lies over them. seen: they are on the screen.
+    public static void Adorn(double dt, bool seen) { Throne.Tick(dt, seen); Party.Tick(dt, seen); }
+    // My cat at the pond, when it is there.
+    public static bool Spot(out Overlay pond, out Point feet, out Point head) { bool there = window != null && window.Visible; pond = window; feet = there ? window.CatAt : new Point(); head = there ? window.Head : new Point(); return there; }
     // of the pond, on the ground
     public static Point Middle { get { Place(); return new Point(x + Pond.W * Brain.Size / 2, y + Pond.Floor * Brain.Size); } }
 

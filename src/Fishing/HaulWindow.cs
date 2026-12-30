@@ -20,11 +20,31 @@ class HaulWindow : Overlay
     readonly Dictionary<string, Hand> hands = new Dictionary<string, Hand>();
     double t, slip, vigour;
     int count;
-    Point corner;
+    Point corner, at; // at: on the ground, in the middle
+    bool pressed, carried; Point pressedAt; Vector grip;
     double wide, aside; // the writing may need more room than small cats do, then they stand in the middle of it
 
-    // Only to look at: the mouse goes right through it.
-    public HaulWindow() : base(true) { Look(); Fit(); Redraw(); }
+    // The cats of friends are in here for now, so they can be written to in here, and the whole row can be carried away like the pond.
+    public HaulWindow() : base(false)
+    {
+        MouseDown += (s, e) => { if (e.Button != F.MouseButtons.Left) return; pressed = true; carried = false; pressedAt = Program.Mouse; grip = at - pressedAt; };
+        MouseCaptureChanged += delegate { LetGo(); };
+        MouseUp += (s, e) => { if (e.Button == F.MouseButtons.Left) LetGo(); };
+        Look(); Fit(); Redraw();
+    }
+    // The pond comes along: this is where it is not in the way.
+    void LetGo()
+    {
+        if (pressed && carried) Fishing.MoveTo(at.X - Pond.W * Zoom / 2, at.Y - Pond.Floor * Zoom);
+        pressed = carried = false;
+    }
+    protected override void OnFormClosing(F.FormClosingEventArgs e) { LetGo(); base.OnFormClosing(e); } // it is over while the user still holds it
+    protected override void RightClick()
+    {
+        double x = (Program.Mouse.X - corner.X) / Zoom - aside + slip, y = (Program.Mouse.Y - corner.Y) / Zoom;
+        var p = y < Floor - 130 ? null : Haul.All.Where(o => Math.Abs(hands[o.Id].X - x) < Apart / 2).OrderBy(o => Math.Abs(hands[o.Id].X - x)).FirstOrDefault();
+        if (p != null && !Haul.Mine(p)) Guests.Menu(p.Id); else if (Fishing.On) Fishing.Menu(); else base.RightClick();
+    }
 
     // for the chase that starts here
     public Point Feet(string id) { return new Point(corner.X + (aside + hands[id].X - slip) * Zoom, corner.Y + Floor * Zoom); }
@@ -37,10 +57,16 @@ class HaulWindow : Overlay
     void Fit()
     {
         count = Haul.All.Count; double scene = Water + 60 + Apart * count + 50; wide = Math.Max(scene, 380 * Px); aside = (wide - scene) / 2;
-        double z = Zoom, s = Program.Scale; Point at = Fishing.Middle;
-        var a = F.Screen.FromPoint(new D.Point((int)(at.X * s), (int)(at.Y * s))).WorkingArea;
-        SetSize(wide * z, High * z);
-        corner = new Point(Math.Max(a.Left / s, Math.Min(a.Right / s - wide * z, at.X - wide * z / 2)), Math.Max(a.Top / s, Math.Min(a.Bottom / s - High * z, at.Y - Floor * z)));
+        SetSize(wide * Zoom, High * Zoom);
+        Put(carried ? at : Fishing.Middle);
+    }
+    // As near to there as it fits on the screen.
+    void Put(Point to)
+    {
+        double z = Zoom, s = Program.Scale;
+        var a = F.Screen.FromPoint(new D.Point((int)(to.X * s), (int)(to.Y * s))).WorkingArea;
+        corner = new Point(Math.Max(a.Left / s, Math.Min(a.Right / s - wide * z, to.X - wide * z / 2)), Math.Max(a.Top / s, Math.Min(a.Bottom / s - High * z, to.Y - Floor * z)));
+        at = new Point(corner.X + wide * z / 2, corner.Y + Floor * z);
         MoveTo(corner.X, corner.Y);
     }
 
@@ -65,6 +91,8 @@ class HaulWindow : Overlay
         t += dt;
         Look();
         if (count != Haul.All.Count) Fit();
+        if (pressed && (Program.Mouse - pressedAt).Length > 4) carried = true;
+        if (carried) Put(Program.Mouse + grip);
         int call = Haul.Calling; bool pull = Haul.Now == Haul.Stage.Pull;
         int heads = Math.Max(1, Giant.Up(Haul.All)), active = Haul.All.Count(p => p.Active), heaving = call < 0 ? 0 : Haul.All.Count(p => Haul.Heaved(p, call));
         double want = !pull ? 0 : Math.Min(1, active / (double)heads) * .6 + (heaving > 0 ? .25 + .3 * heaving / heads : 0);

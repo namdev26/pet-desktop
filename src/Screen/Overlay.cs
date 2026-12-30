@@ -86,6 +86,9 @@ abstract class Overlay : F.Form
     // Above other windows that stay on top, without taking the focus from the one being typed in.
     public void Raise() { SetWindowPos(Window, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
 
+    // Right behind another one.
+    public void Under(Overlay other) { SetWindowPos(Window, other.Window, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
+
     // The name of the picture for right now, with its size: one that was still being drawn in the old size must not be taken for the new one.
     string Named { get { string key = Key; return key == null ? null : key + size.X; } }
     string drawn; // the picture on the screen, or on its way there

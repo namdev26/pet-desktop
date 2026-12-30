@@ -76,7 +76,7 @@ Phải dán lại `firebase-rules.json` lên Firebase trước khi phát hành, 
 
 ## Cá khổng lồ (30/12/2026, đã duyệt)
 
-Cứ 2,5-5 phút có một con cá to lên ở hồ của mọi người cùng lúc (hai bản đầu là 5-10 phút, vẫn kéo chung được cứ hai con một con). Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Chỉ để nhìn, không cần bấm gì.
+Cứ 2,5-5 phút có một con cá to lên ở hồ của mọi người cùng lúc (hai bản đầu là 5-10 phút, vẫn kéo chung được cứ hai con một con). Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Không cần bấm gì, nhưng bấm phải vào mèo bạn vẫn nhắn được như thường (cả lúc chạy giành cá), và nắm kéo được cả cụm sang chỗ khác. Hồ câu dời theo tới đó.
 
 - Báo trước 20 giây, kéo 1 phút, rồi khoảng 20 giây xem kết quả. Phải có từ 2 người đang câu và đang ngồi máy. Người không ngồi máy thì mèo ngủ gật, cá không nặng thêm vì họ.
 - Ai vừa đụng phím hay chuột trong 2 giây thì mèo người đó đang kéo. Bốn lần "HÒ DÔ" mỗi vòng, càng nhiều người đang làm việc đúng lúc đó thì kéo càng khoẻ.
@@ -90,3 +90,15 @@ Không có máy nào làm chủ. Giờ cá lên, loại cá, ai trúng, đườn
 Các cách đã cân nhắc: **mỗi máy tự cộng** (chọn: không cần ai làm chủ, ai rớt mạng cũng không hỏng vòng của người khác); một máy làm chủ (máy đó tắt là hỏng); một ngăn chung cho tất cả (người lạ cũng thấy và phá được).
 
 Phải dán lại `firebase-rules.json` trước khi phát hành. Chưa dán thì không có cá khổng lồ, các phần khác vẫn chạy.
+
+## Trùm hồ và cá xịn (30/12/2026, người dùng chọn hướng "oai ngay một lúc")
+
+Vì sao: cá to được rồi chỉ nằm trong sổ, cá hiếm và huyền thoại câu lên trông như nhau, không có hứng.
+
+- **Trùm hồ:** ai được cá to thì mèo đội vương miện, sau lưng có hào quang, tới khi con sau được kéo lên (lâu nhất 15 phút), máy nào xem lượt đó cũng thấy. Cá voi: đài phun nước, cầu vồng và một con cá voi con bơi quanh. Cá mập: vòng nước chảy quanh chân, hai con cá mập con đi tuần, mèo khác né ra. Bạch tuộc: tám cái tua sau lưng, bốn cái cầm đồ nghề văn phòng. Trong lúc đó dễ gặp cá hiếm gấp rưỡi.
+- **Cá hiếm:** cột sáng dựng trên mặt hồ khi cắn câu, lên khỏi nước thì toé một vòng sáng, mỗi con một cảnh: deadline bốc cháy và rung, trăng rằm mang cả trời đêm, wifi phát sóng đầy vạch, cà phê sữa bốc khói với hạt cà phê và tim.
+- **Huyền thoại:** cá thứ Sáu có hoàng hôn, cá thưởng Tết có hoa mai hoa đào và đồng xu. Kèm pháo hoa trên hồ 7 giây rưỡi, mưa giấy màu hoặc bao lì xì, mèo chạy vòng quanh ăn mừng.
+- Khung cá hiếm trong sổ có vệt sáng chạy quanh, chỉ chạy khi đang mở trang.
+- Không có tiếng, chuột bấm xuyên qua, không gửi thêm gì lên server: người thắng tính được từ chính lượt kéo.
+
+Các cách đã cân nhắc: **oai ngay một lúc** (chọn: vui ngay lúc trúng, cả phòng thấy); để dành đổi đồ độc (có cái để cày nhưng lúc trúng vẫn nhạt).

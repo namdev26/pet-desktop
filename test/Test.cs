@@ -52,6 +52,7 @@ static class Test
         var told = new List<Pull> { new Pull { Id = "m", Effort = 50, Awake = true } };
         var crew = Giant.Everybody(told, new[] { new Friend { Id = "z", Status = "on" }, new Friend { Id = "m", Status = "on" }, new Friend { Id = "c", Status = "away" } }, 7, true);
         Check(string.Join("", crew.Select(p => p.Id)) == "cmz" && Giant.Up(crew) == 2 && crew[2].Active && !crew[0].Active && crew[1] == told[0], "every friend who is fishing is on the rope, once");
+        Check(Giant.Everybody(new List<Pull> { new Pull { Id = "o", Effort = 9, Awake = true }, new Pull { Id = "n", Angler = true } }, new Friend[0], 7, true).Single().Id == "n", "who sends without fishing, as older versions do, is not on it");
         Check(Giant.Total(crew) == Giant.Total(told) && Giant.Heads(crew) == 1 && Giant.Hopeful(crew).Count == 1, "those who only come along change nothing, older versions add up the same");
         var wins = new int[3]; for (long r = 0; r < 3000; r++) { var p = Giant.Lucky(r, sleeper.Concat(new[] { new Pull { Id = "d", Effort = 2 } })); wins["abd".IndexOf(p.Id)]++; Check(Giant.Arrow(r, 3, 1) == "abd".IndexOf(p.Id) && Giant.Arrow(r, 3, 0) == 0, "the arrow stops at the one who gets it"); }
         Check(wins.All(w => w > 900) && Giant.Lucky(5, new[] { new Pull { Id = "z" } }) == null, "all who pulled are as lucky: " + string.Join(" ", wins));

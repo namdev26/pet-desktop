@@ -49,7 +49,7 @@ static class Haul
         Since = now - Round;
         bool pulls = Fishing.On && idle < 2;
         if (Now == Stage.Gather && Since < 0 && Fishing.On && idle < 60) me.Awake = true;
-        if (Now == Stage.Pull && pulls && Since < Giant.Length) effort = Math.Min(Giant.Length, effort + dt);
+        if (Now == Stage.Pull && pulls && Since < Giant.Length) effort = Math.Min(Giant.Length - 1, effort + dt);
         me.Effort = (int)effort; me.Active = Now <= Stage.Pull && pulls;
         // nothing has to be clicked: who is at work when they call heaves along
         int call = Calling; bool heaves = call >= 0 && pulls && !Heaved(me, call);
@@ -75,7 +75,7 @@ static class Haul
         // was here before, and the app was started again
         var before = Guests.Cloud.Pulls(round).FirstOrDefault(p => p.Id == Guests.Cloud.Id);
         told = before;
-        me = new Pull { Id = Guests.Cloud.Id, Round = round };
+        me = new Pull { Id = Guests.Cloud.Id, Round = round, Angler = true };
         if (before != null) { effort = me.Effort = before.Effort; me.Heaves = before.Heaves; me.Awake = before.Awake; }
         All = new List<Pull>();
     }
@@ -88,7 +88,7 @@ static class Haul
             if (Done >= 1) { Now = Stage.Won; Ended = Since; }
             else if (Since > Giant.Length + Giant.Tally) { Now = Stage.Lost; Ended = Since; }
         }
-        if (Now == Stage.Won && !shared && Since > Ended + 2) { shared = true; Reward(); } // by now all of them have won and nobody sends any more
+        if (Now == Stage.Won && !shared && Since > Ended + 2) { shared = true; if (Lucky != null) Throne.Crown(Lucky.Id, Giant.Fish(Round)); Reward(); } // by now all of them have won and nobody sends any more
         if (Now == Stage.Nobody || Now == Stage.Won && After > Giant.Over || Now == Stage.Lost && After > Giant.Away || Since > 300 || Since < -300) End();
     }
 
@@ -119,7 +119,7 @@ static class Haul
     {
         bool same = told != null && told.Effort == me.Effort && told.Heaves == me.Heaves && told.Active == me.Active && told.Awake == me.Awake;
         if (same || Now > Stage.Pull || !atOnce && Program.Now - toldAt < (Since >= Giant.Length ? .3 : 1.5)) return;
-        told = new Pull { Id = me.Id, Round = Round, Effort = me.Effort, Heaves = me.Heaves, Active = me.Active, Awake = me.Awake };
+        told = new Pull { Id = me.Id, Round = Round, Angler = true, Effort = me.Effort, Heaves = me.Heaves, Active = me.Active, Awake = me.Awake };
         toldAt = Program.Now;
         Guests.Cloud.Send(told);
     }

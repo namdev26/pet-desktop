@@ -12,8 +12,8 @@ static class Crowd
     // who: the cat that caught it, null for the one at my own pond.
     public static void See(Brain who, string name, Species fish)
     {
-        bool big = fish.Rank == Rank.Junk || fish.Rank >= Rank.Rare;
-        if (Program.Away || Scenes.Meeting || Scenes.GoingHome || Scenes.Blocking || Program.Now < quietUntil - (big ? 25 : 0) || !big && rnd.NextDouble() > .4) return;
+        bool big = fish.Rank == Rank.Junk || fish.Rank >= Rank.Rare, legend = fish.Rank == Rank.Legend;
+        if (Program.Away || Scenes.Meeting || Scenes.GoingHome || Scenes.Blocking || !legend && Program.Now < quietUntil - (big ? 25 : 0) || !big && rnd.NextDouble() > .4) return;
         var others = Program.Everyone.Select(c => c.Mind).Where(m => m != who && m.Free && m.Mood != Mood.Sleep && m.Mood != Mood.Box && m.Mood != Mood.Eat).OrderBy(m => rnd.Next()).ToList();
         bool pond = who != null && Fishing.Busy;
         if (others.Count == 0 && !pond) return;
@@ -31,6 +31,7 @@ static class Crowd
             {
                 if (!m.Free) return;
                 if (who != null) m.Left = who.X < m.X;
+                if (legend && m.Wear == Prop.None) { m.Race(2, words ?? "Yeahhh!"); return; } // once around the pond, and once more
                 m.Stay(m.Wear == Prop.Rod || rnd.Next(3) > 0 ? Mood.Happy : Mood.Roll, words == null ? 3 : 6, words);
             });
         }

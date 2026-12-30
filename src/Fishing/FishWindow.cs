@@ -49,8 +49,11 @@ class FishWindow : Overlay
         Fit();
     }
     protected override void RightClick() { Fishing.Menu(); }
+    public void Put(double left, double top) { x = left; y = top; MoveTo(x, y); }
     public void Fit() { SetSize(Pond.W * Brain.Size, Pond.H * Brain.Size); MoveTo(x, y); Redraw(); }
     public Point CatAt { get { return new Point(x + (Fishing.Left ? Pond.W - Pond.CatX : Pond.CatX) * Brain.Size, y + Pond.Floor * Brain.Size); } }
+
+    public Point Head { get { return new Point((Fishing.Left ? -1 : 1) * rig.HeadX, rig.HeadTop); } } // seen from there
 
     protected override void Render(DrawingContext dc)
     {

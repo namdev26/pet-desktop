@@ -83,6 +83,7 @@ public class Angler
 
     public bool Tired { get { return shift > 3600; } } // an hour without a break
     public double Calm { get { return Math.Max(0, Math.Min(1, (idle - 20) / 60)); } } // the water, while nobody works
+    public double Luck = 1; // more for the king of the pond
     public double Pulled { get { return Math.Min(1, pull / heavy); } }
     double calmest; // the best moment of this cast
     public double Nibble { get { return Now == Doing.Waiting ? Math.Max(0, (line / need - .9) / .1) : 0; } } // something is sniffing at the bait
@@ -135,7 +136,7 @@ public class Angler
     void Pick()
     {
         // a quiet pond brings the rare ones closer
-        double r = rnd.NextDouble(), luck = 1 + 3 * calmest;
+        double r = rnd.NextDouble(), luck = (1 + 3 * calmest) * Luck;
         var rank = r < .0004 * luck ? Rank.Legend : r < .0075 * luck ? Rank.Rare : r < .0075 * luck + .2 ? Rank.Good : r > .87 ? Rank.Junk : Rank.Common;
         var some = Species.All.Where(s => s.Rank == rank).ToArray();
         Catch = some[rnd.Next(some.Length)];

@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 // The book: what has been caught so far, and shadows of the rest.
 class FishPage
@@ -51,11 +53,23 @@ class FishPage
         DockPanel.SetDock(known, Dock.Right); known.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(known);
         page.Children.Add(row);
         page.Children.Add(book);
-        page.IsVisibleChanged += delegate { Draw(); };
+        page.IsVisibleChanged += delegate
+        {
+            light.BeginAnimation(RotateTransform.AngleProperty, page.IsVisible ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(3.5)) { RepeatBehavior = RepeatBehavior.Forever } : null); // costs nothing while nobody looks
+            Draw();
+        };
         Fishing.Changed += Draw;
     }
 
     static readonly string[] Frames = { "#D9CDBD", "#CFE3B4", "#A9D3EE", "#C9A7F0", "#FFC94D" }, Ranks = { "đồ linh tinh", "thường", "ngon", "hiếm", "huyền thoại" };
+
+    // A light that runs around the frame of the precious ones.
+    readonly RotateTransform light = new RotateTransform(0, .5, .5);
+    Brush Glitter(string color)
+    {
+        var c = Art.C(color);
+        return new LinearGradientBrush(new GradientStopCollection { new GradientStop(c, 0), new GradientStop(c, .4), new GradientStop(Colors.White, .5), new GradientStop(c, .6), new GradientStop(c, 1) }, new Point(0, .5), new Point(1, .5)) { RelativeTransform = light };
+    }
 
     void Draw()
     {
@@ -77,7 +91,7 @@ class FishPage
             inside.Children.Add(name);
             var line = Manager.Hint(met ? "×" + have + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : seen ? "×" + have + "  được cho" : giant ? "cả nhóm cùng kéo" : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
             inside.Children.Add(line);
-            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = giant ? (seen ? s.Say + ". " : "") + "Cứ 5-10 phút có một con lên ở hồ của mọi người cùng lúc. Phải từ 2 người đang ngồi máy và bật Đi câu mới kéo nổi." : seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
+            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = seen && s.Rank >= Rank.Rare ? Glitter(Frames[(int)s.Rank]) : Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = giant ? (seen ? s.Say + ". " : "") + "Cứ 5-10 phút có một con lên ở hồ của mọi người cùng lúc. Phải từ 2 người đang ngồi máy và bật Đi câu mới kéo nổi." : seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
         }
     }
 }

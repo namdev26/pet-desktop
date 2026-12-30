@@ -32,6 +32,7 @@ public static class Pond
         if (bite) { dc.PushOpacity(.3); dc.DrawEllipse(Ink, null, new Point(k.Float.X + 7, 204), 15, 4); dc.Pop(); } // a shadow down there
         foreach (var o in k.Ripples) { double q = o.Age / 1.5, e = 1 - (1 - q) * (1 - q); dc.PushOpacity((1 - q) * .9); dc.DrawEllipse(null, Ring, new Point(o.X, 198), 4 + 25 * o.Size * e, 1.4 + 6.5 * o.Size * e); dc.Pop(); }
         dc.Pop();
+        if (bite && a.Catch != null && a.Catch.Rank >= Rank.Rare) Splendour.Below(dc, a.Catch, k.Float.X, t);
         dc.PushTransform(new TranslateTransform(1.6 * Math.Sin(t * .6), .6 * Math.Sin(t * 1.3))); dc.DrawGeometry(Leaf, Fine, Pad); dc.Pop();
 
         // bucket, fuller with every fish of today
@@ -39,6 +40,8 @@ public static class Pond
         dc.DrawGeometry(TinDark, Edge, Rim);
         for (int i = 0; i < Math.Min(5, (a.Today + 1) / 2); i++) { dc.PushTransform(new MatrixTransform(.9, 0, 0, .9, 26 + i * 5.5, 179 - i % 2 * 2)); dc.PushTransform(new RotateTransform(-22 + i * 11 + 7 * Math.Sin(t * 9 + i * 2) * Math.Max(0, Math.Sin(t * .7 + i * 1.9) - .8) * 5)); dc.DrawGeometry(Palette.Brush(Tails[i]), Fine, Tail); dc.Pop(); dc.Pop(); }
         dc.DrawGeometry(Tin, Edge, Pail);
+
+        if (landed && a.Catch.Rank >= Rank.Rare) { var hook = k.Line; Splendour.Behind(dc, a.Catch, hook[hook.Length - 1] + new Vector(0, 26), a.Since, t); }
 
         // the cat puts its weight into it
         dc.PushTransform(new RotateTransform(k.Lean, CatX - 8, Floor));
@@ -76,7 +79,7 @@ public static class Pond
         if (landed)
         {
             var c = a.Catch; var end = line[last];
-            if (c.Rank >= Rank.Rare) for (int i = 0; i < 9; i++) { double w = i * Math.PI * 2 / 9 + t * .6, grow = Math.Min(1, a.Since * 2) * (1 + .1 * Math.Sin(t * 5 + i)); var m = end + new Vector(0, 26); dc.DrawLine(Palette.Pen(Shine, 2.4), m + new Vector(36 * Math.Cos(w), 40 * Math.Sin(w)) * grow, m + new Vector(45 * Math.Cos(w), 50 * Math.Sin(w)) * grow); }
+            if (c.Rank >= Rank.Rare) end += Splendour.Shake(c, a.Since);
             dc.PushTransform(new TranslateTransform(end.X, end.Y));
             dc.PushTransform(new RotateTransform(k.FishTurn + (c.Shape == null ? 74 : 0)));
             dc.PushTransform(c.Shape == null ? new TranslateTransform(25 * c.Long, 0) : new TranslateTransform(0, 19));
@@ -100,7 +103,7 @@ public static class Pond
         if (left) dc.Pop();
     }
 
-    static readonly Brush Wood = Palette.Brush("#D9A05B"), Cork = Palette.Brush("#F0C894"), Shine = Palette.Brush("#FFD35C");
+    static readonly Brush Wood = Palette.Brush("#D9A05B"), Cork = Palette.Brush("#F0C894");
     static readonly Pen Taut = Palette.Pen(Palette.Brush("#8C776B"), 1.3);
 
     // a smooth line through the points

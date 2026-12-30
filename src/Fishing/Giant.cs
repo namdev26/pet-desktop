@@ -11,6 +11,7 @@ public class Pull
     public int Heaves; // a bit for every "HÒ DÔ" they were in time for
     public bool Active; // at it right now
     public bool Awake; // was at the desk when it began, the fish is as heavy as there are of those
+    public bool Angler; // it said itself that it is fishing, older versions pull without
     public bool Along; // fishing, but nothing comes from there (an older version, a full screen): pulls to be seen, and counts for nothing
     public bool Up { get { return Awake || Along; } }
 }
@@ -61,7 +62,7 @@ public static class Giant
     // Every friend who is fishing is on the rope. What they add up to stays what the older versions add up as well.
     public static List<Pull> Everybody(ICollection<Pull> told, IEnumerable<Friend> anglers, long round, bool pulling)
     {
-        return told.Concat(anglers.Where(f => told.All(p => p.Id != f.Id)).Select(f => new Pull { Id = f.Id, Round = round, Along = f.Status == "on", Active = pulling && f.Status == "on" }))
+        return told.Where(p => p.Angler || anglers.Any(f => f.Id == p.Id)).Concat(anglers.Where(f => told.All(p => p.Id != f.Id)).Select(f => new Pull { Id = f.Id, Round = round, Along = f.Status == "on", Active = pulling && f.Status == "on" }))
             .OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
     }
     // Everybody at work two thirds of the time is enough, and so is less with good "HÒ DÔ"s.
