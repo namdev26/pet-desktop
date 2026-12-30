@@ -23,10 +23,11 @@ public class ChatBox
 
     public bool Unsent { get { return typed > 1 && last.Length >= 4; } }
 
-    // Give it the text of the box a few times a second.
-    public Moment? Feed(string text)
+    // Give it the text of the box a few times a second. typing: a key was pressed just now.
+    public Moment? Feed(string text, bool typing = true)
     {
         text = (text ?? "").Trim();
+        if (!typing && text != last && text != "" && text != blank) { last = text; typed = longest = 0; essay = false; return null; } // came by itself, so the user did not write it
         string before = last;
         last = text;
         if (text == before) return null;
@@ -309,7 +310,7 @@ public class ChatWatch
         Box = text == null || place.IsEmpty ? null : Tuple.Create(place);
         if (id != boxId) { boxId = id; box.Forget(); }
         if (text == null) return;
-        var moment = box.Feed(text);
+        var moment = box.Feed(text, quiet <= 7);
         if (moment == null || moment == Moment.Sent && Mimic.Private(box.Message)) return;
         Noticed(moment.Value, box.Message, chat);
     }
@@ -320,7 +321,8 @@ public class ChatWatch
         return e != null && (e.Current.ProcessId == pid || Same(e.Current.ProcessId, pid)) ? e : null;
     }
 
-    // The text of the box, or null when there is none that may be read.
+    // The text of the box, or null when there is none that may be read. Only what can be written in counts:
+    // a click on the messages puts the focus there, and then it would be the words of the others.
     static string Read(Func<AutomationElement> focus, out string id, out System.Windows.Rect place)
     {
         id = null; place = System.Windows.Rect.Empty;
@@ -335,10 +337,15 @@ public class ChatWatch
             {
                 var value = ((ValuePattern)pattern).Current;
                 if (!value.IsReadOnly && value.Value != "") return Short(value.Value);
+                if (value.IsReadOnly && e.Current.ControlType == ControlType.Edit) return null;
             }
             var kind = e.Current.ControlType;
             if (kind != ControlType.Edit && kind != ControlType.Document && kind != ControlType.Group) return null;
-            return e.TryGetCurrentPattern(TextPattern.Pattern, out pattern) ? Short(((TextPattern)pattern).DocumentRange.GetText(400)) : "";
+            if (!e.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return kind == ControlType.Edit ? "" : null;
+            var all = ((TextPattern)pattern).DocumentRange;
+            // a page or a part of one has to say that it can be written in
+            if (kind != ControlType.Edit && !false.Equals(all.GetAttributeValue(TextPattern.IsReadOnlyAttribute))) return null;
+            return Short(all.GetText(400));
         }
         catch (ElementNotAvailableException) { return null; } // the box is gone
         catch (InvalidOperationException) { return null; }

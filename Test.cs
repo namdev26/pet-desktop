@@ -15,7 +15,7 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers();
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -24,6 +24,35 @@ static class Test
         foreach (var f in a.Skip(1))
             using (var b = new D.Bitmap(f))
                 foreach (var l in new Eyes().Find(b, new D.Rectangle[0])) Console.WriteLine("{0}: x {1}-{2}, y {3}", Path.GetFileName(f), l.X1, l.X2, l.Y);
+    }
+
+    // What others write must never come out of the cat as if the user had sent it.
+    static void Strangers()
+    {
+        var mine = new System.Windows.Controls.TextBox { AcceptsReturn = false }; var theirs = new System.Windows.Controls.TextBox { IsReadOnly = true }; var page = new System.Windows.Controls.RichTextBox { IsReadOnly = true };
+        var all = new System.Windows.Controls.StackPanel(); foreach (var c in new System.Windows.Controls.Control[] { mine, theirs, page }) { c.Height = 40; all.Children.Add(c); }
+        System.Windows.Automation.AutomationProperties.SetAutomationId(mine, "mine"); System.Windows.Automation.AutomationProperties.SetAutomationId(theirs, "theirs"); System.Windows.Automation.AutomationProperties.SetAutomationId(page, "page");
+        var w = new Window { Content = all, Width = 300, Height = 200, Left = -5000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false }; w.Show();
+        var root = System.Windows.Automation.AutomationElement.FromHandle(new System.Windows.Interop.WindowInteropHelper(w).Handle);
+        Action<string, string> write = (id, s) => w.Dispatcher.Invoke(new Action(() => { if (id == "page") { page.Document.Blocks.Clear(); page.AppendText(s); } else (id == "mine" ? mine : theirs).Text = s; }));
+        // letter by letter, and then it is gone: a message that was sent. keys: somebody is typing here
+        Func<string, bool, List<string>> act = (id, keys) =>
+        {
+            var said = new List<string>(); var chat = new ChatWatch { Reading = true, Teasing = false }; chat.Noticed = (m, s, p) => { if (m == Moment.Sent) said.Add(s); };
+            Func<System.Windows.Automation.AutomationElement> focus = () => root.FindFirst(System.Windows.Automation.TreeScope.Descendants, new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.AutomationIdProperty, id));
+            write(id, ""); chat.Step(Place.Friends, true, focus);
+            for (int i = 1; i <= 14; i++) { write(id, "tối nay ăn lẩu".Substring(0, i)); if (!keys && i == 1) for (int k = 0; k < 8; k++) chat.Step(Place.Friends, false, focus); chat.Step(Place.Friends, keys, focus); }
+            write(id, ""); chat.Step(Place.Friends, keys, focus);
+            return said;
+        };
+        List<string> a = null, b = null, c1 = null, d = null; Exception wrong = null;
+        var t = new System.Threading.Thread(() => { try { a = act("mine", true); b = act("theirs", true); c1 = act("page", true); d = act("mine", false); } catch (Exception e) { wrong = e; } }); t.Start();
+        while (t.IsAlive) { w.Dispatcher.Invoke(new Action(() => { }), System.Windows.Threading.DispatcherPriority.Background); System.Threading.Thread.Sleep(1); }
+        w.Close(); if (wrong != null) throw wrong;
+        Check(a.Count == 1 && a[0] == "tối nay ăn lẩu", "what the user types and sends is noticed: " + string.Join("|", a));
+        Check(b.Count == 0, "a message that can only be read is not the user's: " + string.Join("|", b));
+        Check(c1.Count == 0, "nor is the page with the messages: " + string.Join("|", c1));
+        Check(d.Count == 0, "nor what appears without a key being pressed: " + string.Join("|", d));
     }
 
     static void Pictures()
@@ -155,6 +184,8 @@ static class Test
         Check(run(new[] { "", "t", "th", "thôi mà", "thôi", "th", "t", "" }) == "<Erased>", "second thoughts are noticed");
         Check(run(new[] { "", "a", new string('a', 5), new string('a', 170), new string('a', 172), "" }).StartsWith("<Essay>|aaa"), "a long message is an essay, once");
         Check(run(new[] { "", "abc", "abcd", "abc", "ab" }) == "", "deleting a few letters is not sending");
+        var other = new ChatBox(); foreach (var s in new[] { "", "t", "tố", "tối nay" }) other.Feed(s, false); Check(other.Feed("", false) == null, "words that came by themselves were not sent by the user");
+        foreach (var s in new[] { "", "o", "ok", "ok nha" }) other.Feed(s); Check(other.Feed("", false) == Moment.Sent && other.Message == "ok nha", "sent with a click on the button");
         Check(Mimic.Whine("Anh ăn cơm chưa") == "Enh en kem che", "whines: " + Mimic.Whine("Anh ăn cơm chưa"));
         Check(Mimic.Whine("Mai đi làm nhé") == "Me đe lèm nhé", "keeps the tones: " + Mimic.Whine("Mai đi làm nhé"));
         Check(Mimic.Private("mã là 123456") && Mimic.Private("https://a.b") && Mimic.Private("a@b.c") && !Mimic.Private("2 giờ nha"), "codes, links and addresses stay private");
@@ -342,11 +373,20 @@ static class Test
         Check(shop.Unpack(Angler.Pack("Cá lóc", 1), out fish, out n) && shop.Stock("Cá lóc") == 15 && shop.Book["Cá lóc"].Count == 14, "a present counts for the shop, not for the book");
         foreach (var bad in new[] { null, "", "Cá lóc", "Cá lóc|0", "Cá lóc|-5", "Cá lóc|100", "Cá lóc|x", "Cá gì đó|3", "Cá lóc|3|3" }) Check(!shop.Unpack(bad, out fish, out n) && shop.Stock("Cá lóc") == 15, "no such present: " + bad);
         Check(shop.Buy(hat) && shop.Stock("Cá lòng tong") == 1 && shop.Stock("Cá lóc") == 0 && shop.Book["Cá lòng tong"].Count == 41 && !shop.Buy(hat), "paid once, and the book is as it was");
+        // clothes for a friend: the giver pays, the friend has them, or the fish when they were there already
+        var giver = new Angler(new Random(1)); var taker = new Angler(new Random(1)); var pirate = Wardrobe.Of(Outfit.Pirate); Wardrobe got; bool had;
+        Check(!giver.Pay(pirate) && giver.Stock("Cá bống") == 0, "nothing is paid without the fish");
+        foreach (var p in pirate.Price) giver.Move(p.Key, p.Value + 1);
+        Check(giver.Pay(pirate) && pirate.Price.All(p => giver.Stock(p.Key) == 1) && !giver.Owned.Contains(Outfit.Pirate), "the giver pays and does not keep them");
+        Check(!giver.UnpackClothes(Angler.Pack("Cá lóc", 1), out got, out had) && !giver.Unpack(Angler.PackClothes(pirate), out fish, out n), "fish are no clothes, clothes are no fish");
+        Check(taker.UnpackClothes(Angler.PackClothes(pirate), out got, out had) && got == pirate && !had && taker.Owned.Contains(Outfit.Pirate) && pirate.Price.All(p => taker.Stock(p.Key) == 0), "the friend has them");
+        Check(taker.UnpackClothes(Angler.PackClothes(pirate), out got, out had) && had && taker.Owned.Count == 1 && pirate.Price.All(p => taker.Stock(p.Key) == p.Value), "a second time it is the fish");
+        foreach (var bad in new[] { null, "", "skin", "skin|", "skin|None", "skin|Tank", "skin|99", "skin|Pirate|1" }) Check(!taker.UnpackClothes(bad, out got, out had) && taker.Owned.Count == 1, "no such clothes: " + bad);
         var shop2 = new Angler(new Random(1)); shop2.Load(shop.Save()); Check(shop2.Owned.Contains(Outfit.Straw) && shop2.Stock("Cá lòng tong") == 1 && shop2.Stock("Cá lóc") == 0 && shop2.Save() == shop.Save(), "clothes and fish are saved");
         foreach (Outfit o in Enum.GetValues(typeof(Outfit)))
         {
             var c = Art.Coats[2].Copy(); c.Clothes = o; line = c.Save(1); var back = Coat.Load(line, out n);
-            Check(back.Clothes == o && back.Modern && back.Look == c.Look && line.Length < 160 && line.Split('\t').Length == 9, "dressed the same over there: " + line);
+            Check(back.Clothes == o && back.Modern && back.Dresses && back.Base == c.Base && back.Look == c.Look && line.Length < 160 && line.Split('\t').Length == 9, "dressed the same over there: " + line);
         }
         // every costume has a voice of its own
         var heard = new HashSet<string>(); int spoken = 0;
@@ -361,7 +401,7 @@ static class Test
         int inRole = Enumerable.Range(0, 400).Count(i => Voices.Of(Outfit.King, When.Idle).Contains(actor.InRole(When.Idle, "Meo~")));
         Check(inRole > 230 && inRole < 330 && plain.InRole(When.Idle, "Meo~") == "Meo~", "in the role most of the time, without a costume never: " + inRole);
         Console.WriteLine(spoken + " lines for " + Wardrobe.All.Length + " costumes");
-        var old = Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#E9504A\tBơ", out n); Check(old != null && old.Clothes == Outfit.None && !old.Modern, "cats from before there were clothes");
+        var old = Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#E9504A\tBơ", out n); Check(old != null && old.Clothes == Outfit.None && !old.Modern && !old.Dresses, "cats from before there were clothes");
     }
 
     static void Sight()

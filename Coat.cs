@@ -17,7 +17,8 @@ public class Coat
     public Extra Extra;
     public Color ExtraColor = Art.C("#E9504A");
     public Outfit Clothes; // bought with fish
-    public bool Modern; // read from a version that knows about clothes and gifts
+    public bool Modern; // read from a version that knows about clothes and fish as presents
+    public bool Dresses; // and from one that takes clothes as presents
     string look;
 
     public Coat(string name, Fur fur, string baseColor, string a = "#F7B267", string b = "#8E93A8", string iris = null)
@@ -49,9 +50,10 @@ public class Coat
     // One line of the saved herd: how many, the look, the name.
     // Versions from before there were clothes take exactly these nine parts. So the clothes hide where a colour can say how
     // transparent it is: 254 for none, 253 for the first... The older ones just paint the bow a little paler.
+    // In the same way the fur says with 254 that clothes can be given to this one.
     public string Save(int count)
     {
-        return string.Join("\t", count, Fur, Hex(Base), Hex(A), Hex(B), Iris == null ? "-" : Hex(Iris.Value), Extra, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (int)Clothes) + Hex(ExtraColor).Substring(1), Name.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "));
+        return string.Join("\t", count, Fur, "#FE" + Hex(Base).Substring(1), Hex(A), Hex(B), Iris == null ? "-" : Hex(Iris.Value), Extra, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (int)Clothes) + Hex(ExtraColor).Substring(1), Name.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "));
     }
 
     // null when the line makes no sense
@@ -66,6 +68,7 @@ public class Coat
             var c = new Coat(p[8].Trim(), fur, p[2], p[3], p[4], p[5] == "-" ? null : p[5]) { Extra = extra };
             var x = Art.C(p[7]);
             c.ExtraColor = Color.FromRgb(x.R, x.G, x.B); c.Modern = x.A < 255;
+            c.Dresses = c.Base.A < 255; c.Base = Color.FromRgb(c.Base.R, c.Base.G, c.Base.B);
             if (Enum.IsDefined(typeof(Outfit), 254 - x.A)) c.Clothes = (Outfit)(254 - x.A);
             count = Math.Max(0, Math.Min(c.Most, count));
             return c;

@@ -141,9 +141,24 @@ public class Angler
     public bool Enough(Wardrobe w) { return w.Price.All(p => Stock(p.Key) >= p.Value); }
     public bool Buy(Wardrobe w)
     {
-        if (Owned.Contains(w.Kind) || !Enough(w)) return false;
-        foreach (var p in w.Price) Move(p.Key, -p.Value);
+        if (Owned.Contains(w.Kind) || !Pay(w)) return false;
         Owned.Add(w.Kind);
+        return true;
+    }
+    public bool Pay(Wardrobe w)
+    {
+        if (!Enough(w)) return false;
+        foreach (var p in w.Price) Move(p.Key, -p.Value);
+        return true;
+    }
+    // Clothes on their way to a friend: "skin|Pirate". had: they were there already, then it is the fish they cost.
+    public static string PackClothes(Wardrobe w) { return "skin|" + w.Kind; }
+    public bool UnpackClothes(string text, out Wardrobe w, out bool had)
+    {
+        var p = (text ?? "").Split('|'); Outfit o; w = null; had = false;
+        if (p.Length != 2 || p[0] != "skin" || !Enum.TryParse(p[1], out o) || (w = Wardrobe.Of(o)) == null) return false;
+        had = !Owned.Add(o);
+        if (had) foreach (var f in w.Price) Move(f.Key, f.Value);
         return true;
     }
     // A present on its way: "Cá rô|5".

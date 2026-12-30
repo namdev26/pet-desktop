@@ -676,6 +676,7 @@ static class Program
         manager.Activate();
     }
 
+    public static void ShowCloset() { ShowManager(); manager.Open(6); }
     public static void Edit(Coat c) { manager.Edit(c); }
     public static Coat EditNew()
     {
