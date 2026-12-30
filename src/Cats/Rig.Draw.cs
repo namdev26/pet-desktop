@@ -106,31 +106,33 @@ public partial class Rig
 
     // the name, under the feet at (0, 0); text is slow to set, and it is the same in every picture
     static readonly Dictionary<string, Drawing> tags = new Dictionary<string, Drawing>();
-    public static void Tag(DrawingContext dc, string name, bool guest)
+    public static void Tag(DrawingContext dc, string name, bool guest, Flag flag = null)
     {
-        string key = Brain.Size + (guest ? "|" : "/") + name;
+        string key = Brain.Size + (guest ? "|" : "/") + (flag == null ? "" : flag.Color + "|") + name;
         Drawing tag;
         if (!tags.TryGetValue(key, out tag))
         {
             var made = new DrawingGroup();
-            using (var on = made.Open()) DrawTag(on, name, guest);
+            using (var on = made.Open()) DrawTag(on, name, guest, flag);
             made.Freeze();
             if (tags.Count > 60) tags.Clear();
             tags[key] = tag = made;
         }
         dc.DrawDrawing(tag);
     }
-    static void DrawTag(DrawingContext dc, string name, bool guest)
+    static void DrawTag(DrawingContext dc, string name, bool guest, Flag flag)
     {
         // readable on small cats too, as far as the picture has room
         double size = Math.Max(15, Math.Min(26, 11 / Brain.Size));
         var f = Words(name, size);
-        if (f.Width > Art.W - 50) f = Words(name, size * (Art.W - 50) / f.Width);
-        double dot = guest ? size * .75 : 0; // a green light: this one comes from somebody online
-        double w = f.Width + 22 + dot, high = Math.Max(25, f.Height + 4);
-        dc.DrawRoundedRectangle(Palette.Solid(Art.C(guest ? "#D6ECFF" : "#FFF3D6")), Line, new Rect(-w / 2, 21 - high, w, high), high / 2, high / 2);
+        double room = Art.W - (flag == null ? 50 : 72);
+        if (f.Width > room) f = Words(name, size * room / f.Width);
+        double dot = guest ? size * .75 : 0, pole = flag == null ? 0 : size * .95; // a green light: this one comes from somebody online. A flag: the guild
+        double w = f.Width + 22 + dot + pole, high = Math.Max(25, f.Height + 4);
+        dc.DrawRoundedRectangle(Palette.Solid(Art.C(flag != null ? flag.Paper : guest ? "#D6ECFF" : "#FFF3D6")), Line, new Rect(-w / 2, 21 - high, w, high), high / 2, high / 2);
         if (guest) dc.DrawEllipse(Online, null, new Point(-w / 2 + 11 + size * .25, 21.5 - high / 2), size * .27, size * .27);
-        dc.DrawText(f, new Point(-f.Width / 2 + dot / 2, 21 - high / 2 - f.Height / 2));
+        dc.DrawText(f, new Point(-f.Width / 2 + (dot + pole) / 2, 21 - high / 2 - f.Height / 2));
+        if (flag != null) { double k = size / 16; dc.PushTransform(new MatrixTransform(k, 0, 0, k, -w / 2 + 10 + dot, 21 - high / 2 - 7.5 * k)); flag.DrawSmall(dc); dc.Pop(); }
     }
 
     // where the speech bubble points

@@ -10,6 +10,7 @@ class CatWindow : Overlay
     public readonly Brain Mind;
     public readonly Coat Coat;
     public string Friend; // whose cat this is, null for our own
+    public Flag Flag; // of the guild it belongs to
     readonly Rig rig;
     // a friend at the pond: the same picture as in the corner, with what that friend really catches
     Rig pondRig; Tackle tackle; readonly Angler angler = new Angler(new Random());
@@ -56,7 +57,7 @@ class CatWindow : Overlay
         {
             Pond.Draw(dc, pondRig, Coat, angler, tackle, pondTime, Mind.Left);
             dc.PushTransform(new TranslateTransform(Mind.Left ? Pond.W - Pond.CatX : Pond.CatX, Pond.Floor));
-            Rig.Tag(dc, Coat.Name, true);
+            Rig.Tag(dc, Coat.Name, true, Flag);
             dc.Pop(); dc.Pop();
             return;
         }
@@ -64,7 +65,7 @@ class CatWindow : Overlay
         if (Over || Guests.Online || Friend != null || Mind.Mood == Mood.Held) // online every cat shows whose it is
         {
             dc.PushTransform(new TranslateTransform(Art.W / 2, Art.Floor));
-            Rig.Tag(dc, Friend != null ? Coat.Name : Guests.Label(Coat), Friend != null);
+            Rig.Tag(dc, Friend != null ? Coat.Name : Guests.Label(Coat), Friend != null, Flag);
             dc.Pop();
         }
         dc.Pop();
@@ -75,7 +76,7 @@ class CatWindow : Overlay
         get
         {
             string pose = Over || Mind.Wear != Prop.None ? null : rig.Loop;
-            return pose == null ? null : Coat.Look + pose + (Friend != null ? "|" + Coat.Name : Guests.Online ? "/" + Guests.Label(Coat) : "");
+            return pose == null ? null : Coat.Look + pose + (Friend != null ? "|" + Coat.Name : Guests.Online ? "/" + Guests.Label(Coat) : "") + (Flag == null ? "" : "|" + Flag.Color);
         }
     }
 

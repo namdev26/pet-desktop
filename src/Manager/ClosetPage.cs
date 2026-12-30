@@ -46,11 +46,11 @@ class ClosetPage
         foreach (var w in Wardrobe.All.OrderBy(w => g.Owned.Contains(w.Kind) ? 0 : g.Enough(w) ? 1 : 2)) clothes.Children.Add(Card(w));
     }
 
-    public static void Price(Wardrobe w, Panel into)
+    public static void Price(System.Collections.Generic.KeyValuePair<string, int>[] price, Panel into)
     {
-        foreach (var p in w.Price)
+        foreach (var p in price)
         {
-            var one = new StackPanel { Width = w.Price.Length > 3 ? 43 : 56, ToolTip = p.Key };
+            var one = new StackPanel { Width = price.Length > 3 ? 43 : 56, ToolTip = p.Key };
             one.Children.Add(new FishPage.Picture(.44) { Kind = Species.Find(p.Key), Known = true, HorizontalAlignment = HorizontalAlignment.Center });
             int have = Fishing.Game.Stock(p.Key);
             var n = Manager.Text(Math.Min(have, p.Value) + "/" + p.Value, 12, true); n.Foreground = have >= p.Value ? Palette.Brush("#3F9A56") : Manager.Quiet;
@@ -69,7 +69,7 @@ class ClosetPage
         inside.Children.Add(Manager.Text(w.Name, 15, true));
         var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 50, Margin = new Thickness(0, 4, 0, 6) };
         if (mine) { var say = Manager.Hint(w.Say); say.TextAlignment = TextAlignment.Center; say.VerticalAlignment = VerticalAlignment.Center; price.Children.Add(say); say.MaxWidth = 160; }
-        else Price(w, price);
+        else Price(w.Price, price);
         inside.Children.Add(price);
         Button b = null; bool sure = false;
         b = Manager.Press(Manager.Text(on ? "Cởi ra" : mine ? "Mặc" : "Đổi", 14, true), on || !mine && !enough ? Brushes.White : Manager.Yellow, (on ? "Cởi " : mine ? "Mặc " : "Đổi ") + w.Name, () =>

@@ -12,6 +12,7 @@ class FriendsPage
     public static UIElement Make() { return new FriendsPage().page; }
 
     readonly StackPanel page = Manager.Page("Bạn bè");
+    readonly GuildCard guild = new GuildCard();
     readonly StackPanel online = new StackPanel(), asking = new StackPanel(), friends = new StackPanel();
     readonly WrapPanel picks = new WrapPanel { Margin = new Thickness(-3, 4, -3, 0) };
     readonly StackPanel myself = new StackPanel { Width = 170, VerticalAlignment = VerticalAlignment.Center };
@@ -46,6 +47,7 @@ class FriendsPage
         me.Children.Add(about);
         page.Children.Add(Manager.Group(me));
         page.Children.Add(asking);
+        page.Children.Add(guild.Panel);
         page.Children.Add(friends);
 
         var codes = new DockPanel { LastChildFill = false };
@@ -93,9 +95,10 @@ class FriendsPage
         if (c.Waiting == 0 && note.Text.StartsWith("Đã gửi")) note.Text = "";
         var all = c.Friends(); var ask = c.Asking();
         // only draw anew what looks different, or a button would vanish under the mouse
-        string look = Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Name + x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat.Substring(f.Cat.IndexOf('\t') + 1) + Guests.Doing(f, "") + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
+        string look = guild.Look + "|" + Guests.MyCat + "|" + string.Join("|", Program.Coats.Select(x => x.Name + x.Look)) + "|" + string.Join("|", ask.Select(f => f.Id + f.Name + f.Cat)) + "|" + c.Waiting + "|" + string.Join("|", all.Select(f => f.Id + f.Name + f.Cat.Substring(f.Cat.IndexOf('\t') + 1) + Guests.Doing(f, "") + (Guests.Alive(f) ? f.Status : "off") + Guests.Unpinned.Contains(f.Id)));
         if (look == drawn) return;
         drawn = look;
+        guild.Draw();
 
         myself.Children.Clear();
         var big = Manager.Press(new Portrait(.62) { Coat = Guests.MyCoat, On = true, Rig = new Rig(2) }, Manager.Lit, "Mèo của bạn: " + Guests.MyCoat.Name, () => Program.Edit(Guests.MyCoat));

@@ -15,7 +15,7 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots(); Guilded();
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -82,6 +82,19 @@ static class Test
         var packed = Studio.Pack(new Shot { Coat = Art.Coats[0] }); var c = new byte[4];
         BitmapFrame.Create((Stream)packed.GetData("PNG")).CopyPixels(new Int32Rect(0, 0, 1, 1), c, 4, 0); Check(c[3] == 0, "copied see-through");
         packed.GetImage().CopyPixels(new Int32Rect(0, 0, 1, 1), c, 4, 0); Check(c.All(x => x == 255), "and white for those who cannot take that");
+    }
+
+    // What follows from who is in a guild. The network part and the rules of the server are tried by Guilds.cs.
+    static void Guilded()
+    {
+        Check(Guild.Clean("  Cá \n Khô\t ", 12) == "Cá Khô" && Guild.Clean(" \r\n ", 12) == "" && Guild.Clean(null, 12) == "" && Guild.Clean("Hội những người lười", 12) == "Hội những ng" && Guild.Clean("12345678901😺", 12) == "12345678901", "a name is one short line");
+        var g = new Guild { Id = "x", Name = "x", Leader = "a", Seen = 1000, Mates = { new Mate { Id = "a" }, new Mate { Id = "b" }, new Mate { Id = "c" } }, CryDay = 7, Cried = 2 };
+        Check(g.After("a") == "b" && g.After("b") == "a" && new Guild { Mates = { new Mate { Id = "a" } } }.After("a") == null, "the one who was there first leads next");
+        Check(g.CriesLeft(7) == 1 && g.CriesLeft(8) == 3 && new Guild { CryDay = 7, Cried = 9 }.CriesLeft(7) == 0, "so many cries a day");
+        Check(!g.Leaderless(1000 + Guild.Lost) && g.Leaderless(1001 + Guild.Lost), "two weeks");
+        Check(Flag.Marks.All(m => Species.Find(m) != null) && Flag.Strong.Length == Flag.Pale.Length && Flag.Strong.Length == Flag.ColorNames.Length && Guild.Price.All(p => Species.Find(p.Key) != null), "there are such pictures, colours and fish");
+        Check(new Flag { Color = 99, Mark = -1 }.Ink == Flag.Strong[0], "a colour from a newer version");
+        var a = new Angler(new Random(1)); foreach (var p in Guild.Price) a.Move(p.Key, p.Value); Check(a.Pay(Guild.Price) && !a.Enough(Guild.Price) && !a.Pay(Guild.Price) && Guild.Price.All(p => a.Stock(p.Key) == 0), "paid once");
     }
 
     // How often a new pose is drawn on a screen with 60 refreshes a second, and that a crowd takes turns.

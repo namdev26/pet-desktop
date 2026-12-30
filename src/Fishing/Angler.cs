@@ -29,17 +29,19 @@ public class Angler
 
     public int Stock(string fish) { Entry e; int m; return Math.Max(0, (Book.TryGetValue(fish, out e) ? e.Count : 0) + (moved.TryGetValue(fish, out m) ? m : 0)); }
     public void Move(string fish, int by) { int m; moved.TryGetValue(fish, out m); moved[fish] = m + by; }
-    public bool Enough(Wardrobe w) { return w.Price.All(p => Stock(p.Key) >= p.Value); }
+    public bool Enough(Wardrobe w) { return Enough(w.Price); }
+    public bool Enough(KeyValuePair<string, int>[] price) { return price.All(p => Stock(p.Key) >= p.Value); }
     public bool Buy(Wardrobe w)
     {
         if (Owned.Contains(w.Kind) || !Pay(w)) return false;
         Owned.Add(w.Kind);
         return true;
     }
-    public bool Pay(Wardrobe w)
+    public bool Pay(Wardrobe w) { return Pay(w.Price); }
+    public bool Pay(KeyValuePair<string, int>[] price)
     {
-        if (!Enough(w)) return false;
-        foreach (var p in w.Price) Move(p.Key, -p.Value);
+        if (!Enough(price)) return false;
+        foreach (var p in price) Move(p.Key, -p.Value);
         return true;
     }
     // Clothes on their way to a friend: "skin|Pirate". had: they were there already, then it is the fish they cost.

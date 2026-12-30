@@ -35,7 +35,7 @@ static class Scenes
     static List<Brain> Crew { get { return Program.Everyone.Select(c => c.Mind).Where(c => c.Free).ToList(); } }
     public static bool GoingHome { get; private set; } // from lining up until they are back
 
-    static void Later(double seconds, Action act)
+    public static void Later(double seconds, Action act)
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
         t.Tick += delegate { t.Stop(); act(); };

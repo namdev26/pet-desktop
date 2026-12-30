@@ -52,6 +52,8 @@ static class Guests
             Keep = s => Saves.Write(Saves.Secret, Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser))),
             Changed = () => ui.BeginInvoke(new Action(() => { Sync(); Changed(); Program.ShowState(); })),
             Arrived = l => ui.BeginInvoke(new Action(() => Open(l))),
+            PutOut = name => ui.BeginInvoke(new Action(() => Scenes.Remind("Bạn đã rời hội" + (name == null ? "" : " " + name)))),
+            Cried = (g, words) => ui.BeginInvoke(new Action(() => CryOut(g, words))),
             Refused = () => ui.BeginInvoke(new Action(() => Scenes.Remind("Ảnh chưa gửi được, server từ chối"))),
             Trouble = (where, e) => { if (!(e is System.Net.WebException)) Trouble.Note("friends " + where, e); },
         };
@@ -113,6 +115,14 @@ static class Guests
         // while the line is down for a moment the cats stay
         if (Online && !Cloud.Connected && Cloud.Problem != null) return;
 
+        foreach (var i in Cloud.Invitations().Where(i => told.Add(i.Id + i.From)))
+        {
+            var from = Cloud.Friends().FirstOrDefault(f => f.Id == i.From);
+            Scenes.Remind(new Note { Text = "🚩 Mời bạn vào hội " + i.Name, Time = Office.Show(DateTime.Now.TimeOfDay), Who = from == null ? null : from.Name, Open = Program.ShowFriends }, null);
+        }
+        foreach (var c in Program.cats) c.Flag = Online && c.Coat == MyCoat ? Cloud.Guild : null;
+        foreach (var g in guests) g.Window.Flag = Cloud.FlagOf(g.Id);
+
         foreach (var g in guests.Where(g => want.All(f => f.Id != g.Id)).ToList())
         {
             if (Unpinned.Contains(g.Id)) { Remove(g); continue; } // unticked: at once, like the own cats
@@ -148,7 +158,7 @@ static class Guests
     {
         var a = F.Screen.FromPoint(F.Cursor.Position).WorkingArea;
         double x = (a.X + a.Width * (.1 + .8 * rnd.NextDouble())) / Program.Scale;
-        var w = new CatWindow(ToCoat(f), new Brain(x, a.Y / Program.Scale - 80, new Random(rnd.Next()))) { Friend = f.Id };
+        var w = new CatWindow(ToCoat(f), new Brain(x, a.Y / Program.Scale - 80, new Random(rnd.Next()))) { Friend = f.Id, Flag = Cloud.FlagOf(f.Id) };
         var g = new Guest { Window = w, Id = f.Id, Line = f.Cat, Name = f.Name };
         guests.Add(g);
         Brain.Cats.Add(w.Mind);
@@ -187,6 +197,18 @@ static class Guests
         if (m.Out) { var s = F.Screen.PrimaryScreen.WorkingArea; m.Return((s.X + s.Width * rnd.NextDouble()) / Program.Scale, s.Y / Program.Scale - 80); m.Wear = status == "meet" ? Prop.Headset : fishes ? Prop.Rod : Prop.None; if (!Program.Away) g.Window.Show(); }
         else m.StopLeaving();
         m.Stir();
+    }
+
+    // The leader called something out: all cats of the guild that are here join in, one after the other.
+    static void CryOut(string guild, string words)
+    {
+        if (Program.Away || Scenes.Meeting) return;
+        int i = 0;
+        foreach (var c in Program.cats.Concat(Windows).Where(c => c.Flag != null && c.Flag.Id == guild && !c.Mind.Out).ToList())
+        {
+            var m = c.Mind; if (m.Note != null) continue; // busy with a message
+            Scenes.Later(.25 * i++, () => { m.Stay(Mood.Happy, 4, null); m.Tell(words, 6); });
+        }
     }
 
     // ---- back and forth ----
@@ -271,6 +293,20 @@ static class Guests
         mine.Mind.Tell(f.Name + (l.Kind == "pet" ? " vuốt nè~" : l.Kind == "fish" ? " cho cá nè!" : " chọc nè!"), 6);
     }
 
+    static readonly HashSet<string> told = new HashSet<string>(); // invitations I know of
+    public static readonly HashSet<string> Invited = new HashSet<string>(); // since the app was started
+    public static void Invite(string id, string name)
+    {
+        var ui = Dispatcher.CurrentDispatcher;
+        Cloud.Invite(id, wrong => ui.BeginInvoke(new Action(() =>
+        {
+            if (wrong != null) { Scenes.Remind(wrong); return; }
+            Invited.Add(id);
+            var g = guests.FirstOrDefault(x => x.Id == id); if (g != null) g.Window.Mind.Tell("Để tui nghĩ đã~", 6);
+            Changed();
+        })));
+    }
+
     public static void Menu(string id)
     {
         var f = Cloud.Friends().FirstOrDefault(x => x.Id == id);
@@ -280,6 +316,8 @@ static class Guests
         if (Cloud.Friends().Count > 1) m.Items.Add("Nhắn tất cả...").Click += delegate { new Write(null, "tất cả").Show(); };
         m.Items.Add("Tặng quà...").Click += delegate { Give.Open(id, f.Name); };
         m.Items.Add("Chọc").Click += delegate { Send(id, "poke"); };
+        var mine = Cloud.Guild; var theirs = Cloud.FlagOf(id);
+        if (mine != null && mine.Leader == Cloud.Id && !mine.Full && theirs == null) m.Items.Add("Mời vào hội " + mine.Name).Click += delegate { Invite(id, f.Name); };
         m.Items.Add("Ẩn mèo này").Click += delegate { Pin(new[] { id }, false); };
         Program.Popup(m);
     }

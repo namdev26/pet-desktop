@@ -54,6 +54,7 @@ static partial class Program
 
     public static void OpenPage(int page) { ShowManager(); manager.Open(page); }
 
+    public static void ShowFriends() { OpenPage(2); }
     public static void ShowCloset() { ShowManager(); manager.Open(6); }
 
     public static void Edit(Coat c) { manager.Edit(c); }

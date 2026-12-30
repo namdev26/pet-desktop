@@ -21,7 +21,7 @@ public class Letter { public string Id, From, Kind, Text; public long At; public
 // The friends on the network: a Firebase Realtime Database, spoken to with plain web requests.
 // Nothing here runs before the user goes online. One connection waits for news, everything else is a short request when something happens.
 // All of it on two threads of its own, the cats never wait for the network.
-public class Cloud
+public partial class Cloud
 {
     // The address and the web key of the database. Both are public by nature, what protects the data are the rules (docs/firebase-rules.json).
     public static string Url = "https://desktop-pets-aadab-default-rtdb.asia-southeast1.firebasedatabase.app", Key = "AIzaSyA1jfgdt6jC0noVQHZBnwySs7bqX2yBm-4", Space = "";
@@ -99,6 +99,7 @@ public class Cloud
         var l = listening; if (l != null) try { l.Abort(); } catch (WebException) { }
         connected = false;
         lock (gate) { feed = null; greeted.Clear(); }
+        ForgetGuild();
         Changed();
     }
 
@@ -163,7 +164,7 @@ public class Cloud
 
     public void Unfriend(string friend)
     {
-        lock (gate) { trusted.Remove(friend); met.Remove(friend); greeted.Remove(friend); }
+        lock (gate) { trusted.Remove(friend); met.Remove(friend); greeted.Remove(friend); flaggedTo.Remove(friend); }
         Changed();
         Remember();
         Sure(() =>
@@ -172,6 +173,8 @@ public class Cloud
             Delete("feed/" + friend + "/ask/" + id);
             Delete("ok/" + id + "/" + friend);
             Delete("feed/" + id + "/who/" + friend);
+            Delete("feed/" + friend + "/flag/" + id);
+            Delete("feed/" + id + "/flag/" + friend);
         });
     }
 
@@ -384,7 +387,7 @@ public class Cloud
                 {
                     var d = (Dictionary<string, object>)json.DeserializeObject(line.Substring(6));
                     lock (gate) feed = Tree.Apply(feed, (string)d["path"], d["data"], what == "patch");
-                    if (!connected) { connected = true; Problem = null; good(); }
+                    if (!connected) { connected = true; Problem = null; good(); lock (gate) flaggedTo.Clear(); Sure(() => LookGuild()); }
                     // these come many times a second while everybody pulls, and change nothing else
                     if (OnlyPulls((string)d["path"], d["data"])) SetClock(); else News();
                 }
@@ -412,10 +415,10 @@ public class Cloud
             fresh = who.Keys.Where(f => trusted.Contains(f) && greeted.Add(f)).ToArray();
             newFaces = fresh.Count(met.Add) > 0;
             left = met.Where(f => !who.ContainsKey(f)).ToArray(); // was a friend, took the cat back
-            foreach (var f in left) { met.Remove(f); trusted.Remove(f); greeted.Remove(f); }
+            foreach (var f in left) { met.Remove(f); trusted.Remove(f); greeted.Remove(f); flaggedTo.Remove(f); }
         }
         if (fresh.Length > 0) Sure(() => Tell(fresh)); // they show up here: show up there
-        foreach (var f in left) { var gone = f; Sure(() => Delete("ok/" + id + "/" + gone)); }
+        foreach (var f in left) { var gone = f; Sure(() => { Delete("ok/" + id + "/" + gone); Delete("feed/" + id + "/flag/" + gone); }); }
         if (newFaces || left.Length > 0) Remember();
         foreach (var l in letters)
         {
@@ -424,6 +427,7 @@ public class Cloud
             // a pat from yesterday is nothing to wake up for, a message or a present is
             if (l.Value != null && trusted.Contains(l.Value.From) && Now - l.Value.At < (!string.IsNullOrEmpty(l.Value.Text) ? 3 * 24 * 3600000L : 300000)) Arrived(l.Value);
         }
+        Listened(fresh.Length > 0);
         Changed();
     }
 
