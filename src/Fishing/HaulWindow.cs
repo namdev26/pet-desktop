@@ -122,7 +122,7 @@ class HaulWindow : Overlay
 
     static readonly Brush Ink = Palette.Brush("#7B4030"), White = Palette.Brush("#FFFFFF");
     static readonly Brush Bank = Palette.Brush("#BFD58F"), Pool = Palette.Brush("#8FD0E8"), Deep = Palette.Brush("#6DB6D6"), Foam = Palette.Brush("#E3F5FB"), Dark = Palette.Brush("#553B6A86"),
-        Bar = Palette.Brush("#FFF3D6"), Fill = Palette.Brush("#FFB53D"), Good = Palette.Brush("#7DBB62"), Red = Palette.Brush("#E9604F"), Gold = Palette.Brush("#FFD35C");
+        Bar = Palette.Brush("#FFF3D6"), Good = Palette.Brush("#7DBB62"), Red = Palette.Brush("#E9604F"), Gold = Palette.Brush("#FFD35C");
     static readonly Pen Edge = Palette.Pen(Ink, 2.4), Fine = Palette.Pen(Ink, 1.6);
     static readonly Pen RopeOut = Palette.Pen(Ink, 7.4), RopeIn = Palette.Pen(Palette.Brush("#E8C48A"), 4.2);
     static readonly Geometry Arrow = Palette.Shape("M-7,-22 L7,-22 L7,-6 L16,-6 L0,14 L-16,-6 L-7,-6Z"), Star = Palette.Shape("M0,-9 L2.6,-3 L9,-2.7 L4,1.500 L5.7,7.8 L0,4.2 L-5.7,7.8 L-4,1.500 L-9,-2.7 L-2.6,-3Z"), Drop = Palette.Shape("M0,-5 C3,0 3.500,4 0,4.500 C-3.500,4 -3,0 0,-5Z");
@@ -160,7 +160,7 @@ class HaulWindow : Overlay
         if (won) Lots(dc, after);
         if (given) Fish(dc, fish, done, after, won, lost, pull, false); else if (won) Sparkle(dc, after);
         dc.Pop();
-        Head(dc, fish, done, won, lost, pull, call);
+        if (won) Head(dc, fish);
         Talk(dc, z);
         dc.Pop();
     }
@@ -260,35 +260,14 @@ class HaulWindow : Overlay
         dc.DrawEllipse(null, Palette.Pen(sure ? Red : Gold, 5), new Point(x, Floor - 1), 46, 10);
     }
 
-    // What it is, how far they are and how long they still have; or the call; or how it ended.
-    void Head(DrawingContext dc, Species fish, double done, bool won, bool lost, bool pull, int call)
+    // Who has got it. While they pull there is nothing to read, the fish itself shows how far they are.
+    void Head(DrawingContext dc, Species fish)
     {
         double size = 13 * Px, middle = wide / 2, y = 13 * Px, second = 38 * Px;
-        if (won)
-        {
-            string caught = fish.Name + " " + Species.Kilos(Giant.Weight(Haul.Round)); var lucky = Haul.Lucky; bool known = Haul.After > Giant.Known && lucky != null;
-            Banner(dc, !known ? "KÉO LÊN RỒI!  " + caught : hands[lucky.Id].Name + " ĐƯỢC CÁ!!!", middle, y, size * 1.05, known ? Red : Good);
-            if (known) Banner(dc, caught + (Haul.Mine(lucky) ? string.Concat(Giant.Share(Haul.Round).Select(s => ", " + s.Value + " " + s.Key.Name)) : ""), middle, second, size * .85, null);
-            else if (Haul.After > Giant.Lots) Banner(dc, "Con này về tay ai đây???", middle, second, size * .85, null);
-            return;
-        }
-        if (lost) { Banner(dc, "Sẩy mất rồi... " + fish.Name + " hẹn lần sau", middle, y, size, null); return; }
-        if (!pull) { Banner(dc, "Có con gì BỰ lắm!  Kéo sau " + Math.Max(0, (int)Math.Ceiling(-Haul.Since)) + " giây", middle, y, size, null); return; }
-        if (call >= 0)
-        {
-            int n = Haul.All.Count(p => Haul.Heaved(p, call)), heads = Math.Max(n, Giant.Up(Haul.All));
-            double beat = 1 + .06 * Math.Sin(t * 22);
-            dc.PushTransform(new ScaleTransform(beat, beat, middle, y));
-            Banner(dc, "HÒ DÔ!!!  " + n + "/" + heads, middle, y, size * 1.25, n * 2 > heads ? Good : Red);
-            dc.Pop();
-        }
-        else
-        {
-            Banner(dc, fish.Name + "  0:" + Math.Max(0, (int)Math.Ceiling(Giant.Length - Haul.Since)).ToString("00"), middle, y, size * .85, null);
-        }
-        double w = 120 * Px, top = 26 * Px, high = 7 * Px, left = middle - w / 2;
-        dc.DrawRoundedRectangle(Bar, Fine, new Rect(left, top, w, high), high / 2, high / 2);
-        if (done > .03) dc.DrawRoundedRectangle(done > .75 ? Good : Fill, null, new Rect(left + 1, top + 1, (w - 2) * done, high - 2), high / 2 - 1, high / 2 - 1);
+        string caught = fish.Name + " " + Species.Kilos(Giant.Weight(Haul.Round)); var lucky = Haul.Lucky; bool known = Haul.After > Giant.Known && lucky != null;
+        Banner(dc, !known ? "KÉO LÊN RỒI!  " + caught : hands[lucky.Id].Name + " ĐƯỢC CÁ!!!", middle, y, size * 1.05, known ? Red : Good);
+        if (known) Banner(dc, caught + (Haul.Mine(lucky) ? string.Concat(Giant.Share(Haul.Round).Select(s => ", " + s.Value + " " + s.Key.Name)) : ""), middle, second, size * .85, null);
+        else if (Haul.After > Giant.Lots) Banner(dc, "Con này về tay ai đây???", middle, second, size * .85, null);
     }
     static void Banner(DrawingContext dc, string s, double x, double y, double size, Brush color)
     {

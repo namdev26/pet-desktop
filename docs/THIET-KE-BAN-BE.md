@@ -81,7 +81,7 @@ Cứ 2,5-5 phút có một con cá to lên ở hồ của mọi người cùng l
 - Báo trước 20 giây, kéo 1 phút, rồi khoảng 20 giây xem kết quả. Phải có từ 2 người đang câu và đang ngồi máy. Người không ngồi máy thì mèo ngủ gật, cá không nặng thêm vì họ.
 - Ai vừa đụng phím hay chuột trong 2 giây thì mèo người đó đang kéo. Bốn lần "HÒ DÔ" mỗi vòng, càng nhiều người đang làm việc đúng lúc đó thì kéo càng khoẻ.
 - Kéo được thì quay số, một người trong những ai có kéo được hết: con cá vào sổ, kèm 1 con hiếm và 3 con ngon. Cá khổng lồ không tặng được.
-- Cảnh kéo không ghi tên từng mèo (nhiều người là rối), thanh tiến trình nhỏ.
+- Cảnh kéo không có tên mèo, dòng "HÒ DÔ", đồng hồ hay thanh tiến trình (nhìn rối), chỉ có mèo nói. Kéo được rồi mới hiện chữ báo ai được cá.
 - Người trúng đội cá chạy qua chạy lại ở cạnh dưới màn hình, đúng tốc độ mèo chạy bình thường, cả nhóm đuổi theo đòi chia, khóc, trêu, rồi quây lại ăn vạ. Khoảng 16 giây.
 - Hiện khi bật Bạn bè. Chỉ ai đang câu cá mới vào kéo, người không câu thì đứng xem, mèo của họ vẫn đi lại như thường. Mọi bạn bè đang câu đều nắm dây; ai còn bản cũ hay đang mở toàn màn hình thì mèo kéo cho vui, không tính sức và không quay số. Mèo to bằng cỡ đã chỉnh trong app. Đang họp, đang giấu mèo, đang mở toàn màn hình thì không hiện.
 
