@@ -22,7 +22,7 @@ static class Haul
     static Pull me, told; // what I do, and what the others know of it
     static double toldAt, effort, idle = 99;
 
-    static bool Able { get { return Guests.Online && Guests.Cloud.Connected && Fishing.On && !Program.Away && !Scenes.Meeting && !Scenes.GoingHome; } }
+    static bool Able { get { return Guests.Online && Guests.Cloud.Connected && !Program.Away && !Scenes.Meeting && !Scenes.GoingHome; } }
 
     // It is on the screen, and all who pull are in there.
     public static bool Shown { get { return window != null && window.Visible || chase != null; } }
@@ -53,11 +53,11 @@ static class Haul
         if (heaves) me.Heaves |= 1 << call;
         Tell(heaves);
         // of mine only what the others know as well, or it could be enough here and never there
-        All = Guests.Cloud.Pulls(Round).Where(p => p.Id != me.Id).Concat(new[] { told ?? me }).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+        All = Giant.Everybody(Guests.Cloud.Pulls(Round).Where(p => p.Id != me.Id).Concat(new[] { told ?? me }).ToList(), Guests.Cloud.Friends().Where(Guests.Alive), Round, Now == Stage.Pull);
         Step();
         if (Round == 0) return;
 
-        bool show = Able && Now != Stage.Nobody && (Now != Stage.Gather || Giant.Heads(All) > 1);
+        bool show = Able && Now != Stage.Nobody && (Now != Stage.Gather || Giant.Up(All) > 1);
         if (show && window == null && !(Now == Stage.Won && After > Giant.Chase)) window = new HaulWindow();
         if (window == null) return;
         if (chase == null && show && Now == Stage.Won && After > Giant.Chase && Lucky != null) chase = new Chase(window);
@@ -78,7 +78,7 @@ static class Haul
 
     static void Step()
     {
-        if (Now == Stage.Gather && Since >= 0) Now = Giant.Heads(All) > 1 ? Stage.Pull : Stage.Nobody; // too heavy for one
+        if (Now == Stage.Gather && Since >= 0) Now = Giant.Up(All) > 1 ? Stage.Pull : Stage.Nobody; // too heavy for one
         if (Now == Stage.Pull)
         {
             if (Done >= 1) { Now = Stage.Won; Ended = Since; }
@@ -108,7 +108,7 @@ static class Haul
     public static bool Mine(Pull p) { return p.Id == me.Id; }
 
     public static int Calling { get { return Now == Stage.Pull ? Giant.Calling(Round, Since) : -1; } }
-    public static bool Heaved(Pull p, int call) { return (p.Heaves >> call & 1) == 1; }
+    public static bool Heaved(Pull p, int call) { return p.Along || (p.Heaves >> call & 1) == 1; }
 
     // Only when there is something new, and not more often than that is seen.
     static void Tell(bool atOnce)

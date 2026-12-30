@@ -13,21 +13,22 @@ class HaulWindow : Overlay
     class Hand { public Rig Rig; public Coat Coat; public string Name; public double X, Step; public Mood Mood; }
 
     const double Water = 292; // the cats stand to the right of it
-    public static double Zoom { get { return Math.Max(.5, Math.Min(.8, Brain.Size)); } }
+    public static double Zoom { get { return Brain.Size; } } // the cats are as large as they always are
     static double Px { get { return 1 / Zoom; } } // one pixel: writing stays readable however small the cats are
     static double Floor { get { return 72 * Px + 146; } } // room for two lines and what one of them says
-    static double High { get { return Floor + 10 + 40 * Px; } } // and for two rows of names below
+    static int Rows { get { return (int)Math.Ceiling(76 / (Apart * Zoom)); } } // of names below, so that they do not cover each other
+    static double High { get { return Floor + 10 + (2 + 19 * Math.Max(2, Rows)) * Px; } }
     readonly Dictionary<string, Hand> hands = new Dictionary<string, Hand>();
     double t, slip, vigour;
     int count;
     Point corner;
-    double wide;
+    double wide, aside; // the writing may need more room than small cats do, then they stand in the middle of it
 
     // Only to look at: the mouse goes right through it.
     public HaulWindow() : base(true) { Look(); Fit(); Redraw(); }
 
     // for the chase that starts here
-    public Point Feet(string id) { return new Point(corner.X + (hands[id].X - slip) * Zoom, corner.Y + Floor * Zoom); }
+    public Point Feet(string id) { return new Point(corner.X + (aside + hands[id].X - slip) * Zoom, corner.Y + Floor * Zoom); }
     public Coat CoatOf(string id) { return hands[id].Coat; }
     public string NameOf(string id) { return hands[id].Name; }
 
@@ -36,7 +37,7 @@ class HaulWindow : Overlay
     // At the pond of this user, who has put it where it is not in the way.
     void Fit()
     {
-        count = Haul.All.Count; wide = Water + 60 + Apart * count + 50;
+        count = Haul.All.Count; double scene = Water + 60 + Apart * count + 50; wide = Math.Max(scene, 380 * Px); aside = (wide - scene) / 2;
         double z = Zoom, s = Program.Scale; Point at = Fishing.Middle;
         var a = F.Screen.FromPoint(new D.Point((int)(at.X * s), (int)(at.Y * s))).WorkingArea;
         SetSize(wide * z, High * z);
@@ -66,7 +67,7 @@ class HaulWindow : Overlay
         Look();
         if (count != Haul.All.Count) Fit();
         int call = Haul.Calling; bool pull = Haul.Now == Haul.Stage.Pull;
-        int heads = Math.Max(1, Giant.Heads(Haul.All)), active = Haul.All.Count(p => p.Active), heaving = call < 0 ? 0 : Haul.All.Count(p => Haul.Heaved(p, call));
+        int heads = Math.Max(1, Giant.Up(Haul.All)), active = Haul.All.Count(p => p.Active), heaving = call < 0 ? 0 : Haul.All.Count(p => Haul.Heaved(p, call));
         double want = !pull ? 0 : Math.Min(1, active / (double)heads) * .6 + (heaving > 0 ? .25 + .3 * heaving / heads : 0);
         vigour += (want - vigour) * Math.Min(1, dt * 4);
         // the fish pulls the whole row to the water, the row pulls back
@@ -81,7 +82,7 @@ class HaulWindow : Overlay
             bool there = Math.Abs(place - h.X) < 2;
             double lost = Haul.After - i * .07; bool envy = won && Haul.After > Giant.Known && p != lucky;
             h.Mood = !there ? Mood.Walk : won ? (envy || Haul.After > 1.2 && Haul.After < Giant.Known ? Mood.Sit : Mood.Happy) : Haul.Now == Haul.Stage.Lost ? (lost < 0 ? Mood.Pull : lost < .55 ? Mood.Tumble : Mood.Dizzy)
-                : pull ? (p.Active || call >= 0 && Haul.Heaved(p, call) ? Mood.Pull : p.Awake ? Mood.Sit : Mood.Sleep) : p.Awake ? Mood.Sit : Mood.Sleep;
+                : pull ? (p.Active || call >= 0 && Haul.Heaved(p, call) ? Mood.Pull : p.Up ? Mood.Sit : Mood.Sleep) : p.Up ? Mood.Sit : Mood.Sleep;
             h.Rig.Effort = call >= 0 && Haul.Heaved(p, call) ? 1 : .45;
             h.Rig.Alert = true; h.Rig.Cry = envy && i % 3 == 1;
             h.Step += Math.Abs(h.X - was) * .235;
@@ -121,6 +122,7 @@ class HaulWindow : Overlay
         var fish = Giant.Fish(Haul.Round); int call = Haul.Calling;
         bool won = Haul.Now == Haul.Stage.Won, lost = Haul.Now == Haul.Stage.Lost, pull = Haul.Now == Haul.Stage.Pull;
         double done = won ? 1 : Haul.Done, after = won || lost ? since - Haul.Ended : 0;
+        dc.PushTransform(new TranslateTransform(aside, 0));
 
         dc.DrawEllipse(Bank, Edge, new Point(150, Floor), 142, 24); dc.DrawEllipse(Pool, Fine, new Point(150, Floor - 2), 126, 17);
         dc.DrawEllipse(Deep, null, new Point(150, Floor + 2), 92, 9);
@@ -131,6 +133,7 @@ class HaulWindow : Overlay
         Paws(dc);
         if (won) Lots(dc, after);
         if (given) Fish(dc, fish, done, after, won, lost, pull, false); else if (won) Sparkle(dc, after);
+        dc.Pop();
         Head(dc, fish, done, won, lost, pull, call);
         Talk(dc, z);
         dc.Pop();
@@ -198,12 +201,12 @@ class HaulWindow : Overlay
         h.Rig.Draw(dc, h.Coat, false);
         dc.Pop();
         if (h.Mood == Mood.Pull) for (int k = 0; k < 2; k++) { double q = (t * 1.3 + k * .5 + i * .3) % 1; dc.PushTransform(new TranslateTransform(h.X - slip + 26 + 20 * q + k * 6, Floor - 112 + 24 * q * q - 10 * q)); dc.DrawGeometry(Faded(0x86C8E8, 1 - q), null, Drop); dc.Pop(); }
-        // whose it is, in two rows when they stand close; bright while it pulls
-        double size = 11 * Px, y = Floor + 8 + 10 * Px + (i % 2) * 19 * Px;
+        // whose it is, in more rows when they stand close; bright while it pulls
+        double size = 11 * Px, y = Floor + 8 + 10 * Px + (i % Rows) * 19 * Px;
         var f = Set(h.Name, size, Ink);
         bool best = pull && Haul.Since > 6 && Giant.Best(Haul.All) == p;
         var box = new Rect(h.X - slip - f.Width / 2 - 5 * Px, y - 9 * Px, f.Width + 10 * Px, 18 * Px);
-        dc.DrawRoundedRectangle(p.Active ? Lit : p.Awake ? White : Quiet, Haul.Mine(p) ? Edge : Fine, box, 9, 9);
+        dc.DrawRoundedRectangle(p.Active ? Lit : p.Up ? White : Quiet, Haul.Mine(p) ? Edge : Fine, box, 9, 9);
         dc.DrawText(f, new Point(h.X - slip - f.Width / 2, y - f.Height / 2));
         if (best) { dc.PushTransform(new TranslateTransform(box.Left, box.Top + 2)); dc.DrawGeometry(Gold, Fine, Star); dc.Pop(); }
     }
@@ -255,7 +258,7 @@ class HaulWindow : Overlay
         if (!pull) { Banner(dc, "Có con gì BỰ lắm!  Kéo sau " + Math.Max(0, (int)Math.Ceiling(-Haul.Since)) + " giây", middle, y, size, null); return; }
         if (call >= 0)
         {
-            int n = Haul.All.Count(p => Haul.Heaved(p, call)), heads = Math.Max(n, Giant.Heads(Haul.All));
+            int n = Haul.All.Count(p => Haul.Heaved(p, call)), heads = Math.Max(n, Giant.Up(Haul.All));
             double beat = 1 + .06 * Math.Sin(t * 22);
             dc.PushTransform(new ScaleTransform(beat, beat, middle, y));
             Banner(dc, "HÒ DÔ!!!  " + n + "/" + heads, middle, y, size * 1.25, n * 2 > heads ? Good : Red);
@@ -284,7 +287,7 @@ class HaulWindow : Overlay
         double clock = Haul.Since + Giant.Gather; int turn = (int)(clock / 6);
         if (Haul.Calling >= 0 || clock % 6 > 4.2 || clock < 0) return;
         var all = Haul.All; int who = Giant.Dice(Haul.Round, 100 + turn, all.Count);
-        for (int i = 0; i < all.Count && !all[who].Awake; i++) who = (who + 1) % all.Count;
+        for (int i = 0; i < all.Count && !all[who].Up; i++) who = (who + 1) % all.Count;
         var asleep = all.Where(p => !p.Active && p != all[who]).ToList(); var best = Giant.Best(all);
         string lazy = asleep.Count == 0 ? null : hands[asleep[Giant.Dice(Haul.Round, 300 + turn, asleep.Count)].Id].Name, strong = best == null || best == all[who] ? null : hands[best.Id].Name;
         var lines = Haul.Now == Haul.Stage.Won ? (Haul.After < Giant.Known ? new[] { "Tui! Tui! Tui!", "Cho tui đi mà~", "Hồi hộp quá trời!", "Lần này phải là tui!" } : new[] { "Ơ... sao hông phải tui?", "Gì kỳ vậy!!!", "Khoan, quay lại đi!" })
@@ -294,7 +297,7 @@ class HaulWindow : Overlay
             : new[] { lazy == null ? "Kéo đều tay nha!" : lazy + " ơi, kéo coi!", lazy == null ? "Hai ba, kéo!" : lazy + " đâu rồi???", strong == null ? "Tui kéo muốn gãy lưng!" : strong + " kéo khoẻ dữ!", "Nó kéo tụi mình xuống nước kìa!", "Đừng ai buông tay!" };
         var hand = hands[all[who].Id];
         var f = Toys.BubbleText(lines[Giant.Dice(Haul.Round, 200 + turn, lines.Length)]);
-        double x = hand.X - slip + hand.Rig.HeadX, half = (f.Width + 24) / 2 / z, shift = Math.Max(half - x, Math.Min(wide - half - x, 0));
+        double x = aside + hand.X - slip + hand.Rig.HeadX, half = (f.Width + 24) / 2 / z, shift = Math.Max(half - x, Math.Min(wide - half - x, 0));
         dc.PushTransform(new TranslateTransform(x, Math.Max((f.Height + 18) / z, Floor + hand.Rig.HeadTop + 6)));
         dc.PushTransform(new ScaleTransform(1 / z, 1 / z)); Toys.DrawBubble(dc, f, shift * z); dc.Pop(); dc.Pop();
     }

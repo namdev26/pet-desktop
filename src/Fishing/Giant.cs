@@ -11,6 +11,8 @@ public class Pull
     public int Heaves; // a bit for every "HÒ DÔ" they were in time for
     public bool Active; // at it right now
     public bool Awake; // was at the desk when it began, the fish is as heavy as there are of those
+    public bool Along; // online, but nothing comes from there (an older version, a full screen): pulls to be seen, and counts for nothing
+    public bool Up { get { return Awake || Along; } }
 }
 
 // The rules of the giant fish that all friends pull out together. Nobody is in charge: when it comes and how it goes follows from the clock
@@ -55,6 +57,13 @@ public static class Giant
     public static double Weight(long round) { var f = Fish(round); return Math.Round(f.Least + (f.Most - f.Least) * Math.Pow(Dice(round, 2, 1000) / 1000.0, 1.6)); }
 
     public static int Heads(IEnumerable<Pull> all) { return all.Count(p => p.Awake); }
+    public static int Up(IEnumerable<Pull> all) { return all.Count(p => p.Up); }
+    // Every friend who is online is on the rope. What they add up to stays what the older versions add up as well.
+    public static List<Pull> Everybody(ICollection<Pull> told, IEnumerable<Friend> online, long round, bool pulling)
+    {
+        return told.Concat(online.Where(f => told.All(p => p.Id != f.Id)).Select(f => new Pull { Id = f.Id, Round = round, Along = f.Status == "on", Active = pulling && f.Status == "on" }))
+            .OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+    }
     // Everybody at work two thirds of the time is enough, and so is less with good "HÒ DÔ"s.
     public static double Need(int heads) { return 45.0 * Math.Max(1, heads); }
     static int Count(int bits) { int n = 0; for (int k = 0; k < Calls; k++) n += bits >> k & 1; return n; }

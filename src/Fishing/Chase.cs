@@ -23,7 +23,7 @@ class Chase
     {
         round = Haul.Round; zoom = HaulWindow.Zoom;
         var lucky = Haul.Lucky;
-        foreach (var p in new[] { lucky }.Concat(Haul.All.Where(p => p != lucky && (p.Awake || Giant.Score(p) > 0))))
+        foreach (var p in new[] { lucky }.Concat(Haul.All.Where(p => p != lucky && (p.Up || Giant.Score(p) > 0))))
         {
             int i = all.Count;
             all.Add(new Runner { Who = p, Place = i, From = scene.Feet(p.Id), X = scene.Feet(p.Id).X, Part = (Part)((Giant.Dice(round, 40, 3) + i) % 3), Late = i == 0 ? 0 : .3 + .17 * i,
@@ -99,12 +99,13 @@ class RunnerWindow : Overlay
     const double W = 300, Low = 40, High = 330, Bare = 206; // with the giant on its head it needs more room
     readonly Rig rig; readonly Coat coat; readonly string shape; readonly bool mine; readonly double zoom; readonly int seat = seats++; static int seats;
     public readonly string Whose;
-    double high, step; public bool West;
+    double high, low, step; public bool West;
 
     public RunnerWindow(Coat coat, string owner, bool mine, string shape, double zoom, double age) : base(true)
     {
         this.coat = coat; Whose = owner; this.mine = mine; this.shape = shape; this.zoom = zoom; rig = new Rig(age) { Alert = true };
-        high = shape == null ? Bare : High;
+        low = Math.Max(Low, 17 / zoom); // the name is as large under a small cat
+        high = (shape == null ? Bare : High) + low - Low;
         SetSize(W * zoom, high * zoom);
     }
     public double Tall { get { return shape == null ? -rig.HeadTop : 236; } } // of all it carries, over the ground
@@ -113,7 +114,7 @@ class RunnerWindow : Overlay
     {
         West = west; step = newStep; rig.Cry = cry;
         rig.Update(dt, mood, step, v, mood == Mood.Jump ? -200 : 0, west, new Vector(west ? -150 : 150, 0));
-        MoveTo(x - W * zoom / 2, y - (high - Low) * zoom);
+        MoveTo(x - W * zoom / 2, y - (high - low) * zoom);
         if (!ShowKept() && Program.Due(false, seat)) Redraw();
         if (!Visible) Show();
     }
@@ -122,7 +123,7 @@ class RunnerWindow : Overlay
 
     protected override void Render(DrawingContext dc)
     {
-        dc.PushTransform(new ScaleTransform(zoom, zoom)); dc.PushTransform(new TranslateTransform(W / 2, high - Low));
+        dc.PushTransform(new ScaleTransform(zoom, zoom)); dc.PushTransform(new TranslateTransform(W / 2, high - low));
         dc.PushTransform(new TranslateTransform(-Art.W / 2, -Art.Floor)); rig.Draw(dc, coat, false); dc.Pop();
         if (shape != null)
         {
