@@ -73,7 +73,7 @@ class Give : Window
             tabs.Children.Add(b);
         }
         foreach (var c in counting) c.Visibility = clothes ? Visibility.Collapsed : Visibility.Visible;
-        if (suit != null && !g.Enough(suit)) suit = null;
+        if (suit != null && !(g.Enough(suit) && Guests.Knows(id, suit.Kind))) suit = null;
         if (suit == null) sure = false;
         ((TextBlock)go.Content).Text = sure ? "Tặng thật?" : "Tặng";
         fish.Width = clothes ? 594 : 480;
@@ -86,7 +86,7 @@ class Give : Window
         row.Visibility = fish.Visibility = why == null ? Visibility.Visible : Visibility.Collapsed;
         if (why != null) return;
         fish.Children.Clear();
-        if (clothes) { foreach (var w in Wardrobe.All.OrderBy(w => g.Enough(w) ? 0 : 1)) fish.Children.Add(Suit(w)); return; }
+        if (clothes) { foreach (var w in Wardrobe.All.OrderBy(w => g.Enough(w) && Guests.Knows(id, w.Kind) ? 0 : 1)) fish.Children.Add(Suit(w)); return; }
         foreach (var s in have)
         {
             var one = s;
@@ -105,14 +105,14 @@ class Give : Window
     UIElement Suit(Wardrobe w)
     {
         var sample = (Guests.CoatOf(id) ?? Guests.MyCoat).Copy(); sample.Clothes = w.Kind; sample.Changed();
-        bool enough = Fishing.Game.Enough(w);
+        bool known = Guests.Knows(id, w.Kind), enough = known && Fishing.Game.Enough(w);
         var inside = new StackPanel { Width = 176 };
         inside.Children.Add(new Portrait(.56) { Coat = sample, On = true, Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
         inside.Children.Add(Manager.Text(w.Name, 14, true));
         var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
         ClosetPage.Price(w, price); inside.Children.Add(price);
         var b = Manager.Press(inside, w == suit ? Manager.Lit : Brushes.White, w.Name, () => { suit = w; sure = false; note.Text = ""; Draw(); });
-        b.IsEnabled = enough; b.Padding = new Thickness(3, 2, 3, 8); b.Margin = new Thickness(4);
+        b.IsEnabled = enough; if (!known) { b.ToolTip = name + " cần bấm Cập nhật mới nhận được bộ này"; ToolTipService.SetShowOnDisabled(b, true); } b.Padding = new Thickness(3, 2, 3, 8); b.Margin = new Thickness(4);
         if (w == suit) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
         return b;
     }
@@ -122,7 +122,7 @@ class Give : Window
         if (Hurdle() != null) { Draw(); return; } // the fish would be gone here and never get there
         if (clothes)
         {
-            if (suit == null || !Fishing.Game.Enough(suit)) return;
+            if (suit == null || !Fishing.Game.Enough(suit) || !Guests.Knows(id, suit.Kind)) return;
             if (!sure) { sure = true; Draw(); return; }
             if (!Guests.Send(id, "fish", Angler.PackClothes(suit))) return; // clicked twice
             Fishing.Game.Pay(suit);

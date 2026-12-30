@@ -4,7 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
-public enum Outfit { None, Winter, Straw, Rain, Sleep, Swim, Chef, Tet, King, Angler, Office, Bee, Dino, Pirate, Space, Hero, Witch } // saved and sent by number: new ones go to the end
+public enum Outfit { None, Winter, Straw, Rain, Sleep, Swim, Chef, Tet, King, Angler, Office, Bee, Dino, Pirate, Space, Hero, Witch, Sunproof, Auntie, Boss, Noodle, Toast, Banana, Mummy, Nugget } // saved and sent by number: new ones go to the end
 
 // Clothes, bought with fish. Body parts are in units of the body (w, h), head parts in units of the head, like in Rig.
 public class Wardrobe
@@ -30,6 +30,14 @@ public class Wardrobe
         W(Outfit.Hero, "Siêu mèo", "Giải cứu thế giới sau giờ làm", 30, "Cá thu lương", 2, "Cá wifi", 2, "Cá cà phê sữa"),
         W(Outfit.Space, "Phi hành gia", "Bay khỏi cuộc họp này", 60, "Cá rô", 30, "Cá nóc cục súc", 3, "Cá trăng rằm"),
         W(Outfit.King, "Vua hồ cá", "Quỳ xuống, dâng cá!", 99, "Cá chép", 3, "Cá wifi", 1, "Cá thứ Sáu"),
+        W(Outfit.Toast, "Bánh mì kẹp mèo", "Pate mèo nguyên con", 40, "Cá bống", 10, "Cá hồng", 1, "Cá cà phê sữa"),
+        W(Outfit.Noodle, "Mì tôm cuối tháng", "Lương về là có thêm trứng", 50, "Cá lòng tong", 15, "Cá thu lương", 6, "Ly trà sữa rỗng"),
+        W(Outfit.Auntie, "Cô Ba hàng xóm", "Tui hông nhiều chuyện, tui kể thôi", 40, "Cá rô", 15, "Cá nóc cục súc", 8, "Chiếc dép"),
+        W(Outfit.Sunproof, "Ninja chống nắng", "Xi nhan trái, quẹo phải", 35, "Cá diếc", 18, "Cá lóc", 1, "Cá wifi"),
+        W(Outfit.Boss, "Đại ca xóm", "Có gì từ từ nói, anh nóng tính", 45, "Cá trê", 20, "Cá nóc cục súc", 1, "Cá deadline"),
+        W(Outfit.Banana, "Chuối buồn", "Tui hông khóc, sương thôi", 40, "Cá chép", 18, "Cá ngủ nướng"),
+        W(Outfit.Mummy, "Xác ướp toilet", "Ai lấy hết giấy? Tui.", 25, "Cá ngủ nướng", 8, "Deadline tuần trước", 4, "Đơn xin nghỉ phép"),
+        W(Outfit.Nugget, "Cục vàng của mẹ", "Là vàng thiệt, đừng hiểu lầm", 60, "Cá chép", 3, "Cá trăng rằm", 1, "Cá thưởng Tết"),
     };
 
     static readonly Brush Ink = Palette.Brush("#7B4030"), White = Palette.Brush("#FFFFFF"), Gold = Palette.Brush("#FFD35C"), Red = Palette.Brush("#D8413C"), Teal = Palette.Brush("#3F9C96"), Cream = Palette.Brush("#FFF3D6"), Straw = Palette.Brush("#F0D59A"), Yellow = Palette.Brush("#FFCF4A"), Blue = Palette.Brush("#7FA9E0"), Snow = Palette.Brush("#F7FAFF"), Orange = Palette.Brush("#F2913D"), Violet = Palette.Brush("#7A5BB8"), Fur = Palette.Brush("#FFFDF6"), Spot = Palette.Brush("#43201A"), Pink = Palette.Brush("#F6A6A8");
@@ -63,13 +71,13 @@ public class Wardrobe
         Sash = Palette.Shape("M-50,-6 C-20,-.5 20,-.5 50,-6 L50,3 C20,9 -20,9 -50,3Z"), SashEnd = Palette.Shape("M16,4 L27,3 C27,8 28.5,13 30.5,18.5 L27,17.6 L25,20 L22,18.4 L19,20.6 L17,18 C17.5,13 16,8 16,4Z");
 
     // under a hood no ears stick out
-    public static bool Hooded(Outfit o) { return o == Outfit.Rain || o == Outfit.Dino; }
+    public static bool Hooded(Outfit o) { return o == Outfit.Rain || o == Outfit.Dino || o == Outfit.Sunproof || o == Outfit.Banana; }
     public static Brush Cloth(Outfit o)
     {
         switch (o)
         {
             case Outfit.Rain: return Yellow; case Outfit.Sleep: return Blue; case Outfit.Chef: return White; case Outfit.Tet: return Red; case Outfit.Angler: return Khaki; case Outfit.Office: return Sky;
-            case Outfit.Bee: return Sun; case Outfit.Dino: return Green; case Outfit.Pirate: return Shirt; case Outfit.Space: return Suit; case Outfit.Hero: return Plum; default: return null;
+            case Outfit.Bee: return Sun; case Outfit.Dino: return Green; case Outfit.Pirate: return Shirt; case Outfit.Space: return Suit; case Outfit.Hero: return Plum; default: return Jokes.Cloth(o);
         }
     }
 
@@ -138,7 +146,7 @@ public class Wardrobe
             return;
         }
         var cloth = Cloth(o);
-        if (cloth == null) return;
+        if (cloth == null && o != Outfit.Boss) return;
         dc.PushClip(shape);
         dc.PushTransform(new ScaleTransform(w / 34, h / 30));
         const double hem = 23.5;
@@ -177,6 +185,7 @@ public class Wardrobe
         }
         if (o == Outfit.Space) { dc.DrawRoundedRectangle(Grey, Fine, new Rect(-7, -6, 25, 16), 4, 4); dc.DrawEllipse(Red, Fine, new Point(-1, 0), 2.4, 2.4); dc.DrawEllipse(Sun, Fine, new Point(5.5, 0), 2.4, 2.4); dc.DrawEllipse(Green, Fine, new Point(12, 0), 2.4, 2.4); dc.DrawLine(Palette.Pen(White, 2), new Point(-2, 6), new Point(13, 6)); dc.DrawGeometry(Orange, null, Palette.Shape("M-50,-13 L-27,-11 L-27,-6 L-50,-8Z")); }
         if (o == Outfit.Hero) { dc.DrawEllipse(Sun, Fine, new Point(5, -3), 14, 11); dc.DrawGeometry(Plum, null, MiniFish.CloneAt(new Point(3, -3))); dc.DrawRectangle(Sun, Fine, new Rect(-50, 14, 100, 5)); }
+        Jokes.Body(dc, o);
         dc.DrawLine(Palette.Pen(Ink, 1.8), new Point(-50, hem), new Point(50, hem));
         dc.Pop(); dc.Pop();
     }
@@ -185,11 +194,12 @@ public class Wardrobe
     public static void Sleeve(DrawingContext dc, Outfit o, Geometry leg, Point paw, Brush fur, bool far)
     {
         var cloth = Cloth(o);
-        if (cloth == null) return;
+        if (cloth == null) { Jokes.Sleeve(dc, o, leg, paw); return; }
         dc.PushClip(leg);
         dc.DrawRectangle(cloth, null, leg.Bounds);
         if (far) dc.DrawRectangle(Dim, null, leg.Bounds);
         dc.Pop();
+        Jokes.Sleeve(dc, o, leg, paw);
         Paw(dc, o, leg, paw, fur);
     }
     public static void Paw(DrawingContext dc, Outfit o, Geometry leg, Point paw, Brush fur)
@@ -204,6 +214,7 @@ public class Wardrobe
     // around the neck, (0, 0) under the chin
     public static void Neck(DrawingContext dc, Outfit o, double sway, double room)
     {
+        Jokes.Neck(dc, o, sway, room);
         if (o == Outfit.Winter)
         {
             // close to the floor the end of it lies down
@@ -243,6 +254,7 @@ public class Wardrobe
         if (o == Outfit.Witch) { dc.DrawGeometry(Plum, Edge, WitchBrim); dc.DrawGeometry(Plum, Edge, WitchTop); dc.DrawGeometry(Sun, Fine, WitchBand); dc.DrawGeometry(Gold, Fine, Star.CloneAt(new Point(-3, -46))); }
         if (o == Outfit.Hero) { dc.PushTransform(new TranslateTransform(look.X, look.Y)); dc.DrawGeometry(Plum, Fine, Mask); dc.Pop(); }
         if (o == Outfit.Space) { dc.DrawEllipse(Glass, Edge, new Point(0, -9), 62, 55); dc.DrawGeometry(null, Palette.Pen(Shine, 5), Palette.Shape("M-49,-24 C-45,-40 -34,-50 -20,-55")); dc.DrawLine(Palette.Pen(Shine, 5), new Point(-10, -58), new Point(-8, -58.4)); }
+        Jokes.Head(dc, o, sway, look);
         dc.Pop();
     }
 }

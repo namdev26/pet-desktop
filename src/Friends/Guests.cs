@@ -204,6 +204,8 @@ static class Guests
     // Whether fish given to this friend get there: the line is up, and the app over there knows what to do with them.
     public static bool CanTake(string id) { var c = CoatOf(id); return Cloud.Connected && c != null && c.Modern; }
     public static bool CanDress(string id) { var c = CoatOf(id); return Cloud.Connected && c != null && c.Dresses; }
+    // a version from before these clothes would lose them, and the fish with them
+    public static bool Knows(string id, Outfit o) { var c = CoatOf(id); return c != null && o <= c.Newest; }
     public static Coat CoatOf(string id)
     {
         int n; var f = Cloud.Friends().FirstOrDefault(x => x.Id == id);

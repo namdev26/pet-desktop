@@ -32,6 +32,19 @@
             "$other": { ".validate": false }
           }
         },
+        "pull": {
+          "$f": {
+            ".write": "auth != null && ((auth.uid === $f && ($me === $f || root.child('ok/' + $me + '/' + $f).val() === true)) || (auth.uid === $me && !newData.exists()))",
+            ".validate": "newData.hasChildren(['r', 'e', 'h', 'a', 'w', 't'])",
+            "r": { ".validate": "newData.isNumber()" },
+            "e": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60" },
+            "h": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15" },
+            "a": { ".validate": "newData.isBoolean()" },
+            "w": { ".validate": "newData.isBoolean()" },
+            "t": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
         "ask": {
           "$f": {
             ".write": "auth != null && (auth.uid === $f || (auth.uid === $me && !newData.exists()))",

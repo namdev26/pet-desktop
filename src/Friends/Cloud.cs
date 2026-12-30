@@ -57,7 +57,8 @@ public class Cloud
     public string Id { get { return id; } }
     public string Code { get { return code; } }
     public string Problem { get; private set; }
-    public long Now { get { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + Interlocked.Read(ref clockAhead); } }
+    static long Here { get { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; } }
+    public long Now { get { return Here + Interlocked.Read(ref clockAhead); } }
 
     // secret: what Keep was given before, or empty for someone new
     public Cloud(string secret)
@@ -78,6 +79,7 @@ public class Cloud
         ServicePointManager.DefaultConnectionLimit = Math.Max(6, ServicePointManager.DefaultConnectionLimit);
         Problem = null;
         jobs = new BlockingCollection<Action>();
+        Interlocked.Exchange(ref pulling, 0); unknown = false;
         int mine = ++run;
         var todo = jobs; var before = worker;
         new Thread(() => Listen(mine)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
@@ -221,6 +223,59 @@ public class Cloud
         catch (Denied) { } // a server with the rules from before there were pictures
     }
 
+    // ---- pulling together ----
+
+    Pull latest; int pulling; // what is still to be sent, and whether that is under way
+    volatile bool unknown; // the server has the rules from before there were giants
+    long pulledAt, stamped; // when mine was sent, by the clock here, and the time the server gave to it
+
+    // How far I am, to all friends and to my own box: from the time the server puts on that one the clock is set.
+    public void Send(Pull p)
+    {
+        if (unknown) return;
+        lock (gate) latest = p;
+        if (Interlocked.Exchange(ref pulling, 1) == 1) return; // the one on its way takes this along
+        Do(() =>
+        {
+            Interlocked.Exchange(ref pulling, 0);
+            Pull now; lock (gate) now = latest;
+            var m = new Dictionary<string, object> { { "r", now.Round }, { "e", now.Effort }, { "h", now.Heaves }, { "a", now.Active }, { "w", now.Awake }, { "t", Stamp } };
+            Interlocked.Exchange(ref pulledAt, Here);
+            var all = new[] { id }.Concat(Close()).ToArray();
+            try { Request("PATCH", "feed", all.ToDictionary(f => f + "/pull/" + id, f => (object)m)); }
+            catch (Denied) // one of them no longer wants to see me, Tell finds out who
+            {
+                foreach (var f in all) try { Put("feed/" + f + "/pull/" + id, m); } catch (Denied) { if (f == id) { unknown = true; return; } }
+            }
+        });
+    }
+
+    // What friends did in this round, and what I did as far as the server knows.
+    public List<Pull> Pulls(long round)
+    {
+        lock (gate)
+            return Children(feed, "pull").Where(p => p.Key == id || trusted.Contains(p.Key)).Select(p => new { p.Key, Data = p.Value as Dictionary<string, object> }).Where(p => p.Data != null && Num(p.Data, "r") == round)
+                .Select(p => new Pull { Id = p.Key, Round = round, Effort = (int)Num(p.Data, "e"), Heaves = (int)Num(p.Data, "h"), Active = Is(p.Data, "a"), Awake = Is(p.Data, "w") }).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+    }
+    static bool Is(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v is bool && (bool)v; }
+
+    // The server says it either way: {"path":"/pull/x"} or {"path":"/","data":{"pull/x":...}}
+    static bool OnlyPulls(string path, object data)
+    {
+        var parts = data as Dictionary<string, object>;
+        return path.StartsWith("/pull/") || path == "/" && parts != null && parts.Count > 0 && parts.Keys.All(k => k.StartsWith("pull/"));
+    }
+
+    // The date on an answer is only good to the second. This is, up to half the way there and back.
+    void SetClock()
+    {
+        long at; lock (gate) { var mine = Children(Children(feed, "pull"), id); at = Num(mine, "t"); }
+        if (at == 0 || at == stamped) return;
+        stamped = at;
+        long sent = Interlocked.Read(ref pulledAt), here = Here;
+        if (sent != 0 && here - sent < 1500) Interlocked.Exchange(ref clockAhead, at - (sent + here) / 2);
+    }
+
     // ---- the thread that sends ----
 
     void Do(Action job) { var j = jobs; if (j != null && !j.IsAddingCompleted) try { j.Add(job); } catch (InvalidOperationException) { } }
@@ -330,7 +385,8 @@ public class Cloud
                     var d = (Dictionary<string, object>)json.DeserializeObject(line.Substring(6));
                     lock (gate) feed = Tree.Apply(feed, (string)d["path"], d["data"], what == "patch");
                     if (!connected) { connected = true; Problem = null; good(); }
-                    News();
+                    // these come many times a second while everybody pulls, and change nothing else
+                    if (OnlyPulls((string)d["path"], d["data"])) SetClock(); else News();
                 }
                 else if (what == "auth_revoked") { tokenEnds = DateTime.MinValue; return; } // comes about every hour
                 else if (what == "cancel") throw new Denied("cancel");
@@ -446,7 +502,10 @@ public class Cloud
             {
                 DateTime there;
                 if (DateTime.TryParse(a.Headers["Date"], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out there))
-                    Interlocked.Exchange(ref clockAhead, (long)(there - DateTime.UtcNow).TotalMilliseconds);
+                {
+                    long ahead = (long)(there - DateTime.UtcNow).TotalMilliseconds + 500; // the rest of that second is cut off
+                    if (Math.Abs(ahead - Interlocked.Read(ref clockAhead)) > 1000) Interlocked.Exchange(ref clockAhead, ahead); // SetClock knows better
+                }
                 string s = text.ReadToEnd();
                 return s == "" ? null : json.DeserializeObject(s);
             }

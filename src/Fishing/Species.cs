@@ -44,7 +44,14 @@ public class Species
         T("Ly trà sữa rỗng", "cup", "Còn 2 cục trân châu"),
         T("Phím Esc", "key", "Hèn gì thoát hông được"),
     };
-    public static Species Find(string name) { return All.FirstOrDefault(s => s.Name == name); }
+    // Too big for one alone, see Giant. Not in All: they never bite here, are no present and pay for nothing.
+    public static readonly Species[] Giants =
+    {
+        new Species { Name = "Cá voi KPI", Rank = Rank.Legend, Least = 300, Most = 900, Shape = "whale", Say = "Cuối quý mới thấy nó nổi lên" },
+        new Species { Name = "Cá mập deadline", Rank = Rank.Legend, Least = 200, Most = 600, Shape = "shark", Say = "Nó tới, cả phòng nín thở" },
+        new Species { Name = "Bạch tuộc đa nhiệm", Rank = Rank.Legend, Least = 120, Most = 400, Shape = "octopus", Say = "Tám tay mà việc vẫn chưa xong" },
+    };
+    public static Species Find(string name) { return All.Concat(Giants).FirstOrDefault(s => s.Name == name); }
 
     static readonly Brush Ink = Palette.Brush("#7B4030"), Eye = Palette.Brush("#43201A"), White = Palette.Brush("#FFFFFF"), Gold = Palette.Brush("#FFD35C"), Glow = Palette.Brush("#55FFF3B0"), Pink = Palette.Brush("#88FF9696");
     static readonly Pen Edge = Palette.Pen(Ink, 2.2), Fine = Palette.Pen(Ink, 1.5);
@@ -67,6 +74,7 @@ public class Species
     // mirrored: the picture around it is, writing has to be turned back
     public void Draw(DrawingContext dc, bool mirrored = false)
     {
+        if (Giants.Contains(this)) { dc.PushTransform(new ScaleTransform(.32, .32)); GiantArt.Draw(dc, Shape); dc.Pop(); return; }
         if (Shape != null)
         {
             foreach (var part in Things[Shape]) dc.DrawGeometry(Palette.Brush(part.Item1), Edge, Palette.Shape(part.Item2));

@@ -1,6 +1,6 @@
 using System.Windows.Media;
 
-public enum Mood { Sit, Walk, Run, Crouch, Jump, Sleep, Happy, Held, Fall, Swat, Groom, Stretch, Roll, Spin, Slip, Tumble, Dizzy, Eat, Nuzzle, Box, Yawn }
+public enum Mood { Sit, Walk, Run, Crouch, Jump, Sleep, Happy, Held, Fall, Swat, Groom, Stretch, Roll, Spin, Slip, Tumble, Dizzy, Eat, Nuzzle, Box, Yawn, Pull }
 public enum Prop { None, Backpack, Tie, Headset, Rod }
 
 public static class Art

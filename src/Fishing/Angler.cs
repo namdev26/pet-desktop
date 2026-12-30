@@ -57,11 +57,25 @@ public class Angler
     public bool Unpack(string text, out string fish, out int n)
     {
         var p = (text ?? "").Split('|'); fish = p[0]; n = 0;
-        if (p.Length != 2 || Species.Find(fish) == null || !int.TryParse(p[1], out n) || n < 1 || n > Largest) return false;
+        if (p.Length != 2 || !Species.All.Contains(Species.Find(fish)) || !int.TryParse(p[1], out n) || n < 1 || n > Largest) return false;
         Move(fish, n);
         return true;
     }
     public const int Largest = 99; // present
+
+    // Pulled out together with friends.
+    public void Haul(Species giant, double weight, IEnumerable<KeyValuePair<Species, int>> share)
+    {
+        Note(giant, weight);
+        foreach (var s in share) Move(s.Key.Name, s.Value);
+    }
+    void Note(Species s, double weight)
+    {
+        Entry e;
+        if (!Book.TryGetValue(s.Name, out e)) Book[s.Name] = e = new Entry();
+        Record = weight > e.Best;
+        e.Count++; e.Best = Math.Max(e.Best, weight);
+    }
 
     public Angler(Random rnd) { this.rnd = rnd; Cast(); }
 
@@ -94,10 +108,7 @@ public class Angler
             // Whatever is done at the desk reels it in. It stays on the hook until somebody is back.
             if (working) pull += dt * 1.7;
             if (pull < heavy || Since < 2.5) return;
-            Entry e;
-            if (!Book.TryGetValue(Catch.Name, out e)) Book[Catch.Name] = e = new Entry();
-            Record = Weight > e.Best;
-            e.Count++; e.Best = Math.Max(e.Best, Weight);
+            Note(Catch, Weight);
             Dried += Catch.Worth; Today++;
             Now = Doing.Landed; Since = 0;
             Lands();

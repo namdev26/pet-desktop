@@ -76,6 +76,38 @@ public static class Voices
             "Trẫm đói. Dâng cá!|Trẫm miễn họp cho cả công ty|Ai cho ngươi ngồi ngang hàng với trẫm?|Ngai vàng của trẫm là cái taskbar|Truyền: thứ Sáu nghỉ từ trưa|Vương miện nặng lắm, ngươi hông hiểu đâu|Tâu hạ thần, trẫm buồn ngủ|Kẻ nào dám tắt máy lạnh của trẫm?",
             "Trẫm cho phép. Vuốt tiếp|Khá lắm, thưởng một con cá khô", "To gan! Dám nhấc trẫm!|Hộ giá! Hộ giá!!!", "Kẻ nào thấy trẫm té, quên ngay!|Trẫm cúi xuống xem sàn thôi", "Ngự thiện hôm nay tạm được|Đã thử độc chưa đó?",
             "Cá trong hồ này đều là thần dân|Truyền chỉ: con bự nhất lên trước|Trẫm đích thân câu, vinh dự lắm đó", "Soạn chiếu chỉ hả? Đưa trẫm duyệt|Tấu chương gì mà dài dữ vậy?");
+        Add(Outfit.Toast,
+            "Bánh mì đây, bánh mì nóng giòn đây!|Pate là tên tui, hông phải nguyên liệu|Ai kêu ổ đặc biệt nhiều mèo?|Tui hông mập, tui nở bột|Kẹp vô đây cho ấm|Mười lăm ngàn một ổ, cấm trả giá|Bơ bên đây, mứt bên kia, tui ở giữa|Hết hạn hôm qua, mà còn thơm lắm",
+            "Đừng bóp, xẹp ruột bánh!|Nhồi bột vậy là đúng bài", "Mua mang về hả? Có bịch hông?|Từ từ, rớt mứt bây giờ!", "Bánh rớt, luôn luôn úp mặt có mứt|Bể vỏ rồi, giòn rụm", "Kẹp thêm cá là đủ vị|Bánh mì cá hộp phiên bản tươi",
+            "Xé miếng vỏ làm mồi nè|Cá ơi, lên kẹp chung cho vui|Đừng để tui rớt xuống, bở hết", "Gõ gì mà vụn bánh đầy phím vậy?|Hỏi người ta ăn sáng chưa đi");
+        Add(Outfit.Noodle,
+            "Còn 9 ngày nữa mới có lương|Ba phút nữa là tui chín|Hình ảnh trên bao bì chỉ mang tính minh hoạ|Hôm nay sang, có trứng|Tóc này uốn tự nhiên bằng nước sôi|Mì tôm mà hông thấy tôm đâu hết|Đầu tháng lẩu nướng, cuối tháng là tui|Đậy nắp lại, đừng nhìn, nó lâu chín",
+            "Trộn đều lên, gói gia vị ở dưới|Coi chừng nước sôi!", "Đổ nước! Đổ nước ra trước đã!|Gắp nhẹ thôi, đứt sợi", "Trụng hơi mạnh tay|Đổ tô rồi, còn nhiêu húp nhiêu", "Mì có cá, đại gia rồi|Topping! Topping thiệt kìa!",
+            "Câu được con nào, tô mì sang con đó|Lấy cọng mì làm dây câu được hông?|Cá ơi, nước lèo nóng sẵn rồi", "Nhắn mượn tiền hả? Mượn giùm tui luôn|Seen hoài, mì nở hết rồi");
+        Add(Outfit.Auntie,
+            "Ê, nghe gì chưa? Chưa hả? Ngồi xuống|Tui nói m nghe, m đừng nói ai nha|Nhà đầu hẻm mới mua xe đó, tiền đâu ra?|Hồi tui bằng tuổi m, tui có ba đứa rồi|Để cái lô cuốn thêm 5 phút nữa|Chợ nay cá mắc quá trời quá đất|Lương nhiêu? Cô hỏi cho biết thôi|Tui thấy hết, tại cửa sổ nó mở",
+            "Khéo tay ghê, có ai chưa con?|Ờ chỗ đó đó, mỏi cả tuần", "Buông ra, tui la làng à!|Rớt lô cuốn! Bớ người ta!", "Ui cái lưng tui!|Ai lau nhà hông vắt khô vậy trời?", "Con này nấu canh chua thiếu trái me|Chừa cái đầu cá cho cô",
+            "Cô câu bằng miệng, cá nghe kể là lên|Cá hồ này con ai, cô biết hết|Bớt hai ngàn đi, cô lên cho cả nhà", "Nhắn ai đó? Con nhà ai? Làm nghề gì?|Đọc lớn lên, cô hông có đeo kính");
+        Add(Outfit.Sunproof,
+            "Xi nhan trái, tui quẹo phải nha|Hở một miếng da là đen ba tháng|Tui đi có chút xíu, khỏi gạt chống xe|UV 11, mà tui là âm 5|Mẹ tui nhìn còn hông ra tui|Tấp vô mua bó rau cái đã|Đèn xanh còn 3 giây? Dư sức|Cái còi là để chào hỏi thôi",
+            "Vuốt trúng da hông? Hông hả? Tốt|Kem chống nắng trôi bây giờ", "Ê ê, tui đang chạy mà!|Che lại! Nắng! NẮNG!", "Tui thắng bằng hai chân, chuyện thường|Ai để cái ổ gà ở đây?", "Kéo khẩu trang xuống xíu thôi nha|Ăn lẹ, nắng nó rọi vô miệng",
+            "Nước nó phản nắng, đen gấp đôi|Cá nhận hông ra tui đâu, yên tâm|Quăng cần khỏi xi nhan", "Vừa chạy vừa nhắn là hông được nha|Đeo kính râm mà tui vẫn đọc được đó");
+        Add(Outfit.Boss,
+            "Xóm này ai cũng biết anh. Vì anh ồn|Dây chuyền này mạ nha, đừng cắn thử|Anh hông đánh nhau, anh chụp hình thôi|Xăm này dán, tắm là trôi|Anh em xã hội, 9 giờ phải về nhà|Đời anh chưa sợ ai, trừ mẹ|Nhìn gì? ... Nhìn thì khen đi|Anh bảo kê cái taskbar này",
+            "Nhẹ thôi, đàn em nó thấy|Đừng nói ai là anh kêu rừ rừ", "Bỏ xuống, hông anh méc mẹ!|Biết anh là ai hông?!", "Anh nằm đây ngẫm sự đời thôi|Té có phong cách, chụp lại chưa?", "Thu tiền bảo kê bằng cá|Đại ca ăn trước, anh em ăn sau",
+            "Con nào chủ hồ này? Lên nói chuyện|Cá lên, anh hứa hông làm gì|Hồ này địa bàn của anh", "Đứa nào làm m buồn? Đưa địa chỉ|Nói chuyện nhẹ nhàng thôi, như anh nè");
+        Add(Outfit.Banana,
+            "Hu hu... mà hông biết sao hu hu|Đừng lột, bên trong tui yếu đuối lắm|Tui cong từ nhỏ, hông phải tại ngồi máy|Chín quá rồi, tâm hồn có đốm|Một nải mười trái, sao tui lẻ loi?|Giàu kali, nghèo tình cảm|Khóc xong rồi làm tiếp, chuyên nghiệp|Xanh thì chê chát, chín thì chê nhũn",
+            "Hức... vuốt nữa đi|Tui hết khóc rồi nè... hu hu", "Tính làm sinh tố tui hả?!|Đừng bẻ, tui theo nải mà!", "Trượt vỏ chuối, mà vỏ là của tui|Dập một bên rồi, hu hu", "Vừa ăn vừa khóc, mặn vừa luôn|Hu hu ngon quá",
+            "Nước mắt tui đủ nuôi cá luôn|Hồ này hôm qua chưa có nước đâu|Cá cũng bỏ tui đi...", "Người ta seen m hả? Khóc chung nè|Gõ nhẹ thôi, tui đang xúc động");
+        Add(Outfit.Mummy,
+            "Ai xài hết giấy mà hông thay cuộn mới?|Ba ngàn năm rồi, họp vẫn chưa xong|Lời nguyền: ai tắt máy lạnh là đau bụng|Ba lớp, siêu mềm, siêu thấm|Kim tự tháp của tui là đống việc này|Đừng kéo, kéo là hết đồ|Tui được ướp từ kỳ đánh giá năm ngoái|Phòng vệ sinh lầu 3 hết giấy, đừng hỏi tui",
+            "Mềm hông? Loại mắc tiền đó|Úi, rách một lớp rồi", "Xổ hết cuộn bây giờ!|Pharaoh mà cũng dám nhấc?!", "Lăn một vòng, dài 30 mét|Hông sao, có đệm giấy", "Chùi miệng khỏi cần tìm khăn|Bữa đầu tiên từ thời Ai Cập",
+            "Đừng để ướt, tui tan đó|Dây câu này xé theo đường răng cưa|Cá sông Nin bự hơn nhiều", "Lời nguyền giáng xuống ai gõ caps lock|Cần giấy lau nước mắt hông?");
+        Add(Outfit.Nugget,
+            "Mẹ kêu tui là cục vàng, đừng nghĩ bậy|Vàng bốn số chín, thơm mùi cá|Giá tui sáng nay lên hai trăm ngàn|Ủa sao ai cũng bịt mũi vậy?|Tui quý lắm đó, cất vô két đi|Dẫm trúng tui là hên cả năm|Lấp lánh vầy mà kêu là cục gì hả?|Con cưng thì khỏi rửa chén",
+            "Đánh bóng thêm bên trái xíu|Vuốt xong nhớ rửa tay... à thôi khỏi", "Trộm vàng! Bắt nó!|Nhẹ tay, hàng dễ móp", "Rớt giá rồi|Bẹp một miếng... vẫn là vàng nha", "Ăn vô là ra vàng đó|Mẹ đút mới chịu ăn",
+            "Câu cho mẹ nồi canh chua|Vàng rớt xuống hồ là khỏi vớt nha|Cá ơi, lên coi vàng thiệt nè", "Nhắn mẹ chưa? Mẹ nhắc hoài đó|Khoe với người ta là m nuôi cục vàng đi");
     }
 }
 

@@ -68,7 +68,7 @@ public partial class Rig
 
         double turn = Math.Abs(p[Turn]) < .12 ? (p[Turn] < 0 ? -.12 : .12) : p[Turn], q = Math.Max(-.35, Math.Min(.3, p[Squash]));
         // rolling needs more room than the window has: a bit smaller and off the edge, eased so that nothing jumps
-        double k0 = Clothes == Outfit.None ? 0 : 1;
+        double k0 = Clothes == Outfit.None ? 0 : Clothes >= Outfit.Noodle ? 1.9 : 1; // the big headgear of Jokes needs still more
         dc.PushTransform(new MatrixTransform(1 - .08 * k0 * Math.Max(flat, spun), 0, 0, 1 - .08 * k0 * Math.Max(flat, spun), -7 * k0 * flat * turn, -28 * spun));
         dc.PushTransform(new ScaleTransform(turn * (1 - q * .8), 1 + q));
         dc.PushTransform(new RotateTransform(p[Rot], 0, p[Pivot]));
@@ -222,15 +222,15 @@ public partial class Rig
         Geometry skull = dog ? Mop : Head, left = dog ? FlopL : EarL, right = dog ? FlopR : EarR;
         dc.PushTransform(new MatrixTransform(body)); dc.DrawGeometry(null, Outline, blob); dc.Pop();
         dc.DrawGeometry(null, Outline, fn); dc.DrawGeometry(null, Outline, bn);
-        dc.PushTransform(new MatrixTransform(head));
-        dc.DrawGeometry(null, Outline, skull);
         bool hood = Wardrobe.Hooded(Clothes);
-        if (!hood)
+        Action headLine = () =>
         {
+            dc.DrawGeometry(null, Outline, skull);
+            if (hood) return;
             dc.PushTransform(earL); dc.DrawGeometry(null, Outline, left); dc.Pop();
             dc.PushTransform(earR); dc.DrawGeometry(null, Outline, right); dc.Pop();
-        }
-        dc.Pop();
+        };
+        dc.PushTransform(new MatrixTransform(head)); headLine(); dc.Pop();
 
         dc.PushTransform(new MatrixTransform(body)); dc.DrawGeometry(fur, null, blob); dc.Pop();
         dc.DrawGeometry(fur, null, bn);
@@ -289,6 +289,7 @@ public partial class Rig
         }
 
         dc.PushTransform(new MatrixTransform(head));
+        if (Jokes.Behind(dc, Clothes, dog, -head.OffsetY)) headLine();
         if (dog) DogHead(dc, c, earL, earR);
         else CatHead(dc, c, earL, earR);
         Face(dc);
@@ -393,6 +394,16 @@ public partial class Rig
         var rod = new PathGeometry(new[] { new PathFigure(new Point(24, -30), new[] { new QuadraticBezierSegment(new Point(52, -84 + sway * .3), new Point(92 + sway * .5, -98 + sway), true) }, false) });
         dc.DrawGeometry(null, RodOut, rod); dc.DrawGeometry(null, RodIn, rod);
         dc.DrawEllipse(paw, Line, new Point(24, -30), 6.2, 5.8);
+    }
+
+    // where the front paws hold the rope, in units from the middle of the cat
+    public Point Hold
+    {
+        get
+        {
+            var m = new Matrix(); m.RotateAt(p[Rot], 0, p[Pivot]); m.Scale(p[Turn], 1);
+            return m.Transform(new Point((p[FN] + p[FF]) / 2, (p[FN + 1] + p[FF + 1]) / 2));
+        }
     }
 
     // for the test: where the four paws are, in units from the middle of the cat
@@ -522,6 +533,7 @@ public partial class Rig
         return g;
     }
 
+    static readonly Brush Tear = Palette.Brush("#CC8CCBF0");
     void Face(DrawingContext dc)
     {
         dc.PushTransform(new TranslateTransform(p[LookX], p[LookY]));
@@ -531,11 +543,19 @@ public partial class Rig
         {
             dc.DrawEllipse(dark || dog ? DimBlush : Blush, null, new Point(x * (dog ? 1.27 : 1.62), dog ? 9.5 : 8.5), dog ? 6 : 7.5, dog ? 4.2 : 5);
             if (Brain.Size >= .5 && !dark && !dog) foreach (double d in new[] { -2.5, 1.5 }) dc.DrawLine(BlushLine, new Point(x * 1.62 + d + 1, 6.8), new Point(x * 1.62 + d - .6, 10));
-            if (mood == Mood.Dizzy) // > <
+            if (mood == Mood.Dizzy || mood == Mood.Pull && Effort > .75) // > <
             {
                 double s = x < 0 ? 1 : -1;
                 dc.DrawLine(lid, new Point(x - 4.5 * s, -5.5), new Point(x + 4 * s, -1));
                 dc.DrawLine(lid, new Point(x + 4 * s, -1), new Point(x - 4.5 * s, 3.5));
+            }
+            else if (Cry)
+            {
+                // squeezed shut, and it runs down
+                double down = .5 + .5 * Math.Sin(step * .5 + t * 6 * (mood == Mood.Run ? 0 : 1) + x);
+                dc.DrawGeometry(null, lid, Palette.Shape(x < 0 ? "M-23,-3 C-19,3 -13,3 -9.5,-1" : "M23,-3 C19,3 13,3 9.5,-1"));
+                dc.DrawGeometry(Tear, null, Palette.Shape(x < 0 ? "M-20,1.5 C-22,9 -23,16 -21,23 C-19,26 -14,26 -13,22 C-13,15 -13,8 -13.5,1.5Z" : "M20,1.5 C22,9 23,16 21,23 C19,26 14,26 13,22 C13,15 13,8 13.500,1.5Z"));
+                dc.DrawEllipse(Tear, null, new Point(x * (1.2 + .5 * down), 22 + 9 * down), 2.4, 3);
             }
             else if (open > .25)
             {
@@ -570,7 +590,8 @@ public partial class Rig
             dc.Pop(); return;
         }
         dc.DrawGeometry(dark ? DarkNose : Ink, null, Nose);
-        if (yawn > .15) dc.DrawEllipse(Palette.Brush("#C8505A"), Fine, new Point(0, 9 + 8 * yawn), 8 * yawn, 9 * yawn);
+        if (Cry) dc.DrawEllipse(Palette.Brush("#C8505A"), Fine, new Point(0, 14), 6, 4.5);
+        else if (yawn > .15) dc.DrawEllipse(Palette.Brush("#C8505A"), Fine, new Point(0, 9 + 8 * yawn), 8 * yawn, 9 * yawn);
         else if (p[Wide] > .75) dc.DrawEllipse(Palette.Brush("#E9777F"), Fine, new Point(0, 12), 3.2, 4);
         else dc.DrawGeometry(null, dark ? PaleFine : Fine, Mouth);
         if (extra == Extra.Glasses) { dc.DrawGeometry(Glass, Palette.Pen(Palette.Solid(extraColor), 2.6), Frames); }

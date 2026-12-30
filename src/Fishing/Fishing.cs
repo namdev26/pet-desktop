@@ -26,6 +26,7 @@ static class Fishing
         {
             var p = l.Trim().Split(' '); double a, b;
             if (p[0] == "on") On = p.Length > 1 && p[1] == "1";
+            long r; if (p[0] == "giant" && p.Length == 2 && long.TryParse(p[1], out r)) Haul.Paid = r;
             if (p[0] == "left") Left = p.Length > 1 && p[1] == "1";
             if (p[0] == "at" && p.Length == 3 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { x = a; y = b; }
         }
@@ -43,7 +44,7 @@ static class Fishing
         };
     }
     public static void Keep() { Save(); Changed(); }
-    static void Save() { Saves.Write(Saves.Fish, string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0) + Game.Save()); }
+    static void Save() { Saves.Write(Saves.Fish, string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\ngiant {4}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0, Haul.Paid) + Game.Save()); }
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
     public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
@@ -90,9 +91,10 @@ static class Fishing
         var i = new LastInput { Size = 8 };
         GetLastInputInfo(ref i);
         bool now = i.Time != touched; touched = i.Time;
-        if (On && Busy) Game.Step(dt, now);
+        Haul.Tick(dt, now);
+        if (On && Busy && !Haul.Shown) Game.Step(dt, now); // all paws are on the rope
         Assign();
-        bool show = Busy && !Program.Away;
+        bool show = Busy && !Program.Away && !Haul.Shown;
         if (show && window == null)
         {
             Place();
@@ -117,7 +119,9 @@ static class Fishing
     public static void Laugh(string words) { if (window != null) window.Laugh(words); }
     public static void Answer(string words) { if (window != null) window.Say(words); }
     public static void Resize() { if (window != null) window.Fit(); }
-    public static IEnumerable<Overlay> Windows { get { return window != null && window.Visible ? new Overlay[] { window } : new Overlay[0]; } }
+    public static IEnumerable<Overlay> Windows { get { return (window != null && window.Visible ? new Overlay[] { window } : new Overlay[0]).Concat(Haul.Windows); } }
+    // of the pond, on the ground
+    public static Point Middle { get { Place(); return new Point(x + Pond.W * Brain.Size / 2, y + Pond.Floor * Brain.Size); } }
 
     public static void Menu()
     {

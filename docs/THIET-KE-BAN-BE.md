@@ -73,3 +73,19 @@ Khoảng 10 đồng nghiệp kết bạn, mèo của người này sống trên 
 Các cách đã cân nhắc: **ngăn riêng `pics` trên Firebase** (chọn: mỗi ảnh chỉ tải một lần); nhét ảnh vào hộp tin (mỗi lần nối lại mạng phải tải lại hết); trang chứa ảnh bên ngoài (ảnh công ty lọt ra chỗ khác).
 
 Phải dán lại `firebase-rules.json` lên Firebase trước khi phát hành, chưa dán thì server từ chối ảnh, các phần khác vẫn chạy.
+
+## Cá khổng lồ (30/12/2026, đã duyệt)
+
+Cứ 5-10 phút có một con cá to lên ở hồ của mọi người cùng lúc. Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Chỉ để nhìn, không cần bấm gì.
+
+- Báo trước 20 giây, kéo 1 phút, rồi khoảng 20 giây xem kết quả. Phải có từ 2 người đang ngồi máy. Người không ngồi máy thì mèo ngủ gật, cá không nặng thêm vì họ.
+- Ai vừa đụng phím hay chuột trong 2 giây thì mèo người đó đang kéo. Bốn lần "HÒ DÔ" mỗi vòng, càng nhiều người đang làm việc đúng lúc đó thì kéo càng khoẻ.
+- Kéo được thì quay số, một người trong những ai có kéo được hết: con cá vào sổ, kèm 1 con hiếm và 3 con ngon. Cá khổng lồ không tặng được.
+- Người trúng đội cá chạy khắp cạnh dưới màn hình, cả nhóm đuổi theo đòi chia, khóc, trêu, rồi quây lại ăn vạ. Khoảng 16 giây.
+- Hiện khi bật Bạn bè và Đi câu. Đang họp, đang giấu mèo, đang mở toàn màn hình thì không hiện.
+
+Không có máy nào làm chủ. Giờ cá lên, loại cá, ai trúng, đường chạy, lời mèo nói đều tính từ đồng hồ của server. Mỗi máy chỉ gửi "tôi kéo được bao nhiêu" vào ngăn `pull` của từng bạn, khoảng 1,5 giây một lần lúc đang kéo, rồi tự cộng. Mọi máy cộng cùng những số đó nên ra cùng kết quả.
+
+Các cách đã cân nhắc: **mỗi máy tự cộng** (chọn: không cần ai làm chủ, ai rớt mạng cũng không hỏng vòng của người khác); một máy làm chủ (máy đó tắt là hỏng); một ngăn chung cho tất cả (người lạ cũng thấy và phá được).
+
+Phải dán lại `firebase-rules.json` trước khi phát hành. Chưa dán thì không có cá khổng lồ, các phần khác vẫn chạy.

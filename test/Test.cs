@@ -15,7 +15,7 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants();
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -24,6 +24,37 @@ static class Test
         foreach (var f in a.Skip(1))
             using (var b = new D.Bitmap(f))
                 foreach (var l in new Eyes().Find(b, new D.Rectangle[0])) Console.WriteLine("{0}: x {1}-{2}, y {3}", Path.GetFileName(f), l.X1, l.X2, l.Y);
+    }
+
+    // The fish that everybody pulls out together: the same for all, and neither a gift nor hopeless.
+    static void Giants()
+    {
+        var starts = Enumerable.Range(0, 2000).Select(i => Giant.Start(4000000 + i)).ToArray(); var gaps = starts.Skip(1).Zip(starts, (b, a0) => b - a0).ToArray();
+        Check(gaps.Min() >= 300 && gaps.Max() <= 600 && gaps.Distinct().Count() > 100, "one every five to ten minutes: " + gaps.Min() + " to " + gaps.Max());
+        Check(starts.All(r => Giant.Planned(r - 19) == r && Giant.Planned(r + 20) == r && Giant.Planned(r - 25) == 0 && Giant.Planned(r + 50) == 0), "it is there at its time, and not joined at the very end");
+        for (long r = 1000; r < 1200; r++) for (int k = 0; k < Giant.Calls; k++)
+        {
+            double c = Giant.Call(r, k); Check(c >= 0 && c + Giant.CallLength < Giant.Length - 1 && (k == 0 || c > Giant.Call(r, k - 1) + Giant.CallLength + 2), "the calls do not run into each other");
+            Check(Giant.Calling(r, c + 1) == k && Giant.Calling(r, c - .1) == -1, "and are heard in time");
+        }
+        // after seconds of work each, with so many of them in time for every call
+        Func<int, int, int, double> done = (people, work, heave) => Giant.Done(Enumerable.Range(0, people).Select(i => new Pull { Id = "p" + i, Effort = work, Heaves = i < heave ? 15 : 0, Awake = true }).ToList());
+        foreach (int n in new[] { 2, 5, 10 })
+        {
+            Check(done(n, 45, 0) >= 1 && done(n, 25, n) >= 1, n + " who work and heave get it out");
+            Check(done(n, 25, 0) < 1 && done(n, 0, n) < 1 && done(n, 30, n / 2) < 1, n + " who hardly do anything do not");
+        }
+        var sleeper = new List<Pull> { new Pull { Id = "b", Effort = 50, Awake = true }, new Pull { Id = "a", Effort = 45, Awake = true }, new Pull { Id = "c" } };
+        Check(Giant.Heads(sleeper) == 2 && Giant.Done(sleeper) == 1 && Giant.Best(sleeper).Id == "b", "one who is not at the desk makes it no heavier");
+        sleeper.Reverse(); Check(Giant.Best(sleeper).Id == "b" && Giant.Best(new[] { new Pull { Id = "z" } }) == null, "the strongest is the same in every order");
+        var wins = new int[3]; for (long r = 0; r < 3000; r++) { var p = Giant.Lucky(r, sleeper.Concat(new[] { new Pull { Id = "d", Effort = 2 } })); wins["abd".IndexOf(p.Id)]++; Check(Giant.Arrow(r, 3, 1) == "abd".IndexOf(p.Id) && Giant.Arrow(r, 3, 0) == 0, "the arrow stops at the one who gets it"); }
+        Check(wins.All(w => w > 900) && Giant.Lucky(5, new[] { new Pull { Id = "z" } }) == null, "all who pulled are as lucky: " + string.Join(" ", wins));
+        for (int k = 0; k < 100; k++) { int step = Giant.Arrow(9, 7, (k + 1) / 100.0) - Giant.Arrow(9, 7, k / 100.0); Check(step == 0 || step == 1 || step == -6, "the arrow skips nobody"); }
+        var a = new Angler(new Random(1)); a.Haul(Giant.Fish(77), Giant.Weight(77), Giant.Share(77));
+        Check(a.Book[Giant.Fish(77).Name].Count == 1 && Giant.Share(77).All(s => a.Stock(s.Key.Name) == s.Value), "it is in the book, the rest in the stock");
+        var again = new Angler(new Random(1)); again.Load(a.Save()); Check(again.Save() == a.Save() && again.Book.ContainsKey(Giant.Fish(77).Name), "and still there after a restart");
+        string f; int m; Check(!a.Unpack(Species.Giants[0].Name + "|1", out f, out m), "a giant is no present");
+        Check(Enumerable.Range(0, 60).Select(r => Giant.Fish(r)).Distinct().Count() == Species.Giants.Length, "all of them come");
     }
 
     // How often a new pose is drawn on a screen with 60 refreshes a second, and that a crowd takes turns.
@@ -267,7 +298,7 @@ static class Test
         Check(onLedge > 1000, "cats reach ledges");
         Check(crossed > 1000, "cats cross to the other screen");
         Check(knocks > 20 && hits > 20 && eaten > fishes * .8, "cats make a mess, play with the ball and eat");
-        foreach (Mood m in Enum.GetValues(typeof(Mood))) if (m != Mood.Held && m != Mood.Yawn) Check(moods.ContainsKey(m), "never " + m);
+        foreach (Mood m in Enum.GetValues(typeof(Mood))) if (m != Mood.Held && m != Mood.Yawn && m != Mood.Pull) Check(moods.ContainsKey(m), "never " + m);
 
         // called to a chat box, from anywhere: arrives soon, stands on it and speaks
         var bar = new World { Floors = floors, Ledges = new[] { new Ledge(1000, 1800, 950), new Ledge(1000, 1800, 700) } };
@@ -398,6 +429,7 @@ static class Test
         {
             var c = Art.Coats[2].Copy(); c.Clothes = o; line = c.Save(1); var back = Coat.Load(line, out n);
             Check(back.Clothes == o && back.Modern && back.Dresses && back.Base == c.Base && back.Look == c.Look && line.Length < 160 && line.Split('\t').Length == 9, "dressed the same over there: " + line);
+            Check(back.Newest == Wardrobe.All.Max(w => w.Kind), "and it is known there which clothes this version has");
         }
         // every costume has a voice of its own
         var heard = new HashSet<string>(); int spoken = 0;
@@ -413,6 +445,7 @@ static class Test
         Check(inRole > 230 && inRole < 330 && plain.InRole(When.Idle, "Meo~") == "Meo~", "in the role most of the time, without a costume never: " + inRole);
         Console.WriteLine(spoken + " lines for " + Wardrobe.All.Length + " costumes");
         var old = Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#E9504A\tBơ", out n); Check(old != null && old.Clothes == Outfit.None && !old.Modern && !old.Dresses, "cats from before there were clothes");
+        old = Coat.Load("1\tPlain\t#FEFFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#FEE9504A\tBơ", out n); Check(old.Dresses && old.Newest == Outfit.Witch, "a version that ends with the witch is not given what came later, it would be lost");
     }
 
     static void Sight()

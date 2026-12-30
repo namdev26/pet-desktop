@@ -16,6 +16,8 @@ public partial class Rig
     readonly double[] tail = new double[Links], tailV = new double[Links];
     double t, since, step, lastVy;
     public bool Alert; // too much going on to yawn
+    public double Effort; // how hard it pulls, 0 to 1
+    public bool Cry; // in tears, whatever else it does
     Mood mood;
 
     public Rig(double age)
@@ -174,6 +176,13 @@ public partial class Rig
                 Set(FN, 10, -10, 18, -10, -14, -10, -6, -10);
                 Set(Tail, 262, 9);
                 to[LookX] = 6 * Math.Sin(t * 1.4); to[Wide] = .4;
+                break;
+            case Mood.Pull: // both front paws on a rope, the weight on the heels
+                double shake = Effort * Math.Sin(t * 33);
+                Set(BX, -3 + shake, -33, 33, 29, -8, .12, 5 + shake, -80 + 2 * Effort, -4 - 7 * Effort);
+                Set(FN, 34, -45, 42, -40, 2, -8, 15, -8);
+                Set(Tail, 172, 14);
+                to[Rot] = -7 - 17 * Effort; to[Pivot] = -8; to[Ears] = -9 * Effort; to[LookX] = 6; to[Wide] = .3;
                 break;
             case Mood.Dizzy:
                 Set(BX, 0, -27, 37, 27, 0, .1, 2 + 5 * Math.Sin(t * 4.5), -72 + 2 * Math.Cos(t * 4.5), 11 * Math.Sin(t * 4.5 - .6));

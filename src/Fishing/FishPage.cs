@@ -64,19 +64,20 @@ class FishPage
         if (on.IsChecked != Fishing.On) on.IsChecked = Fishing.On; // stopped at the pond
         money.Text = g.Dried + " cá khô";
         state.Text = "Hôm nay câu được " + g.Today;
-        known.Text = "Đã gặp " + g.Book.Count + "/" + Species.All.Length;
+        known.Text = "Đã gặp " + Species.All.Count(s => g.Book.ContainsKey(s.Name)) + "/" + Species.All.Length;
         book.Children.Clear();
-        foreach (var s in Species.All)
+        foreach (var s in Species.Giants.Concat(Species.All))
         {
+            bool giant = Species.Giants.Contains(s);
             Angler.Entry e; bool met = g.Book.TryGetValue(s.Name, out e); int have = g.Stock(s.Name);
             bool seen = met || have > 0; // a present shows as well, but only what was caught counts as met
             var inside = new StackPanel();
             inside.Children.Add(new Picture { Kind = s, Known = seen });
             var name = Manager.Text(seen ? s.Name : "Chưa gặp", 12.5, true); if (!seen) name.Foreground = Manager.Quiet; name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center; name.Height = 34;
             inside.Children.Add(name);
-            var line = Manager.Hint(met ? "×" + have + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : seen ? "×" + have + "  được cho" : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
+            var line = Manager.Hint(met ? "×" + have + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : seen ? "×" + have + "  được cho" : giant ? "cả nhóm cùng kéo" : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
             inside.Children.Add(line);
-            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
+            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = giant ? (seen ? s.Say + ". " : "") + "Cứ 5-10 phút có một con lên ở hồ của mọi người cùng lúc. Phải từ 2 người đang ngồi máy và bật Đi câu mới kéo nổi." : seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
         }
     }
 }

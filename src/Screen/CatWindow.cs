@@ -98,7 +98,7 @@ class CatWindow : Overlay
     public void Tick(double dt)
     {
         Mind.Dog = Coat.IsDog; Mind.Clothes = Coat.Clothes;
-        if (Mind.Out) { if (Visible) { Quiet(); Hide(); } return; }
+        if (Mind.Out || Haul.Has(this)) { if (Visible) { Quiet(); Hide(); } return; }
         if (!Visible && !IsDisposed) Show(); // nothing ticks while the cats are hidden on purpose, so this one was left behind
         var mouse = Program.Mouse;
         if (pressed) Carry(mouse, dt);
