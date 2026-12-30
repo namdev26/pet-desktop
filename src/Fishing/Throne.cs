@@ -4,22 +4,36 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
-// Who got the last giant is king of the pond until the next one is out: a crown, and what that giant brings along. Every computer knows
-// the winner from the round itself, so nothing is sent for this.
+// Who got the last giant is king of the pond until somebody else gets one: a crown, and what that giant brings along. There is only one.
+// Every computer knows the winner from what everybody has sent in the round, so nothing more is sent for this.
 static class Throne
 {
-    const double Longest = 900; // seconds, when no other giant comes
-    static string king; static Species fish; static double until, shyAt;
+    static string king; static Species fish; static long round; static double lookAt, shyAt; // round: the one it was won in
     static ThroneWindow window, back; // before and behind the cat
     static readonly Random rnd = new Random();
 
-    public static void Crown(string id, Species giant) { king = id; fish = giant; until = Program.Now + Longest; }
-    public static bool Mine { get { return king != null && Program.Now < until && king == Guests.Cloud.Id; } }
+    // An earlier round than the one that is known changes nothing.
+    public static void Crown(long won, string id) { if (won <= round) return; Restore(won, id); Fishing.Keep(); }
+    public static void Restore(long won, string id) { round = won; king = id; fish = Giant.Fish(won); }
+    public static string Save { get { return king == null ? "" : "king " + round + " " + king + "\n"; } }
+    public static bool Mine { get { return king != null && king == Guests.Cloud.Id; } }
+
+    // In a call, behind a full screen or not started yet: this computer may have missed who got one. What they sent is still there.
+    static void Look()
+    {
+        if (Program.Now < lookAt || Haul.Round != 0 || !Guests.Online || !Guests.Cloud.Connected) return;
+        lookAt = Program.Now + 5;
+        foreach (long r in Guests.Cloud.Rounds().Where(r => r > round && Guests.Cloud.Now / 1000.0 > r + Giant.Length + Giant.Tally + Giant.Known).OrderByDescending(r => r))
+        {
+            var all = Giant.Everybody(Guests.Cloud.Pulls(r), Guests.Anglers);
+            if (Giant.Done(all) >= 1) { Crown(r, Giant.Lucky(r, all).Id); return; }
+        }
+    }
 
     // seen: the cats are on the screen
     public static void Tick(double dt, bool seen)
     {
-        if (king != null && Program.Now > until) king = null;
+        Look();
         Point feet = new Point(), head = new Point(); double step = 0; CatWindow cat = null; Overlay body = null;
         bool there = seen && king != null && (Mine && Fishing.Spot(out body, out feet, out head) || Find(out cat, ref feet, ref head, ref step));
         if (!there) { if (window != null) { window.Close(); back.Close(); window = back = null; } return; }

@@ -12,7 +12,7 @@ static class Haul
     public static double Since { get; private set; } // seconds since the pulling began, before that below zero
     public static double Ended { get; private set; } // when it was won or lost, on the same clock
     public static List<Pull> All { get; private set; } // everybody in it, in the same order on every computer
-    public static double Done { get { double d = Giant.Done(All); return Giant.Hopeful(All).Count > 1 ? d : Math.Min(.85, d); } } // too heavy for one
+    public static double Done { get { return Giant.Done(All); } }
     static bool shared; // the lucky one has got it
     public static long Paid; // the last one I got my share of, so that a restart does not pay twice
 
@@ -93,7 +93,8 @@ static class Haul
             if (Done >= 1) { Now = Stage.Won; Ended = Since; }
             else if (Since > Giant.Length + Giant.Tally) { Now = Stage.Lost; Ended = Since; }
         }
-        if (Now == Stage.Won && !shared && Since > Ended + 2) { shared = true; if (Lucky != null) Throne.Crown(Lucky.Id, Giant.Fish(Round)); Reward(); } // by now all of them have won and nobody sends any more
+        if (Now == Stage.Won && !shared && Since > Ended + 2) { shared = true; Reward(); } // by now all of them have won and nobody sends any more
+        if (Now == Stage.Won && After > Giant.Known && Lucky != null) Throne.Crown(Round, Lucky.Id); // not before it is known
         if (Now == Stage.Nobody || Now == Stage.Won && After > Giant.Over || Now == Stage.Lost && After > Giant.Away || Since > 300 || Since < -300) End();
     }
 

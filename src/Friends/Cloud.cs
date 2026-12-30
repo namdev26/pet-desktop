@@ -254,6 +254,8 @@ public partial class Cloud
         });
     }
 
+    // The last ones that friends and I took part in.
+    public long[] Rounds() { lock (gate) return Children(feed, "pull").Where(p => p.Key == id || trusted.Contains(p.Key)).Select(p => p.Value as Dictionary<string, object>).Where(d => d != null).Select(d => Num(d, "r")).Distinct().ToArray(); }
     // What friends did in this round, and what I did as far as the server knows.
     public List<Pull> Pulls(long round)
     {

@@ -95,7 +95,7 @@ Phải dán lại `firebase-rules.json` trước khi phát hành. Chưa dán th�
 
 Vì sao: cá to được rồi chỉ nằm trong sổ, cá hiếm và huyền thoại câu lên trông như nhau, không có hứng.
 
-- **Trùm hồ:** ai được cá to thì mèo đội vương miện, sau lưng có hào quang, tới khi con sau được kéo lên (lâu nhất 15 phút), máy nào xem lượt đó cũng thấy. Cá voi: đài phun nước, cầu vồng và một con cá voi con bơi quanh. Cá mập: vòng nước chảy quanh chân, hai con cá mập con đi tuần, mèo khác né ra. Bạch tuộc: tám cái tua sau lưng, bốn cái cầm đồ nghề văn phòng. Trong lúc đó dễ gặp cá hiếm gấp rưỡi.
+- **Trùm hồ:** ai được cá to thì mèo đội vương miện, sau lưng có hào quang, tới khi có người khác được cá to. Cả nhóm lúc nào cũng chỉ có một trùm: máy nào lỡ lượt kéo (đang họp, toàn màn hình, chưa mở app) thì tự tính lại từ những gì mọi người đã gửi. Cá voi: đài phun nước, cầu vồng và một con cá voi con bơi quanh. Cá mập: vòng nước chảy quanh chân, hai con cá mập con đi tuần, mèo khác né ra. Bạch tuộc: tám cái tua sau lưng, bốn cái cầm đồ nghề văn phòng. Trong lúc đó dễ gặp cá hiếm gấp rưỡi.
 - **Cá hiếm:** cột sáng dựng trên mặt hồ khi cắn câu, lên khỏi nước thì toé một vòng sáng, mỗi con một cảnh: deadline bốc cháy và rung, trăng rằm mang cả trời đêm, wifi phát sóng đầy vạch, cà phê sữa bốc khói với hạt cà phê và tim.
 - **Huyền thoại:** cá thứ Sáu có hoàng hôn, cá thưởng Tết có hoa mai hoa đào và đồng xu. Kèm pháo hoa trên hồ 7 giây rưỡi, mưa giấy màu hoặc bao lì xì, mèo chạy vòng quanh ăn mừng.
 - Khung cá hiếm trong sổ có vệt sáng chạy quanh, chỉ chạy khi đang mở trang.

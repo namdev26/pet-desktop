@@ -75,7 +75,8 @@ public static class Giant
         for (int k = 0; k < Calls; k++) { int n = all.Count(p => (p.Heaves >> k & 1) == 1); sum += 3 * n * (1 + Math.Min(1.0, n / (double)heads)); }
         return sum;
     }
-    public static double Done(ICollection<Pull> all) { return Math.Min(1, Total(all) / Need(Heads(all))); }
+    // Too heavy for one alone.
+    public static double Done(ICollection<Pull> all) { return Math.Min(Hopeful(all).Count > 1 ? 1 : .85, Total(all) / Need(Heads(all))); }
     public static Pull Best(IEnumerable<Pull> all) { return all.Where(p => Score(p) > 0).OrderByDescending(Score).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault(); }
 
     // Those who pulled draw lots, one of them gets everything.
