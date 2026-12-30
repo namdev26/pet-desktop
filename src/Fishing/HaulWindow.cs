@@ -16,8 +16,7 @@ class HaulWindow : Overlay
     public static double Zoom { get { return Brain.Size; } } // the cats are as large as they always are
     static double Px { get { return 1 / Zoom; } } // one pixel: writing stays readable however small the cats are
     static double Floor { get { return 72 * Px + 146; } } // room for two lines and what one of them says
-    static int Rows { get { return (int)Math.Ceiling(76 / (Apart * Zoom)); } } // of names below, so that they do not cover each other
-    static double High { get { return Floor + 10 + (2 + 19 * Math.Max(2, Rows)) * Px; } }
+    static double High { get { return Floor + 30; } }
     readonly Dictionary<string, Hand> hands = new Dictionary<string, Hand>();
     double t, slip, vigour;
     int count;
@@ -93,10 +92,10 @@ class HaulWindow : Overlay
 
     // ---- drawing ----
 
-    public static readonly Brush Ink = Palette.Brush("#7B4030"), White = Palette.Brush("#FFFFFF"), Lit = Palette.Brush("#FFD766");
+    static readonly Brush Ink = Palette.Brush("#7B4030"), White = Palette.Brush("#FFFFFF");
     static readonly Brush Bank = Palette.Brush("#BFD58F"), Pool = Palette.Brush("#8FD0E8"), Deep = Palette.Brush("#6DB6D6"), Foam = Palette.Brush("#E3F5FB"), Dark = Palette.Brush("#553B6A86"),
-        Bar = Palette.Brush("#FFF3D6"), Fill = Palette.Brush("#FFB53D"), Good = Palette.Brush("#7DBB62"), Quiet = Palette.Brush("#D9D2CC"), Red = Palette.Brush("#E9604F"), Gold = Palette.Brush("#FFD35C");
-    public static readonly Pen Edge = Palette.Pen(Ink, 2.4), Fine = Palette.Pen(Ink, 1.6);
+        Bar = Palette.Brush("#FFF3D6"), Fill = Palette.Brush("#FFB53D"), Good = Palette.Brush("#7DBB62"), Red = Palette.Brush("#E9604F"), Gold = Palette.Brush("#FFD35C");
+    static readonly Pen Edge = Palette.Pen(Ink, 2.4), Fine = Palette.Pen(Ink, 1.6);
     static readonly Pen RopeOut = Palette.Pen(Ink, 7.4), RopeIn = Palette.Pen(Palette.Brush("#E8C48A"), 4.2);
     static readonly Geometry Arrow = Palette.Shape("M-7,-22 L7,-22 L7,-6 L16,-6 L0,14 L-16,-6 L-7,-6Z"), Star = Palette.Shape("M0,-9 L2.6,-3 L9,-2.7 L4,1.500 L5.7,7.8 L0,4.2 L-5.7,7.8 L-4,1.500 L-9,-2.7 L-2.6,-3Z"), Drop = Palette.Shape("M0,-5 C3,0 3.500,4 0,4.500 C-3.500,4 -3,0 0,-5Z");
 
@@ -105,7 +104,7 @@ class HaulWindow : Overlay
 
     // Setting text is slow, and most of it stays for a while.
     static readonly Dictionary<string, FormattedText> texts = new Dictionary<string, FormattedText>();
-    public static FormattedText Set(string s, double size, Brush color)
+    static FormattedText Set(string s, double size, Brush color)
     {
         string key = size.ToString("0.0") + color + s; FormattedText f;
         if (texts.TryGetValue(key, out f)) return f;
@@ -113,7 +112,6 @@ class HaulWindow : Overlay
         f = Rig.Words(s, size); f.SetForegroundBrush(color);
         return texts[key] = f;
     }
-    static void Write(DrawingContext dc, string s, double x, double y, double size, Brush color) { var f = Set(s, size, color); dc.DrawText(f, new Point(x - f.Width / 2, y - f.Height / 2)); }
 
     protected override void Render(DrawingContext dc)
     {
@@ -129,7 +127,7 @@ class HaulWindow : Overlay
         bool given = won && after > Giant.Known + .4; // then it is in front of them
         Point end = given ? new Point(200, Floor - 2) : Fish(dc, fish, done, after, won, lost, pull, call >= 0);
         Rope(dc, end, won || lost);
-        for (int i = Haul.All.Count - 1; i >= 0; i--) Cat(dc, i, pull);
+        for (int i = Haul.All.Count - 1; i >= 0; i--) Cat(dc, i);
         Paws(dc);
         if (won) Lots(dc, after);
         if (given) Fish(dc, fish, done, after, won, lost, pull, false); else if (won) Sparkle(dc, after);
@@ -194,21 +192,13 @@ class HaulWindow : Overlay
         dc.DrawGeometry(null, RopeOut, g); dc.DrawGeometry(null, RopeIn, g);
     }
 
-    void Cat(DrawingContext dc, int i, bool pull)
+    void Cat(DrawingContext dc, int i)
     {
-        var p = Haul.All[i]; var h = hands[p.Id];
+        var h = hands[Haul.All[i].Id];
         dc.PushTransform(new TranslateTransform(h.X - slip - Art.W / 2, Floor - Art.Floor));
         h.Rig.Draw(dc, h.Coat, false);
         dc.Pop();
         if (h.Mood == Mood.Pull) for (int k = 0; k < 2; k++) { double q = (t * 1.3 + k * .5 + i * .3) % 1; dc.PushTransform(new TranslateTransform(h.X - slip + 26 + 20 * q + k * 6, Floor - 112 + 24 * q * q - 10 * q)); dc.DrawGeometry(Faded(0x86C8E8, 1 - q), null, Drop); dc.Pop(); }
-        // whose it is, in more rows when they stand close; bright while it pulls
-        double size = 11 * Px, y = Floor + 8 + 10 * Px + (i % Rows) * 19 * Px;
-        var f = Set(h.Name, size, Ink);
-        bool best = pull && Haul.Since > 6 && Giant.Best(Haul.All) == p;
-        var box = new Rect(h.X - slip - f.Width / 2 - 5 * Px, y - 9 * Px, f.Width + 10 * Px, 18 * Px);
-        dc.DrawRoundedRectangle(p.Active ? Lit : p.Up ? White : Quiet, Haul.Mine(p) ? Edge : Fine, box, 9, 9);
-        dc.DrawText(f, new Point(h.X - slip - f.Width / 2, y - f.Height / 2));
-        if (best) { dc.PushTransform(new TranslateTransform(box.Left, box.Top + 2)); dc.DrawGeometry(Gold, Fine, Star); dc.Pop(); }
     }
 
     // over the rope
@@ -266,13 +256,11 @@ class HaulWindow : Overlay
         }
         else
         {
-            Banner(dc, fish.Name, middle, y, size, null);
+            Banner(dc, fish.Name + "  0:" + Math.Max(0, (int)Math.Ceiling(Giant.Length - Haul.Since)).ToString("00"), middle, y, size * .85, null);
         }
-        double w = Math.Min(240 * Px, wide - 60), top = 29 * Px, high = 14 * Px, left = middle - w / 2;
-        dc.DrawRoundedRectangle(Bar, Edge, new Rect(left, top, w, high), high / 2, high / 2);
-        if (done > .03) dc.DrawRoundedRectangle(done > .75 ? Good : Fill, null, new Rect(left + 2, top + 2, (w - 4) * done, high - 4), high / 2 - 2, high / 2 - 2);
-        int rest = Math.Max(0, (int)Math.Ceiling(Giant.Length - Haul.Since));
-        Write(dc, "0:" + rest.ToString("00"), middle, top + high / 2, 10 * Px, Ink);
+        double w = 120 * Px, top = 26 * Px, high = 7 * Px, left = middle - w / 2;
+        dc.DrawRoundedRectangle(Bar, Fine, new Rect(left, top, w, high), high / 2, high / 2);
+        if (done > .03) dc.DrawRoundedRectangle(done > .75 ? Good : Fill, null, new Rect(left + 1, top + 1, (w - 2) * done, high - 2), high / 2 - 1, high / 2 - 1);
     }
     static void Banner(DrawingContext dc, string s, double x, double y, double size, Brush color)
     {
