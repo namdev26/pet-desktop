@@ -59,6 +59,11 @@ public class Wardrobe
         WitchBrim = G("M-60,-17 C-40,-33 40,-33 60,-17 C40,-6 -40,-6 -60,-17Z"), WitchTop = G("M-31,-24 C-24,-42 -14,-62 -4,-72 C2,-78 14,-76 20,-68 C12,-68 10,-64 14,-56 C20,-44 26,-34 31,-24 C12,-16 -12,-16 -31,-24Z"), WitchBand = G("M-30,-27 C-12,-19 12,-19 29.5,-27 L27,-35 C10,-28 -12,-28 -26,-35Z"),
         Mask = G("F0 M-46,-8 C-30,-19 -8,-16 0,-10 C8,-16 30,-19 46,-8 C42,9 24,13 13,8 C6,5 -6,5 -13,8 C-24,13 -42,9 -46,-8Z M-27,-1 a10.5,9.5 0 1 0 21,0 a10.5,9.5 0 1 0 -21,0Z M6,-1 a10.5,9.5 0 1 0 21,0 a10.5,9.5 0 1 0 -21,0Z"), MiniFish = G("M-9,0 C-5,-7 5,-7 9,0 L14,-5 L14,5 L9,0 C5,7 -5,7 -9,0Z"), Star = G("M0,-6 L1.7,-2 L6,-1.8 L2.7,1 L3.8,5.2 L0,2.8 L-3.8,5.2 L-2.7,1 L-6,-1.8 L-1.7,-2Z");
 
+    static readonly Brush Shirt = B("#FFF0C9"), Leather = B("#7A5140"), Seam = B("#684335"), Lace = B("#8A5A41"), Trousers = B("#38343F"), Crimson = B("#C5303B"), Wine = B("#96222F");
+    static readonly Geometry[] Waistcoat = { G("M-60,-40 L-9,-40 C-6,-24 -1,-10 1,0 L1,8 C-1,11 -3,14 -5,17 C-20,18.5 -40,17 -60,13Z"), G("M60,-40 L23,-40 C20,-24 15,-10 13,0 L13,8 C15,11 17,14 19,17 C30,17.5 45,16 60,13Z") }, Collar = { G("M-8,-32 L5,-22 L-1,-11.5 C-6,-13 -11,-17 -14,-22Z"), G("M22,-32 L9,-22 L14,-11.5 C19,-13 23,-17 26,-22Z") };
+    static readonly Geometry Trim = G("M-9,-40 C-6,-24 -1,-10 1,0 M23,-40 C20,-24 15,-10 13,0"), Quilt = G("M-110,-40 L-40,30 M-40,-40 L-110,30 M-100,-40 L-30,30 M-30,-40 L-100,30 M-90,-40 L-20,30 M-20,-40 L-90,30 M-80,-40 L-10,30 M-10,-40 L-80,30 M-70,-40 L0,30 M0,-40 L-70,30 M-60,-40 L10,30 M10,-40 L-60,30 M-50,-40 L20,30 M20,-40 L-50,30 M-40,-40 L30,30 M30,-40 L-40,30 M-30,-40 L40,30 M40,-40 L-30,30 M-20,-40 L50,30 M50,-40 L-20,30 M-10,-40 L60,30 M60,-40 L-10,30 M0,-40 L70,30 M70,-40 L0,30 M10,-40 L80,30 M80,-40 L10,30 M20,-40 L90,30 M90,-40 L20,30 M30,-40 L100,30 M100,-40 L30,30 M40,-40 L110,30 M110,-40 L40,30 M50,-40 L120,30 M120,-40 L50,30"),
+        Sash = G("M-50,-6 C-20,-.5 20,-.5 50,-6 L50,3 C20,9 -20,9 -50,3Z"), SashEnd = G("M16,4 L27,3 C27,8 28.5,13 30.5,18.5 L27,17.6 L25,20 L22,18.4 L19,20.6 L17,18 C17.5,13 16,8 16,4Z");
+
     // under a hood no ears stick out
     public static bool Hooded(Outfit o) { return o == Outfit.Rain || o == Outfit.Dino; }
     public static Brush Cloth(Outfit o)
@@ -66,7 +71,7 @@ public class Wardrobe
         switch (o)
         {
             case Outfit.Rain: return Yellow; case Outfit.Sleep: return Blue; case Outfit.Chef: return White; case Outfit.Tet: return Red; case Outfit.Angler: return Khaki; case Outfit.Office: return Sky;
-            case Outfit.Bee: return Sun; case Outfit.Dino: return Green; case Outfit.Pirate: return White; case Outfit.Space: return Suit; case Outfit.Hero: return Plum; default: return null;
+            case Outfit.Bee: return Sun; case Outfit.Dino: return Green; case Outfit.Pirate: return Shirt; case Outfit.Space: return Suit; case Outfit.Hero: return Plum; default: return null;
         }
     }
 
@@ -154,7 +159,23 @@ public class Wardrobe
         if (o == Outfit.Office) { dc.DrawGeometry(White, Fine, G("M-12,-32 L4,-17 L12,-32Z")); dc.DrawGeometry(Red, Fine, G("M1,-20 L8,-20 L7,-14 L10,8 L4.5,14 L-1,8 L2,-14Z")); dc.DrawLine(P(Navy, 1.6), new Point(-16, -32), new Point(-15, -2)); dc.DrawRoundedRectangle(White, Fine, new Rect(-22, -2, 14, 17), 2, 2); dc.DrawEllipse(Orange, null, new Point(-15, 4), 3.2, 3.2); dc.DrawLine(P(Navy, 1.6), new Point(-19, 10.5), new Point(-11, 10.5)); }
         if (o == Outfit.Bee) foreach (double y in new[] { -14.0, 2, 17 }) dc.DrawGeometry(null, P(Dark, 6.5), G("M-50,0 C-20,6 20,6 50,0").CloneAt(new Point(0, y)));
         if (o == Outfit.Dino) { dc.DrawEllipse(Pale, null, new Point(8, 8), 20, 24); foreach (double y in new[] { -5.0, 4, 13 }) dc.DrawGeometry(null, P(B("#CFDDA0"), 1.8), G("M-9,0 C0,3 16,3 25,0").CloneAt(new Point(0, y))); }
-        if (o == Outfit.Pirate) foreach (double y in new[] { -20.0, -9, 2, 13 }) dc.DrawGeometry(null, P(Red, 4.6), G("M-50,0 C-20,5 20,5 50,0").CloneAt(new Point(0, y)));
+        if (o == Outfit.Pirate)
+        {
+            dc.DrawRectangle(Trousers, null, new Rect(-50, 4, 100, hem - 4));
+            // laces down the open collar
+            foreach (double y in new[] { -16.0, -10.5 }) dc.DrawGeometry(null, P(Lace, 1.5), G("M2.5,-2 L11.5,2 M11.5,-2 L2.5,2").CloneAt(new Point(0, y)));
+            // the waistcoat, its skirt opens over the trousers
+            foreach (var side in Waistcoat) { dc.DrawGeometry(Leather, Fine, side); dc.PushClip(side); dc.DrawGeometry(null, P(Seam, 1.2), Quilt); dc.Pop(); }
+            dc.DrawGeometry(null, P(Ink, 4.6), Trim); dc.DrawGeometry(null, P(Black, 2.8), Trim);
+            foreach (var q in new[] { new Point(-5.9, -11), new Point(19.6, -11) }) dc.DrawEllipse(Gold, null, q, 1, 1);
+            foreach (var flap in Collar) dc.DrawGeometry(Shirt, Fine, flap);
+            // sash, belt and buckle
+            dc.DrawGeometry(Crimson, Fine, SashEnd); dc.DrawGeometry(null, P(Wine, 1.3), G("M20,8 C20.5,12 20,15 20.6,17.6 M24,8 C24.6,12 25,14 25.6,17"));
+            dc.DrawGeometry(Crimson, Fine, Sash); dc.DrawGeometry(null, P(Wine, 1.3), G("M-50,-5 C-20,.5 20,.5 50,-5 M22,4 C28,3.4 36,2 44,0"));
+            dc.DrawGeometry(null, P(Black, 4.2), G("M-50,-1 C-34,2.2 -14,3.6 2.5,3.6"));
+            dc.DrawRoundedRectangle(null, P(Ink, 4.4), new Rect(-6.5, -1, 10, 9), 1.5, 1.5); dc.DrawRoundedRectangle(null, P(Gold, 2.3), new Rect(-6.5, -1, 10, 9), 1.5, 1.5); dc.DrawLine(P(Gold, 1.6), new Point(-6, 3.6), new Point(0, 3.8));
+            dc.DrawGeometry(Crimson, Fine, G("M15,-2 C19,-4 25,-3 26,2 C25.5,7 19,8.5 15.5,6 C13.5,4 13.5,0 15,-2Z M18,-1.5 C17.4,1 17.4,3 18.4,5.4"));
+        }
         if (o == Outfit.Space) { dc.DrawRoundedRectangle(Grey, Fine, new Rect(-7, -6, 25, 16), 4, 4); dc.DrawEllipse(Red, Fine, new Point(-1, 0), 2.4, 2.4); dc.DrawEllipse(Sun, Fine, new Point(5.5, 0), 2.4, 2.4); dc.DrawEllipse(Green, Fine, new Point(12, 0), 2.4, 2.4); dc.DrawLine(P(White, 2), new Point(-2, 6), new Point(13, 6)); dc.DrawGeometry(Orange, null, G("M-50,-13 L-27,-11 L-27,-6 L-50,-8Z")); }
         if (o == Outfit.Hero) { dc.DrawEllipse(Sun, Fine, new Point(5, -3), 14, 11); dc.DrawGeometry(Plum, null, MiniFish.CloneAt(new Point(3, -3))); dc.DrawRectangle(Sun, Fine, new Rect(-50, 14, 100, 5)); }
         dc.DrawLine(P(Ink, 1.8), new Point(-50, hem), new Point(50, hem));
