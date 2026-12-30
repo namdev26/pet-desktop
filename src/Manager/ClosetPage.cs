@@ -1,0 +1,99 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+// The page where fish become clothes, and any cat puts them on.
+class ClosetPage
+{
+    public static UIElement Make() { return new ClosetPage().page; }
+
+    readonly StackPanel page = Manager.Page("Tủ đồ");
+    readonly WrapPanel cats = new WrapPanel { Margin = new Thickness(-3, -4, -3, 12) }, clothes = new WrapPanel { Margin = new Thickness(-6, 0, -6, 0) };
+    Coat chosen;
+    string drawn;
+
+    ClosetPage()
+    {
+        page.Children.Add(cats); page.Children.Add(clothes);
+        page.IsVisibleChanged += delegate { drawn = null; Draw(); };
+        Fishing.Changed += Draw;
+    }
+
+    void Draw()
+    {
+        if (!page.IsVisible) return;
+        if (chosen == null || !Program.Coats.Contains(chosen)) chosen = Guests.MyCoat;
+        var g = Fishing.Game;
+        // only when something looks different, or a button would vanish under the mouse
+        string look = chosen.Name + string.Join("|", Program.Coats.Select(c => c.Name + c.Look)) + string.Join(" ", g.Owned) + string.Join(" ", Species.All.Select(s => g.Stock(s.Name)));
+        if (look == drawn) return;
+        drawn = look;
+
+        cats.Children.Clear();
+        foreach (var coat in Program.Coats)
+        {
+            var one = coat;
+            var b = Manager.Press(new Portrait(.29) { Coat = coat, On = true, Rig = new Rig(2) }, coat == chosen ? Manager.Lit : Brushes.White, "Chọn " + coat.Name, () => { chosen = one; Draw(); });
+            b.Margin = new Thickness(3); b.ToolTip = coat.Name;
+            if (coat == chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
+            cats.Children.Add(b);
+        }
+        clothes.Children.Clear();
+        foreach (var w in Wardrobe.All.OrderBy(w => g.Owned.Contains(w.Kind) ? 0 : g.Enough(w) ? 1 : 2)) clothes.Children.Add(Card(w));
+    }
+
+    public static void Price(Wardrobe w, Panel into)
+    {
+        foreach (var p in w.Price)
+        {
+            var one = new StackPanel { Width = w.Price.Length > 3 ? 43 : 56, ToolTip = p.Key };
+            one.Children.Add(new FishPage.Picture(.44) { Kind = Species.Find(p.Key), Known = true, HorizontalAlignment = HorizontalAlignment.Center });
+            int have = Fishing.Game.Stock(p.Key);
+            var n = Manager.Text(Math.Min(have, p.Value) + "/" + p.Value, 12, true); n.Foreground = have >= p.Value ? Palette.Brush("#3F9A56") : Manager.Quiet;
+            one.Children.Add(n);
+            into.Children.Add(one);
+        }
+    }
+
+    UIElement Card(Wardrobe w)
+    {
+        var g = Fishing.Game;
+        bool mine = g.Owned.Contains(w.Kind), on = chosen.Clothes == w.Kind, enough = g.Enough(w);
+        var sample = chosen.Copy(); sample.Clothes = w.Kind;
+        var inside = new StackPanel();
+        inside.Children.Add(new Portrait(.68) { Coat = sample, On = true, Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
+        inside.Children.Add(Manager.Text(w.Name, 15, true));
+        var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 50, Margin = new Thickness(0, 4, 0, 6) };
+        if (mine) { var say = Manager.Hint(w.Say); say.TextAlignment = TextAlignment.Center; say.VerticalAlignment = VerticalAlignment.Center; price.Children.Add(say); say.MaxWidth = 160; }
+        else Price(w, price);
+        inside.Children.Add(price);
+        Button b = null; bool sure = false;
+        b = Manager.Press(Manager.Text(on ? "Cởi ra" : mine ? "Mặc" : "Đổi", 14, true), on || !mine && !enough ? Brushes.White : Manager.Yellow, (on ? "Cởi " : mine ? "Mặc " : "Đổi ") + w.Name, () =>
+        {
+            if (!mine)
+            {
+                if (!sure) { sure = true; ((TextBlock)b.Content).Text = "Đổi thật?"; return; } // the fish are gone then
+                if (!g.Buy(w)) return;
+            }
+            Dress(on ? Outfit.None : w.Kind, w);
+        });
+        b.IsEnabled = mine || enough; b.Padding = new Thickness(0, 7, 0, 7);
+        inside.Children.Add(b);
+        return new Border { Child = inside, Width = 190, Background = on ? Manager.Lit : Brushes.White, BorderBrush = on ? Manager.Yellow : Palette.Brush("#EADCC6"), BorderThickness = new Thickness(on ? 2 : 1.5), CornerRadius = new CornerRadius(18), Padding = new Thickness(10, 4, 10, 12), Margin = new Thickness(6, 0, 6, 12), ToolTip = mine ? null : w.Say };
+    }
+
+    void Dress(Outfit o, Wardrobe w)
+    {
+        chosen.Clothes = o; chosen.Changed();
+        Program.CoatChanged();
+        Guests.Save(); // friends see it as well
+        if (o != Outfit.None)
+        {
+            var c = Program.cats.FirstOrDefault(x => x.Coat == chosen && x.Mind.Free);
+            if (c != null) { c.Mind.Stay(Mood.Happy, 4, null); if (!c.Coat.IsDog) c.Mind.Tell(w.Say, 6); }
+        }
+        Fishing.Keep(); // draws this page anew
+    }
+}

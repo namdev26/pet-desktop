@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using F = System.Windows.Forms;
+
+// Fishing in the app: who fishes, where the pond is, and when.
+static class Fishing
+{
+    [StructLayout(LayoutKind.Sequential)] struct LastInput { public int Size, Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput i); // when something was touched last. Not what: there is no keyboard hook in this app.
+
+    public static readonly Angler Game = new Angler(new Random());
+    public static bool On, Left; // Left: the pond is to the left of the cat
+    public static Action Changed = delegate { }; // for the page
+    static FishWindow window;
+    static double x = double.NaN, y;
+    static int touched;
+    static double until, proudUntil; // takes a break until then; has just caught something rare
+
+    public static void Load(string text)
+    {
+        foreach (var l in text.Split('\n'))
+        {
+            var p = l.Trim().Split(' '); double a, b;
+            if (p[0] == "on") On = p.Length > 1 && p[1] == "1";
+            if (p[0] == "left") Left = p.Length > 1 && p[1] == "1";
+            if (p[0] == "at" && p.Length == 3 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { x = a; y = b; }
+        }
+        Game.Load(text);
+        Game.Bites = () => { if (window != null) window.Bite(Game.Catch.Rank >= Rank.Rare); };
+        Game.Lands = () =>
+        {
+            var c = Game.Catch;
+            latest = Array.IndexOf(Species.All, c);
+            if (window != null) window.Say(c.Name + (c.Rank == Rank.Junk ? "" : " " + Species.Kilos(Game.Weight)) + (Game.Record && c.Rank != Rank.Junk && Game.Book[c.Name].Count > 1 ? " (kỷ lục!)" : "") + "! " + c.Say);
+            if (c.Rank >= Rank.Rare) { proudUntil = Program.Now + 45; }
+            Crowd.See(null, Guests.Label(Guests.MyCoat), c);
+            Save();
+            Changed();
+        };
+    }
+    public static void Keep() { Save(); Changed(); }
+    static void Save() { Saves.Write(Saves.Fish, string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0) + Game.Save()); }
+
+    public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
+    public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
+    public static void MoveTo(double left, double top) { x = left; y = top; Save(); }
+
+    // It is at the pond right now.
+    public static bool Busy { get { return On && !Scenes.GoingHome && Program.Now > until; } }
+    // The cat is needed elsewhere. True when it was fishing.
+    public static bool GetUp(double seconds)
+    {
+        if (!Busy) return false;
+        until = Program.Now + seconds;
+        Assign();
+        return true;
+    }
+    // In the line about my cat that friends get, in place of the number of cats: 1 as usual, 2 fishing, 3 has just caught something rare.
+    // In front of that the last catch, two digits, and how many today. Versions from before there was fishing take it for a number and do not mind.
+    public static int Sign { get { return !Busy ? 1 : (Program.Now < proudUntil ? 3 : 2) + 10 * latest + 1000 * Math.Min(9999, Game.Today); } }
+    static int latest = 99; // place in Species.All, 99 for nothing yet
+    public static void Read(string cat, out int sign, out Species caught, out int today)
+    {
+        int n; if (!int.TryParse(cat.Split('\t')[0], out n)) n = 1;
+        sign = n % 10; if (sign < 1 || sign > 3) sign = 1;
+        int which = n / 10 % 100; caught = which < Species.All.Length && n >= 1000 ? Species.All[which] : null;
+        today = n / 1000;
+    }
+
+    // The cat friends see goes fishing, so it does not run about at the same time.
+    static void Assign()
+    {
+        var fisher = Busy ? Program.cats.FirstOrDefault(c => c.Coat == Guests.MyCoat && (c.Mind.Fishing || !c.Mind.Out && c.Mind.Note == null && c.Mind.Mood != Mood.Held)) : null;
+        foreach (var c in Program.cats)
+        {
+            if (c == fisher) { c.Mind.Fishing = c.Mind.Out = true; continue; }
+            if (!c.Mind.Fishing) continue;
+            c.Mind.Fishing = false;
+            var at = window != null ? window.CatAt : new Point(200, 0);
+            c.Mind.Return(at.X, at.Y - 30);
+        }
+    }
+
+    public static void Tick(double dt)
+    {
+        var i = new LastInput { Size = 8 };
+        GetLastInputInfo(ref i);
+        bool now = i.Time != touched; touched = i.Time;
+        if (On && Busy) Game.Step(dt, now);
+        Assign();
+        bool show = Busy && !Program.Away;
+        if (show && window == null)
+        {
+            Place();
+            window = new FishWindow(x, y);
+        }
+        if (window == null) return;
+        if (!On) { window.Quiet(); window.Close(); window = null; return; }
+        if (window.Visible != show) { window.Quiet(); window.Visible = show; if (show) window.Raise(); }
+        if (show) window.Tick(dt);
+    }
+
+    // The lower right corner to begin with, and never off the screens.
+    static void Place()
+    {
+        double w = Pond.W * Brain.Size, h = Pond.H * Brain.Size, s = Program.Scale;
+        bool seen = !double.IsNaN(x) && F.Screen.AllScreens.Any(z => z.WorkingArea.Contains((int)((x + w / 2) * s), (int)((y + h / 2) * s)));
+        if (seen && !(x == 0 && y == 0)) return;
+        var a = F.Screen.PrimaryScreen.WorkingArea;
+        x = a.Right / s - w - 12; y = a.Bottom / s - h * Pond.Floor / Pond.H - 14 * Brain.Size;
+    }
+    // The cat at my pond laughs about somebody else, or answers those who laugh about it.
+    public static void Laugh(string words) { if (window != null) window.Laugh(words); }
+    public static void Answer(string words) { if (window != null) window.Say(words); }
+    public static void Resize() { if (window != null) window.Fit(); }
+    public static IEnumerable<Overlay> Windows { get { return window != null && window.Visible ? new Overlay[] { window } : new Overlay[0]; } }
+
+    public static void Menu()
+    {
+        var m = new F.ContextMenuStrip();
+        m.Items.Add("Sổ cá").Click += delegate { Program.OpenPage(5); };
+        m.Items.Add(Left ? "Quay sang phải" : "Quay sang trái").Click += delegate { TurnAround(); };
+        m.Items.Add("Thôi câu").Click += delegate { Switch(false); };
+        Program.Popup(m);
+    }
+}
