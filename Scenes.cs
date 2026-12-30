@@ -136,6 +136,7 @@ static class Scenes
         if (note.From != null) { note.From.Showing = false; note.From.Done = DateTime.Today; Program.SaveNotes(); }
         cat.Set(Mood.Happy, 2.2);
         cat.Say(Mimic.Pick(rnd, "Ok nha!", "Nhớ đó!", "Rừ rừ~", "Giỏi!"), 1);
+        if (note.Open != null) note.Open();
     }
 
     // Its cat was sent away before the message was read.

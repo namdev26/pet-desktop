@@ -59,3 +59,17 @@ Khoảng 10 đồng nghiệp kết bạn, mèo của người này sống trên 
 - Rút mạng giữa chừng app không treo, cắm lại tự nối.
 - Người lạ không có mã thì không gửi được gì.
 - Đo thật dung lượng mỗi ngày và ghi lại.
+
+## Gửi ảnh (30/12/2026, đã duyệt)
+
+- Trong ô nhắn tin: Ctrl+V ảnh vừa chụp, hoặc bấm 🖼 chọn file. Mỗi lần một ảnh, kèm lời nhắn hay không cũng được. "Nhắn tất cả" cũng gửi được.
+- Ảnh được thu còn tối đa 500 KB trên máy người gửi rồi mới gửi đi.
+- Tấm ảnh dựng phía trước, mèo thò đầu ra sau, hai chân trước bám lên mép ảnh (đổi ngày 30/12 theo ý người dùng). Bấm vào là mở ảnh lớn, có nút Copy và Lưu.
+- Đang họp (chương trình họp đang dùng mic hoặc camera, và mục giờ làm đang bật) thì chỉ thấy mặt sau tấm ảnh, lỡ đang chia sẻ màn hình.
+- Ảnh tải ngay khi tới, tải xong là xoá khỏi server. Không ai mở thì 3 ngày sau tự xoá khi máy người nhận nối lại. Tắt app trước khi mở là mất, như lời nhắn.
+- Bản cũ chỉ thấy lời nhắn và câu nhắc cập nhật.
+- Người giữ tài khoản Firebase xem được ảnh chưa tới máy người nhận. Cần nói trước cho mọi người.
+
+Các cách đã cân nhắc: **ngăn riêng `pics` trên Firebase** (chọn: mỗi ảnh chỉ tải một lần); nhét ảnh vào hộp tin (mỗi lần nối lại mạng phải tải lại hết); trang chứa ảnh bên ngoài (ảnh công ty lọt ra chỗ khác).
+
+Phải dán lại `firebase-rules.json` lên Firebase trước khi phát hành, chưa dán thì server từ chối ảnh, các phần khác vẫn chạy.

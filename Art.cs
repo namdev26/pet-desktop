@@ -662,6 +662,19 @@ public class Rig
         return new Point(p[at] + amp * reach * x, p[at + 1] - amp * (6 + 4 * g) * up);
     }
 
+    // The front paws of a cat behind something, over its edge: (0, 0) is the middle of the edge.
+    public const double Peek = 61, Grip = 15; // the edge is this high above the ground the cat sits on; the paws hang down this far
+    static readonly Geometry Mitten = G("M-9.5,-3 C-9.5,-11 9.5,-11 9.5,-3 C10.5,4 10,13.5 0,13.5 C-10,13.5 -10.5,4 -9.5,-3Z"), Toe = G("M-3.2,7.5 C-3.4,9.5 -3.2,11 -2.8,12.4 M3.2,7.5 C3.4,9.5 3.2,11 2.8,12.4");
+    public static void Paws(DrawingContext dc, Coat c)
+    {
+        foreach (int side in new[] { -1, 1 })
+        {
+            dc.PushTransform(new TranslateTransform(side * 33, 0)); dc.PushTransform(new RotateTransform(side * -7));
+            dc.DrawGeometry(null, Outline, Mitten); dc.DrawGeometry(Solid(c.Base), null, Mitten); dc.DrawGeometry(null, c.Dark ? PaleFine : Fine, Toe);
+            dc.Pop(); dc.Pop();
+        }
+    }
+
     Geometry MakeLeg(int at, Point hip, double walk, double gallop, bool front)
     {
         double pitch, amp = p[Stride];
@@ -940,6 +953,35 @@ public static class Toys
         dc.DrawText(title, new Point(shift - title.Width / 2, y)); y += title.Height + 4;
         dc.DrawText(text, new Point(shift - text.MaxTextWidth / 2, y)); y += text.Height + 4;
         dc.PushOpacity(.75); dc.DrawText(hint, new Point(shift - hint.Width / 2, y)); dc.Pop();
+    }
+
+    // A photo from a friend. It stands on (0, 0), its cat looks over the top edge.
+    const double Rim = 10;
+    static readonly Brush Paper = new SolidColorBrush(Art.C("#FFFDF8")), PaperBright = new SolidColorBrush(Art.C("#FFF3D6")), Hidden = new SolidColorBrush(Art.C("#F3DFC4"));
+    public static void PhotoText(Note note, out FormattedText title, out FormattedText text)
+    {
+        title = Rig.Words((note.Who + "  " + note.Time).ToUpper(), 12); title.SetForegroundBrush(NoteRed);
+        text = Rig.Words(note.Text, 14); text.MaxTextWidth = Math.Max(170, note.Picture.Width); text.MaxLineCount = 2; text.Trimming = TextTrimming.CharacterEllipsis;
+        text.MaxTextWidth = Math.Ceiling(text.Width) + 1; text.TextAlignment = TextAlignment.Center;
+    }
+    // paws: how far they reach down from the top edge
+    public static Size PhotoSize(Note note, FormattedText title, FormattedText text, double paws)
+    {
+        return new Size(Math.Max(110, Math.Max(note.Picture.Width, Math.Max(title.Width, text.MaxTextWidth))) + 2 * Rim, paws + note.Picture.Height + title.Height + text.Height + 16);
+    }
+    // covered: only its back, somebody else may be watching the screen
+    public static void DrawPhoto(DrawingContext dc, Note note, FormattedText title, FormattedText text, double shift, bool over, bool covered, double paws)
+    {
+        var size = PhotoSize(note, title, text, paws);
+        var all = new Rect(shift - size.Width / 2, -size.Height, size.Width, size.Height);
+        dc.PushTransform(new TranslateTransform(3, 4)); dc.DrawRoundedRectangle(NoteShade, null, all, 7, 7); dc.Pop();
+        dc.DrawRoundedRectangle(over ? PaperBright : Paper, NoteEdge, all, 7, 7);
+        double y = all.Top + paws;
+        var spot = new Rect(shift - note.Picture.Width / 2, y, note.Picture.Width, note.Picture.Height); y += spot.Height + 4;
+        if (covered) { spot = new Rect(all.Left + Rim, spot.Y, all.Width - 2 * Rim, spot.Height); dc.DrawRectangle(Hidden, null, spot); var camera = Rig.Words("📷", Math.Min(44, spot.Height * .6)); dc.DrawText(camera, new Point(shift - camera.Width / 2, spot.Y + (spot.Height - camera.Height) / 2)); }
+        else dc.DrawImage(note.Picture, spot);
+        dc.DrawText(text, new Point(shift - text.MaxTextWidth / 2, y)); y += text.Height + 2;
+        dc.DrawText(title, new Point(shift - title.Width / 2, y));
     }
 
     public static FormattedText BubbleText(string words)

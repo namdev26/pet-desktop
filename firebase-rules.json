@@ -49,9 +49,19 @@
             "f": { ".validate": "newData.isString()" },
             "k": { ".validate": "newData.isString() && newData.val().matches(/^(pet|fish|poke|note)$/)" },
             "x": { ".validate": "newData.isString() && newData.val().length <= 120" },
+            "p": { ".validate": "newData.val() === true" },
             "t": { ".validate": "newData.val() === now" },
             "$other": { ".validate": false }
           }
+        }
+      }
+    },
+    "pics": {
+      "$me": {
+        ".read": "auth != null && auth.uid === $me",
+        "$id": {
+          ".write": "auth != null && ((auth.uid === $me && !newData.exists()) || (newData.exists() && root.child('ok/' + $me + '/' + auth.uid).val() === true))",
+          ".validate": "newData.isString() && newData.val().length <= 700000"
         }
       }
     }

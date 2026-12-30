@@ -28,6 +28,8 @@ public class Note
     public string Who; // the friend it is from, null for the user's own
     public Brain Carrier; // the cat that should bring it, if it can
     public Reminder From; // null for the words that belong to the working hours
+    public System.Windows.Media.Imaging.BitmapSource Picture; // small, for the cat to hold up. null: only words
+    public Action Open; // what reading it opens, may be null
 }
 
 // The working day: decides when which scene is due. Knows the clock, the window in use and how long the user was away.

@@ -79,3 +79,23 @@ public static class Voices
             "Cá trong hồ này đều là thần dân|Truyền chỉ: con bự nhất lên trước|Trẫm đích thân câu, vinh dự lắm đó", "Soạn chiếu chỉ hả? Đưa trẫm duyệt|Tấu chương gì mà dài dữ vậy?");
     }
 }
+
+// What the others say when somebody lands something. {0} is the one who caught it.
+public static class Laughs
+{
+    static readonly Dictionary<string, string[]> junk = new Dictionary<string, string[]>
+    {
+        { "Chiếc dép", new[] { "Dép ai kìa, trả người ta đi!", "Câu thêm chiếc nữa là đủ đôi đó {0}", "HAHA {0} câu được cái dép!", "Size mấy vậy, vừa hông?" } },
+        { "USB cũ", new[] { "Trong đó có file luận văn của tui!", "Cắm vô coi có virus hông {0}", "Câu cá mà ra phòng IT luôn", "HAHA, 512 MB hả?" } },
+        { "Deadline tuần trước", new[] { "Ném xuống rồi mà nó còn nổi lên!", "{0} ơi, sếp hỏi cái đó đó", "HAHA trốn hông thoát đâu", "Thả xuống lẹ, coi như chưa thấy!" } },
+        { "Đơn xin nghỉ phép", new[] { "Sếp quăng xuống hồ luôn hả?", "HAHA đơn của {0} bị trả về kìa", "Ướt rồi, viết lại đơn khác đi", "Phép năm trước trôi ra đây nè" } },
+        { "Ly trà sữa rỗng", new[] { "Còn trân châu hông? Cho xin", "HAHA tới trễ rồi {0}, người ta uống hết", "Ai uống xong quăng hồ vậy?!", "Full topping... nước hồ" } },
+        { "Phím Esc", new[] { "Bấm đi, thoát khỏi thứ Hai liền", "HAHA {0} câu được đường thoát!", "Bàn phím ai thiếu nút kìa", "Hèn gì họp hoài hông thoát được" } },
+    };
+    static readonly string[] some = { "Có nhiêu đó thôi hả {0}?", "Con này chưa đủ dính răng", "Hên thôi, hông phải giỏi", "{0} câu hay hồ dễ vậy?", "Con đó hôm qua tui thả ra đó", "Bé tí, thả về cho nó học hết cấp 1 đi", "Câu cá giỏi vậy, việc xong chưa {0}?", "Tối nay qua nhà {0} ăn cơm nha", "Xì, tui câu mắt nhắm cũng được", "Con cá nhìn {0} thất vọng ghê", "Vậy cũng khoe~", "Cân thử coi, tính luôn cái xô hả?" },
+        rare = { "Trời ơi cá hiếm!!!", "Cho xin vía {0} ơi!!!", "Hack hả?! Méc sếp!", "Chia đôi đi, mình là bạn thân mà", "Tui câu cả tuần hông thấy bóng nó!", "{0} đổi hồ với tui hông?", "Khao trà sữa đi {0}!!!", "Hông công bằng!!!" },
+        back = { "Cười gì mà cười!", "Đồ sưu tầm đó, biết gì!", "Tui cố tình á", "Ủa rồi ai mượn coi?", "Lát tui câu con bự cho mà xem", "Hồ này bị lỗi, hông phải tui", "Quay mặt đi giùm cái" };
+
+    public static string[] At(Species s) { string[] own; return s.Rank >= Rank.Rare ? rare : s.Rank == Rank.Junk && junk.TryGetValue(s.Name, out own) ? own : some; }
+    public static string[] Back { get { return back; } }
+}

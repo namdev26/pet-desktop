@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using F = System.Windows.Forms;
 
@@ -56,6 +57,7 @@ static class Guests
             Keep = s => Program.SaveFriendSecret(Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser))),
             Changed = () => ui.BeginInvoke(new Action(() => { Sync(); Changed(); Program.ShowState(); })),
             Arrived = l => ui.BeginInvoke(new Action(() => Open(l))),
+            Refused = () => ui.BeginInvoke(new Action(() => Scenes.Remind("Ảnh chưa gửi được, server từ chối"))),
             Trouble = (where, e) => { if (!(e is System.Net.WebException)) Trouble.Note("friends " + where, e); },
         };
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -195,12 +197,12 @@ static class Guests
     // ---- back and forth ----
 
     // false when it was too soon after the last one
-    public static bool Send(string id, string kind, string text = null)
+    public static bool Send(string id, string kind, string text = null, byte[] picture = null)
     {
         double last;
         if (kind != "note" && sent.TryGetValue(id + kind, out last) && Program.Now - last < 1.5) return false;
         sent[id + kind] = Program.Now;
-        Cloud.Send(id, kind, text);
+        Cloud.Send(id, kind, text, picture);
         return true;
     }
 
@@ -214,7 +216,13 @@ static class Guests
 
     // One message for every friend, online or not. The sign in front tells them that the others got it as well.
     public const string ToAll = "📢 ";
-    public static void SendAll(string text) { foreach (var f in Cloud.Friends()) Send(f.Id, "note", ToAll + text); }
+    // A note, to everybody when there is no id. With a picture it has a camera in front, and older versions show the hint to update.
+    public const string Camera = "📷 ", Update = " (bấm Cập nhật để xem ảnh)";
+    public static void Write(string id, string text, byte[] picture)
+    {
+        if (picture != null) { text = Camera + (text == "" ? "Gửi bạn ảnh nè!" : text); if (ToAll.Length + text.Length + Update.Length <= 120) text += Update; }
+        if (id != null) Send(id, "note", text, picture); else foreach (var f in Cloud.Friends()) Send(f.Id, "note", ToAll + text, picture);
+    }
 
     static void Open(Letter l)
     {
@@ -233,7 +241,19 @@ static class Guests
         {
             if (string.IsNullOrWhiteSpace(l.Text)) return;
             var at = new DateTime(1970, 1, 1).AddMilliseconds(l.At).ToLocalTime();
-            Scenes.Remind(new Note { Text = l.Text.Trim(), Time = Office.Show(at.TimeOfDay), Who = f.Name }, guest == null ? null : guest.Window.Mind);
+            var note = new Note { Text = l.Text.Trim(), Time = Office.Show(at.TimeOfDay), Who = f.Name };
+            if (!l.Picture) { Scenes.Remind(note, guest == null ? null : guest.Window.Mind); return; }
+            var ui = Dispatcher.CurrentDispatcher;
+            Cloud.Fetch(l.Id, (picture, why) => ui.BeginInvoke(new Action(() =>
+            {
+                note.Text = note.Text.Replace(Update, "");
+                string words = note.Text.Replace(Camera, "");
+                // without the picture it is a note with a camera on it, and opening that tries again
+                if (picture != null) try { note.Picture = Snap.Print(Snap.Read(picture), Program.Scale); note.Text = words; } catch (Exception e) { if (!Snap.Bad(e)) throw; }
+                note.Open = () => new Photo(l.Id, f.Name, words, picture).Show();
+                var carrier = guests.FirstOrDefault(g => g.Id == l.From && g.LeavingSince < 0);
+                Scenes.Remind(note, carrier == null ? null : carrier.Window.Mind);
+            })));
             return;
         }
         if (Program.Away) return;
@@ -334,16 +354,101 @@ class Write : Window
         Title = "Nhắn " + name; FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); Background = Manager.Cream;
         Resources.MergedDictionaries.Add(Manager.Look);
         SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
-        var box = new TextBox { Width = 330, MaxLength = 120 - (id == null ? Guests.ToAll.Length : 0), FontSize = 15 };
+        var box = new TextBox { Width = 330, MaxLength = 120 - Guests.Camera.Length - (id == null ? Guests.ToAll.Length : 0), FontSize = 15 };
         System.Windows.Automation.AutomationProperties.SetName(box, "Lời nhắn");
-        Action send = () => { if (box.Text.Trim() == "") return; if (id == null) Guests.SendAll(box.Text.Trim()); else Guests.Send(id, "note", box.Text.Trim()); Close(); };
+        byte[] picture = null;
+        var small = new Image { MaxWidth = 420, MaxHeight = 220, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left };
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(small, System.Windows.Media.BitmapScalingMode.HighQuality);
+        var shown = new Grid { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
+        var wrong = Manager.Hint("Không mở được ảnh này"); wrong.Margin = new Thickness(0, 0, 0, 8); wrong.Visibility = Visibility.Collapsed;
+        // false when get has no picture to give
+        Func<Func<BitmapSource>, bool> take = get =>
+        {
+            wrong.Visibility = Visibility.Collapsed;
+            try { var b = get(); if (b == null) return false; picture = Snap.Pack(b); small.Source = Snap.Read(picture); shown.Visibility = Visibility.Visible; }
+            catch (Exception e) { if (!Snap.Bad(e)) throw; wrong.Visibility = Visibility.Visible; }
+            box.Focus();
+            return true;
+        };
+        var drop = Manager.Press(Manager.Text("✕", 13, true), Manager.Cream, "Bỏ ảnh", () => { picture = null; small.Source = null; shown.Visibility = Visibility.Collapsed; box.Focus(); });
+        drop.Padding = new Thickness(8, 3, 8, 3); drop.Margin = new Thickness(6); drop.HorizontalAlignment = HorizontalAlignment.Right; drop.VerticalAlignment = VerticalAlignment.Top; drop.ToolTip = "Bỏ ảnh";
+        shown.Children.Add(small); shown.Children.Add(drop);
+        var pick = Manager.Press(Manager.Text("🖼", 16, false), System.Windows.Media.Brushes.White, "Chọn ảnh", () =>
+        {
+            var ask = new Microsoft.Win32.OpenFileDialog { Title = "Chọn ảnh", Filter = "Ảnh|" + string.Join(";", Snap.Endings.Select(e => "*" + e)) };
+            if (ask.ShowDialog(this) == true) take(() => Snap.Read(File.ReadAllBytes(ask.FileName)));
+        });
+        pick.Padding = new Thickness(10, 4, 10, 4); pick.Margin = new Thickness(8, 0, 0, 0); pick.ToolTip = "Chọn ảnh. Hoặc chụp màn hình rồi Ctrl+V";
+        box.PreviewKeyDown += (s, e) => { if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control) e.Handled = take(() => Snap.From(Clipboard.GetDataObject())); }; // words go into the box as always
+        Action send = () => { if (box.Text.Trim() == "" && picture == null) return; Guests.Write(id, box.Text.Trim(), picture); Close(); };
         var go = Manager.Press(Manager.Text("Gửi", 14, true), Manager.Yellow, "Gửi", send);
         go.Padding = new Thickness(18, 6, 18, 6); go.Margin = new Thickness(8, 0, 0, 0);
         box.KeyDown += (s, e) => { if (e.Key == Key.Enter) send(); if (e.Key == Key.Escape) Close(); };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16) };
-        row.Children.Add(box); row.Children.Add(go);
-        Content = row;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(box); row.Children.Add(pick); row.Children.Add(go);
+        var all = new StackPanel { Margin = new Thickness(16) };
+        all.Children.Add(shown); all.Children.Add(wrong); all.Children.Add(row);
+        Content = all;
         Loaded += delegate { Activate(); box.Focus(); };
+    }
+}
+
+// A picture from a friend in full size. Fetched here only when that did not work as it came.
+class Photo : Window
+{
+    readonly Image image = new Image { StretchDirection = StretchDirection.DownOnly };
+    readonly TextBlock state = Manager.Text("Đang tải...", 15, false);
+    readonly StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+    readonly string id;
+
+    public Photo(string id, string from, string words, byte[] picture)
+    {
+        this.id = id;
+        Title = "Ảnh từ " + from; FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); Background = Manager.Cream;
+        Resources.MergedDictionaries.Add(Manager.Look);
+        SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; MinWidth = 260; MinHeight = 130;
+        image.MaxWidth = SystemParameters.WorkArea.Width * .85; image.MaxHeight = SystemParameters.WorkArea.Height * .8;
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.HighQuality);
+        System.Windows.Automation.AutomationProperties.SetName(image, Title);
+        var all = new StackPanel { Margin = new Thickness(16) };
+        var said = Manager.Text(words, 15, true); said.TextWrapping = TextWrapping.Wrap; said.TextAlignment = TextAlignment.Center; said.MaxWidth = 520; said.Margin = new Thickness(0, 0, 0, 10);
+        all.Children.Add(said); all.Children.Add(image); all.Children.Add(state); all.Children.Add(row);
+        Content = all;
+        KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
+        Loaded += delegate { Activate(); if (picture == null) Load(); else Show(picture, null); };
+    }
+
+    void Load()
+    {
+        state.Text = "Đang tải..."; row.Children.Clear();
+        Guests.Cloud.Fetch(id, (picture, why) => Dispatcher.BeginInvoke(new Action(() => Show(picture, why))));
+    }
+
+    public void Show(byte[] picture, string why)
+    {
+        BitmapSource b = null;
+        if (picture != null) try { b = Snap.Read(picture); } catch (Exception e) { if (!Snap.Bad(e)) throw; why = "Ảnh bị hỏng"; }
+        if (b == null) { state.Text = why; if (picture == null) Add("Thử lại", Load); return; }
+        image.Source = b; state.Visibility = Visibility.Collapsed;
+        Add("Copy", () => { try { Clipboard.SetImage(b); Say("Đã copy"); } catch (System.Runtime.InteropServices.ExternalException) { Say("Clipboard đang bận, thử lại nha"); } });
+        Add("Lưu", () =>
+        {
+            var ask = new Microsoft.Win32.SaveFileDialog { FileName = "meo-cung-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), DefaultExt = ".jpg", Filter = "Ảnh|*.jpg" };
+            if (ask.ShowDialog(this) != true) return;
+            try { File.WriteAllBytes(ask.FileName, picture); Say("Đã lưu"); }
+            catch (IOException) { Say("Không lưu được vào đó"); }
+            catch (UnauthorizedAccessException) { Say("Không lưu được vào đó"); }
+        });
+        // it has grown out of the middle
+        UpdateLayout(); var a = SystemParameters.WorkArea; Left = a.Left + (a.Width - ActualWidth) / 2; Top = a.Top + (a.Height - ActualHeight) / 2;
+    }
+
+    void Say(string words) { state.Text = words; state.Margin = new Thickness(0, 8, 0, 0); state.Visibility = Visibility.Visible; }
+    void Add(string label, Action act)
+    {
+        var b = Manager.Press(Manager.Text(label, 14, true), row.Children.Count == 0 ? Manager.Yellow : System.Windows.Media.Brushes.White, label, act);
+        b.Padding = new Thickness(18, 6, 18, 6); b.Margin = new Thickness(4, 0, 4, 0);
+        row.Children.Add(b);
     }
 }
 

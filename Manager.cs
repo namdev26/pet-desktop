@@ -200,7 +200,7 @@ class Manager : Window
         offline = Press(Text("Offline", 14, true), Brushes.White, "Chế độ Offline", () => SetMode(false));
         offline.ToolTip = Tip("Chỉ có mèo của bạn. Không dùng mạng.");
         online = Press(Text("Online", 14, true), Brushes.White, "Chế độ Online", () => SetMode(true));
-        online.ToolTip = Tip(Cloud.Ready ? "Có thêm mèo của bạn bè. Bạn bè thấy mèo, tên và trạng thái của bạn: online, đi vắng, đang họp, đi ăn, đi về. Không gửi câu chat, tên app hay lời nhắc riêng. Người giữ server xem được lời nhắn." : "Chưa nối server");
+        online.ToolTip = Tip(Cloud.Ready ? "Có thêm mèo của bạn bè. Bạn bè thấy mèo, tên và trạng thái của bạn: online, đi vắng, đang họp, đi ăn, đi về. Không gửi câu chat, tên app hay lời nhắc riêng. Người giữ server xem được lời nhắn, và ảnh cho tới khi ảnh tới máy người nhận." : "Chưa nối server");
         online.IsEnabled = Cloud.Ready;
         foreach (var b in new[] { offline, online }) { b.Padding = new Thickness(0, 9, 0, 9); modes.Children.Add(b); }
         offline.Margin = new Thickness(0, 0, 3, 0); online.Margin = new Thickness(3, 0, 0, 0); Grid.SetColumn(online, 1);

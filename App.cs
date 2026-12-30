@@ -292,8 +292,9 @@ class CatWindow : Overlay
     void Place()
     {
         if (tackle != null) MoveTo(Mind.X - (Mind.Left ? Pond.W - Pond.CatX : Pond.CatX) * Brain.Size, Mind.Y - Pond.Floor * Brain.Size);
-        else MoveTo(Mind.X - Art.W * Brain.Size / 2, Mind.Y - Art.Floor * Brain.Size);
+        else MoveTo(Mind.X - Art.W * Brain.Size / 2, Mind.Y - Art.Floor * Brain.Size - lift);
     }
+    double lift; // on its toes behind a photo
 
     double sinceDrawn;
 
@@ -328,7 +329,9 @@ class CatWindow : Overlay
         if (tackle != null)
         {
             pondTime += dt;
+            bool pulling = angler.Now == Angler.Doing.Bite;
             angler.StepAlong(dt);
+            if (pulling && angler.Now == Angler.Doing.Landed) Crowd.See(Mind, Coat.Name, angler.Catch);
             tackle.Step(dt, angler);
             pondRig.Alert = angler.Now == Angler.Doing.Bite;
             pondRig.Update(dt, Mind.Mood == Mood.Happy || angler.Now == Angler.Doing.Landed && angler.Since > .5 && angler.Since < 3.4 ? Mood.Happy : Mood.Sit, 0, 0, 0, false, tackle.Look);
@@ -343,12 +346,14 @@ class CatWindow : Overlay
 
         if (Mind.Note != null)
         {
-            if (note == null || note.Note != Mind.Note) { Quiet(); note = new NoteWindow(Mind.Note, () => Scenes.Read(Mind)); }
-            note.Follow(Mind.X + HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
+            if (note == null || note.Note != Mind.Note) { Quiet(); note = new NoteWindow(Mind.Note, () => Scenes.Read(Mind), this); }
+            if (note.Coming(dt, Mind.Mood)) return; // a photo is held up when the cat has sat down
+            if (note.Photo) { note.Stand(Mind.X, Mind.Y); lift = note.Lift; } else note.Follow(Mind.X + HeadX * Brain.Size, Mind.Y + rig.HeadTop * Brain.Size);
             note.Tick(dt);
             return;
         }
         if (note != null) Quiet();
+        lift = lift < .5 ? 0 : lift * Math.Exp(-14 * dt);
         if (Mind.WordsLeft <= 0) { Quiet(); return; }
         if (bubble == null) bubble = new BubbleWindow(Mind.Words);
         else if (bubble.Words != Mind.Words) bubble.Change(Mind.Words);
@@ -367,6 +372,7 @@ class CatWindow : Overlay
 // Something a cat says, in a window of its own: the text stays readable however small the cat is.
 abstract class Speech : Overlay
 {
+    protected double lean = 10; // stands a bit to the side
     protected double width, height, shift = double.NaN; // shift: how far the middle is from the tip
 
     protected Speech(bool clickThrough) : base(clickThrough) { }
@@ -376,7 +382,7 @@ abstract class Speech : Overlay
     {
         var screen = F.Screen.FromPoint(new D.Point((int)(x * Program.Scale), (int)(y * Program.Scale))).WorkingArea;
         double low = screen.Left / Program.Scale + width / 2, high = screen.Right / Program.Scale - width / 2;
-        double middle = Math.Max(low, Math.Min(high, x + 10));
+        double middle = Math.Max(low, Math.Min(high, x + lean));
         y = Math.Max(screen.Top / Program.Scale + height, y);
         double most = width / 2 - 26, newShift = Math.Round(Math.Max(-most, Math.Min(most, middle - x)));
         MoveTo(x + newShift - width / 2, y - height + 2);
@@ -415,16 +421,41 @@ class NoteWindow : Speech
 {
     public readonly Note Note;
     readonly System.Windows.Media.FormattedText text, title, hint;
-    double age, drawn = 1;
-
-    public NoteWindow(Note note, Action read) : base(false)
+    double age, drawn = 1, coming;
+    readonly CatWindow cat;
+    public bool Photo { get { return Note.Picture != null; } }
+    static double Paws { get { return Rig.Grip * Brain.Size + 5; } }
+    const double Below = 16; // room to swing
+    double tall, down;
+    // How far the cat behind the photo goes up to look over it.
+    public double Lift { get { return Math.Max(0, Pop * tall - Rig.Peek * Brain.Size) - down; } }
+    double Pop { get { return age < .4 ? 1 - Math.Pow(1 - age / .4, 2) * Math.Cos(age * (Photo ? 9 : 14)) : 1; } }
+    // A photo stands where its cat is, and not higher than the screen.
+    public void Stand(double x, double y)
     {
-        Note = note;
-        Toys.NoteText(note, out title, out text, out hint);
-        var size = Toys.NoteSize(title, text, hint);
+        var screen = F.Screen.FromPoint(new D.Point((int)(x * Program.Scale), (int)(y * Program.Scale))).WorkingArea;
+        down = Math.Max(0, screen.Top / Program.Scale + tall + 90 * Brain.Size - y);
+        Follow(x, y + down + Below - 2);
+    }
+    bool covered; // in a call: others may see this screen
+
+    public NoteWindow(Note note, Action read, CatWindow cat) : base(false)
+    {
+        Note = note; this.cat = cat;
+        Size size;
+        if (Photo) { lean = 0; Toys.PhotoText(note, out title, out text); size = Toys.PhotoSize(note, title, text, Paws); tall = size.Height; }
+        else { Toys.NoteText(note, out title, out text, out hint); size = Toys.NoteSize(title, text, hint); }
         width = size.Width + 34; height = size.Height + Toys.Tail + 30; // room to wiggle
+        if (Photo) { width += tall * .1; height += tall * .1; } // and to swing and jump up
         SetSize(width, height);
         MouseDown += (s, e) => { if (e.Button == F.MouseButtons.Left) read(); };
+    }
+
+    public bool Coming(double dt, Mood mood)
+    {
+        if (!Photo || Visible || mood == Mood.Sit || mood == Mood.Happy) return false;
+        coming += dt;
+        return coming < 10; // it does not get there
     }
 
     // pops up, and wiggles every few seconds
@@ -434,6 +465,7 @@ class NoteWindow : Speech
         double beat = age % 5;
         bool moving = age < .5 || beat < .8;
         if (beat < dt) Raise(); // above whatever came on top in the meantime
+        if (Photo && covered != Scenes.Meeting) { covered = Scenes.Meeting; drawn = 9; }
         if (moving ? drawn > .03 : Over != wasOver || drawn > 2) { drawn = 0; wasOver = Over; Redraw(); }
     }
     bool wasOver;
@@ -441,11 +473,16 @@ class NoteWindow : Speech
     protected override void Render(DrawingContext dc)
     {
         double beat = age % 5, swing = age > 1 && beat < .8 ? 2.6 * Math.Sin(beat * 24) * (1 - beat / .8) : 0;
-        double pop = age < .4 ? 1 - Math.Pow(1 - age / .4, 2) * Math.Cos(age * 14) : 1;
-        dc.PushTransform(new TranslateTransform(width / 2 - (double.IsNaN(shift) ? 0 : shift), height - 2));
-        dc.PushTransform(new RotateTransform(swing));
+        double pop = Pop;
+        dc.PushTransform(new TranslateTransform(width / 2 - (double.IsNaN(shift) ? 0 : shift), height - (Photo ? Below : 2)));
+        dc.PushTransform(new RotateTransform(swing, 0, Photo ? -tall : 0)); // a photo hangs from the paws
         dc.PushTransform(new ScaleTransform(pop, pop));
-        Toys.DrawNote(dc, title, text, hint, double.IsNaN(shift) ? 0 : shift, Over);
+        if (Photo)
+        {
+            Toys.DrawPhoto(dc, Note, title, text, double.IsNaN(shift) ? 0 : shift, Over, covered, Paws);
+            dc.PushTransform(new MatrixTransform(Brain.Size, 0, 0, Brain.Size, 0, -tall)); Rig.Paws(dc, cat.Coat); dc.Pop();
+        }
+        else Toys.DrawNote(dc, title, text, hint, double.IsNaN(shift) ? 0 : shift, Over);
         dc.Pop(); dc.Pop(); dc.Pop();
     }
 }

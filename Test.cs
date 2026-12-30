@@ -15,7 +15,7 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures();
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -24,6 +24,39 @@ static class Test
         foreach (var f in a.Skip(1))
             using (var b = new D.Bitmap(f))
                 foreach (var l in new Eyes().Find(b, new D.Rectangle[0])) Console.WriteLine("{0}: x {1}-{2}, y {3}", Path.GetFileName(f), l.X1, l.X2, l.Y);
+    }
+
+    static void Pictures()
+    {
+        var rnd = new Random(5);
+        foreach (var size in new[] { new[] { 3840, 2160 }, new[] { 900, 9000 }, new[] { 1, 1 }, new[] { 640, 400 } })
+        {
+            var noise = new byte[size[0] * size[1] * 4]; rnd.NextBytes(noise); // nothing is harder to make small
+            var p = Snap.Pack(BitmapSource.Create(size[0], size[1], 96, 96, PixelFormats.Bgr32, null, noise, size[0] * 4)); var back = Snap.Read(p);
+            Check(p.Length <= Snap.Most && back.PixelWidth <= size[0] && Math.Abs(back.PixelWidth / (double)back.PixelHeight / (size[0] / (double)size[1]) - 1) < .02, "small enough, and not squeezed: " + size[0] + "x" + size[1] + ", " + p.Length);
+        }
+        Func<BitmapSource, int, int, Color> at = (b, x, y) => { var c = new byte[4]; new FormatConvertedBitmap(b, PixelFormats.Bgr32, null, 0).CopyPixels(new Int32Rect(x, y, 1, 1), c, 4, 0); return Color.FromRgb(c[2], c[1], c[0]); };
+        // red on the left, blue on the right, and an alpha of nothing at all as screenshots have it
+        var dots = new byte[40 * 20 * 4]; for (int i = 0; i < 800; i++) dots[i * 4 + (i % 40 < 20 ? 2 : 0)] = 255;
+        var shot = BitmapSource.Create(40, 20, 96, 96, PixelFormats.Bgra32, null, dots, 160);
+        var d = new DataObject(); d.SetData(DataFormats.Bitmap, shot);
+        var got = Snap.Read(Snap.Pack(Snap.From(d)));
+        Check(got.PixelWidth == 40 && at(got, 5, 10).R > 200 && at(got, 5, 10).B < 60 && at(got, 35, 10).B > 200, "a screenshot keeps its colours");
+        Check(at(Snap.Read(Snap.Pack(shot)), 5, 10).G > 240, "see-through becomes white");
+        d.SetData(DataFormats.UnicodeText, "words"); Check(Snap.From(d) == null && Snap.From(new DataObject()) == null, "words are pasted as words");
+        foreach (var size in new[] { new[] { 1920, 1080 }, new[] { 300, 4000 }, new[] { 30, 20 } })
+            foreach (var scale in new[] { 1, 1.25, 2 })
+            {
+                var big = BitmapSource.Create(size[0], size[1], 96, 96, PixelFormats.Bgr32, null, new byte[size[0] * size[1] * 4], size[0] * 4); var print = Snap.Print(big, scale);
+                Check(print.Width <= 210.5 && print.Height <= 160.5 && print.PixelWidth <= size[0] && print.PixelHeight <= size[1], "fits into the paws, and is not blown up: " + size[0] + " at " + scale + ", " + print.Width + "x" + print.Height);
+            }
+        // a photo taken upright
+        var about = new BitmapMetadata("jpg"); about.SetQuery("/app1/ifd/{ushort=274}", (ushort)6);
+        var e = new JpegBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(shot, PixelFormats.Bgr24, null, 0), null, about, null));
+        string file = Path.Combine(Path.GetTempPath(), "MeoCungTest.jpg"); using (var f = File.Create(file)) e.Save(f);
+        d = new DataObject(); d.SetData(DataFormats.FileDrop, new[] { "C:\\x.txt", file }); var up = Snap.From(d); File.Delete(file);
+        Check(up.PixelWidth == 20 && up.PixelHeight == 40 && at(up, 10, 5).R > 200 && at(up, 10, 35).B > 200, "a photo from a phone stands upright");
+        try { Snap.Read(new byte[] { 1, 2, 3 }); Check(false, "rubbish is no picture"); } catch (Exception x) { Check(Snap.Bad(x), "rubbish is turned down: " + x.GetType()); }
     }
 
     static void Looks()
@@ -323,6 +356,7 @@ static class Test
             Check(lines.Length >= (m == When.Idle ? 8 : m == When.Pond ? 3 : 2), "enough to say: " + w.Name + " " + m);
             foreach (var l in lines) { spoken++; Check(l.Length > 1 && l.Length <= 52 && heard.Add(l), "short, and said by nobody else: " + l); }
         }
+        foreach (var s in Species.All) foreach (var l in Laughs.At(s).Concat(Laughs.Back)) Check(string.Format(l, "Mười hai chữ").Length <= 62 && (s.Rank != Rank.Junk || Laughs.At(s).Length == 4 && Laughs.At(s) != Laughs.At(Species.All[0])), "a laugh for " + s.Name + ": " + l);
         var actor = new Brain(0, 0, new Random(4)) { Clothes = Outfit.King }; var plain = new Brain(0, 0, new Random(4));
         int inRole = Enumerable.Range(0, 400).Count(i => Voices.Of(Outfit.King, When.Idle).Contains(actor.InRole(When.Idle, "Meo~")));
         Check(inRole > 230 && inRole < 330 && plain.InRole(When.Idle, "Meo~") == "Meo~", "in the role most of the time, without a costume never: " + inRole);

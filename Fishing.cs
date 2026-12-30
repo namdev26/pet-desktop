@@ -39,7 +39,8 @@ static class Fishing
             var c = Game.Catch;
             latest = Array.IndexOf(Species.All, c);
             if (window != null) window.Say(c.Name + (c.Rank == Rank.Junk ? "" : " " + Species.Kilos(Game.Weight)) + (Game.Record && c.Rank != Rank.Junk && Game.Book[c.Name].Count > 1 ? " (kỷ lục!)" : "") + "! " + c.Say);
-            if (c.Rank >= Rank.Rare) { proudUntil = Program.Now + 45; foreach (var cat in Brain.Cats) cat.Notice("Cá hiếm kìa!!!"); }
+            if (c.Rank >= Rank.Rare) { proudUntil = Program.Now + 45; }
+            Crowd.See(null, Guests.Label(Guests.MyCoat), c);
             Save();
             Changed();
         };
@@ -115,6 +116,9 @@ static class Fishing
         var a = F.Screen.PrimaryScreen.WorkingArea;
         x = a.Right / s - w - 12; y = a.Bottom / s - h * Pond.Floor / Pond.H - 14 * Brain.Size;
     }
+    // The cat at my pond laughs about somebody else, or answers those who laugh about it.
+    public static void Laugh(string words) { if (window != null) window.Laugh(words); }
+    public static void Answer(string words) { if (window != null) window.Say(words); }
     public static void Resize() { if (window != null) window.Fit(); }
     public static IEnumerable<Overlay> Windows { get { return window != null && window.Visible ? new Overlay[] { window } : new Overlay[0]; } }
 
@@ -191,6 +195,8 @@ class FishWindow : Overlay
         if (bubble == null) bubble = new BubbleWindow(words); else bubble.Change(words);
         quietAt = t + 3.5 + words.Length * .07;
     }
+    double laughUntil;
+    public void Laugh(string words) { laughUntil = t + 3.5; if (words != null) Say(words); }
     // Bites and catches speak up at once, the rest only into the silence.
     void Chatter(Angler g)
     {
@@ -226,7 +232,7 @@ class FishWindow : Overlay
         }
         var g = Fishing.Game;
         bool lively = g.Now != Angler.Doing.Waiting || g.Since < 3 || g.Nibble > 0;
-        var mood = g.Now == Angler.Doing.Landed && g.Since > .5 && g.Since < 3.4 ? Mood.Happy : g.Now == Angler.Doing.Waiting && g.Tired ? Mood.Sleep : Mood.Sit;
+        var mood = t < laughUntil || g.Now == Angler.Doing.Landed && g.Since > .5 && g.Since < 3.4 ? Mood.Happy : g.Now == Angler.Doing.Waiting && g.Tired ? Mood.Sleep : Mood.Sit;
         tackle.Step(dt, g);
         rig.Alert = lively && g.Now != Angler.Doing.Landed;
         rig.Update(dt, mood, 0, 0, 0, false, tackle.Look);
@@ -305,14 +311,15 @@ class FishPage
         book.Children.Clear();
         foreach (var s in Species.All)
         {
-            Angler.Entry e; bool met = g.Book.TryGetValue(s.Name, out e);
+            Angler.Entry e; bool met = g.Book.TryGetValue(s.Name, out e); int have = g.Stock(s.Name);
+            bool seen = met || have > 0; // a present shows as well, but only what was caught counts as met
             var inside = new StackPanel();
-            inside.Children.Add(new Picture { Kind = s, Known = met });
-            var name = Manager.Text(met ? s.Name : "Chưa gặp", 12.5, true); if (!met) name.Foreground = Manager.Quiet; name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center; name.Height = 34;
+            inside.Children.Add(new Picture { Kind = s, Known = seen });
+            var name = Manager.Text(seen ? s.Name : "Chưa gặp", 12.5, true); if (!seen) name.Foreground = Manager.Quiet; name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center; name.Height = 34;
             inside.Children.Add(name);
-            var line = Manager.Hint(met ? "×" + g.Stock(s.Name) + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
+            var line = Manager.Hint(met ? "×" + have + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : seen ? "×" + have + "  được cho" : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
             inside.Children.Add(line);
-            book.Children.Add(new Border { Child = inside, Width = 118, Background = met ? Brushes.White : Manager.Cream, BorderBrush = Manager.Paint(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = met ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). Đã câu " + e.Count + " con." : g.Stock(s.Name) > 0 ? "Được cho " + g.Stock(s.Name) + " con, nhưng chưa tự câu" : null });
+            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = Manager.Paint(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
         }
     }
 }

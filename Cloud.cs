@@ -16,7 +16,7 @@ public class Friend
     public long Seen; // server time of the last sign of life, in milliseconds
 }
 
-public class Letter { public string From, Kind, Text; public long At; } // Kind: pet, fish, poke, note
+public class Letter { public string Id, From, Kind, Text; public long At; public bool Picture; } // Kind: pet, fish, poke, note. Picture: there is one to fetch with this Id
 
 // The friends on the network: a Firebase Realtime Database, spoken to with plain web requests.
 // Nothing here runs before the user goes online. One connection waits for news, everything else is a short request when something happens.
@@ -33,6 +33,7 @@ public class Cloud
 
     public Action Changed = delegate { }; // something to show is different. Called on the network threads.
     public Action<Letter> Arrived = delegate { };
+    public Action Refused = delegate { }; // the server did not take a picture
     public Action<string, Exception> Trouble = delegate { };
     public Action<string> Keep = delegate { }; // save this secret text, it comes back through the constructor
 
@@ -172,13 +173,52 @@ public class Cloud
         });
     }
 
-    public void Send(string friend, string kind, string text = null)
+    public void Send(string friend, string kind, string text = null, byte[] picture = null)
     {
         var m = new Dictionary<string, object> { { "f", id }, { "k", kind }, { "t", Stamp } };
         if (text != null) m["x"] = text.Length > 120 ? text.Substring(0, 120) : text;
         // the name is made here and starts with the time: sent twice it is still one letter, and they stay in order
-        string path = "feed/" + friend + "/in/" + Now.ToString("x12") + Guid.NewGuid().ToString("N").Substring(0, 8);
-        if (text != null) Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
+        string key = Now.ToString("x12") + Guid.NewGuid().ToString("N").Substring(0, 8), path = "feed/" + friend + "/in/" + key;
+        if (picture != null)
+        {
+            m["p"] = true;
+            // The picture first, so it is there when the letter comes. Not in the letter: all letters are read again with every new connection.
+            Sure(() =>
+            {
+                try { Put("pics/" + friend + "/" + key, Convert.ToBase64String(picture)); Put(path, m); }
+                catch (Denied) { Refused(); throw; }
+            });
+        }
+        else if (text != null) Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
+    }
+
+    // done gets the picture, or null and why not. It is gone from the server after that. Called on the network thread.
+    public void Fetch(string key, Action<byte[], string> done)
+    {
+        if (!connected) { done(null, "Đang mất mạng"); return; }
+        Do(() =>
+        {
+            byte[] picture = null; string why = "Chưa tải được";
+            try
+            {
+                var s = Get("pics/" + id + "/" + key) as string;
+                if (s == null) why = "Ảnh không còn nữa"; else picture = Convert.FromBase64String(s);
+            }
+            catch (FormatException) { why = "Ảnh bị hỏng"; }
+            finally { done(picture, why); }
+            if (picture != null) Sure(() => Delete("pics/" + id + "/" + key));
+        });
+    }
+
+    // Pictures nobody opened in three days. The name of a picture starts with the time.
+    void Sweep()
+    {
+        try
+        {
+            var all = Answer(Address("pics/" + id) + "&shallow=true", "GET", null, null) as Dictionary<string, object>;
+            if (all != null) foreach (var key in all.Keys.Where(k => string.CompareOrdinal(k, (Now - 3 * 24 * 3600000L).ToString("x12")) < 0)) Delete("pics/" + id + "/" + key);
+        }
+        catch (Denied) { } // a server with the rules from before there were pictures
     }
 
     // ---- the thread that sends ----
@@ -252,6 +292,7 @@ public class Cloud
                 if (code == null) MakeCode();
                 var mineOk = Get("ok/" + id) as Dictionary<string, object>;
                 lock (gate) { trusted = new HashSet<string>(mineOk == null ? new string[0] : mineOk.Keys.ToArray()); greeted.Clear(); }
+                Sweep();
                 Stream(mine, () => failed = 0);
             }
             catch (Denied e) { Problem = "Server từ chối"; Trouble("listen", e); token = null; }
@@ -309,7 +350,7 @@ public class Cloud
             {
                 if (!read.Add(x.Key)) continue;
                 var m = x.Value as Dictionary<string, object>;
-                letters.Add(new KeyValuePair<string, Letter>(x.Key, m == null ? null : new Letter { From = Str(m, "f"), Kind = Str(m, "k"), Text = Str(m, "x"), At = Num(m, "t") }));
+                letters.Add(new KeyValuePair<string, Letter>(x.Key, m == null ? null : new Letter { Id = x.Key, Picture = m.ContainsKey("p"), From = Str(m, "f"), Kind = Str(m, "k"), Text = Str(m, "x"), At = Num(m, "t") }));
             }
             var who = Children(feed, "who");
             fresh = who.Keys.Where(f => trusted.Contains(f) && greeted.Add(f)).ToArray();
