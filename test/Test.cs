@@ -30,7 +30,9 @@ static class Test
     static void Giants()
     {
         var starts = Enumerable.Range(0, 2000).Select(i => Giant.Start(4000000 + i)).ToArray(); var gaps = starts.Skip(1).Zip(starts, (b, a0) => b - a0).ToArray();
-        Check(gaps.Min() >= 300 && gaps.Max() <= 600 && gaps.Distinct().Count() > 100, "one every five to ten minutes: " + gaps.Min() + " to " + gaps.Max());
+        Check(gaps.Min() >= 150 && gaps.Max() <= 300 && gaps.Distinct().Count() > 100, "one every two and a half to five minutes: " + gaps.Min() + " to " + gaps.Max());
+        Check(Enumerable.Range(3970000, 1000).All(s => Giant.Start(2L * s) == s * 450L + 20 + Giant.Dice(s, 0, 151)), "older versions are there for every other one");
+        Check(gaps.Min() > Giant.Gather + Giant.Length + Giant.Tally + Giant.Over, "one is over before the next");
         Check(starts.All(r => Giant.Planned(r - 19) == r && Giant.Planned(r + 20) == r && Giant.Planned(r - 25) == 0 && Giant.Planned(r + 50) == 0), "it is there at its time, and not joined at the very end");
         for (long r = 1000; r < 1200; r++) for (int k = 0; k < Giant.Calls; k++)
         {

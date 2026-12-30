@@ -22,7 +22,7 @@ public static class Giant
     public const double CallLength = 3.5;
     // after it is out: they draw lots, it is known who gets it, that one runs off with it, and all is over. When it got away it is over sooner.
     public const double Lots = 1.2, Known = 4.2, Chase = 6.4, Over = Chase + 16, Away = 8;
-    const int Slot = 450, Spread = 150; // one in every seven and a half minutes, so five to ten from one to the next
+    const int Slot = 225, Spread = 150; // one in every three and three quarter minutes, so two and a half to five from one to the next
 
     // The same number on every computer.
     public static int Dice(long round, int which, int sides)
@@ -33,7 +33,9 @@ public static class Giant
     }
 
     // When the one of this slot starts. Slots are counted from 1970, so nobody has to tell anybody.
-    public static long Start(long slot) { return slot * Slot + (long)Gather + Dice(slot, 0, Spread + 1); }
+    // The even ones are those that the first versions with giants know (commits 03498a9, 9fbd1ed), so they still pull along. The odd ones are halfway between two of them.
+    public static long Start(long slot) { return (Even(slot / 2) + Even((slot + 1) / 2)) / 2; }
+    static long Even(long pair) { return pair * 2 * Slot + (long)Gather + Dice(pair, 0, Spread + 1); }
     // The one that is on right now, or 0. Not when it is almost over.
     public static long Planned(double now)
     {

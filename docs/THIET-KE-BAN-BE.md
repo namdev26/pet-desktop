@@ -76,7 +76,7 @@ Phải dán lại `firebase-rules.json` lên Firebase trước khi phát hành, 
 
 ## Cá khổng lồ (30/12/2026, đã duyệt)
 
-Cứ 5-10 phút có một con cá to lên ở hồ của mọi người cùng lúc. Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Chỉ để nhìn, không cần bấm gì.
+Cứ 2,5-5 phút có một con cá to lên ở hồ của mọi người cùng lúc (hai bản đầu là 5-10 phút, vẫn kéo chung được cứ hai con một con). Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Chỉ để nhìn, không cần bấm gì.
 
 - Báo trước 20 giây, kéo 1 phút, rồi khoảng 20 giây xem kết quả. Phải có từ 2 người đang ngồi máy. Người không ngồi máy thì mèo ngủ gật, cá không nặng thêm vì họ.
 - Ai vừa đụng phím hay chuột trong 2 giây thì mèo người đó đang kéo. Bốn lần "HÒ DÔ" mỗi vòng, càng nhiều người đang làm việc đúng lúc đó thì kéo càng khoẻ.
