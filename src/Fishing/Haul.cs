@@ -22,6 +22,8 @@ static class Haul
     static Pull me, told; // what I do, and what the others know of it
     static double toldAt, effort, idle = 99;
 
+    // Who is not fishing only watches. Who has pulled in this round stays in it, the others have added that up.
+    static bool Joins { get { return Fishing.On || told != null; } }
     static bool Able { get { return Guests.Online && Guests.Cloud.Connected && !Program.Away && !Scenes.Meeting && !Scenes.GoingHome; } }
 
     // It is on the screen, and all who pull are in there.
@@ -29,7 +31,7 @@ static class Haul
     public static bool Has(CatWindow c)
     {
         if (!Shown || c.Mind.Note != null || c.Mind.Mood == Mood.Held) return false;
-        return c.Friend != null ? All.Any(p => p.Id == c.Friend) : c.Coat == Guests.MyCoat;
+        return c.Friend != null ? All.Any(p => p.Id == c.Friend) : c.Coat == Guests.MyCoat && All.Any(Mine);
     }
     public static IEnumerable<Overlay> Windows { get { return chase != null ? chase.Windows : Shown ? new Overlay[] { window } : new Overlay[0]; } }
 
@@ -45,19 +47,20 @@ static class Haul
             Begin(round);
         }
         Since = now - Round;
-        if (Now == Stage.Gather && Since < 0 && idle < 60) me.Awake = true;
-        if (Now == Stage.Pull && idle < 2 && Since < Giant.Length) effort = Math.Min(Giant.Length, effort + dt);
-        me.Effort = (int)effort; me.Active = Now <= Stage.Pull && idle < 2;
+        bool pulls = Fishing.On && idle < 2;
+        if (Now == Stage.Gather && Since < 0 && Fishing.On && idle < 60) me.Awake = true;
+        if (Now == Stage.Pull && pulls && Since < Giant.Length) effort = Math.Min(Giant.Length, effort + dt);
+        me.Effort = (int)effort; me.Active = Now <= Stage.Pull && pulls;
         // nothing has to be clicked: who is at work when they call heaves along
-        int call = Calling; bool heaves = call >= 0 && idle < 2 && !Heaved(me, call);
+        int call = Calling; bool heaves = call >= 0 && pulls && !Heaved(me, call);
         if (heaves) me.Heaves |= 1 << call;
-        Tell(heaves);
+        if (Joins) Tell(heaves);
         // of mine only what the others know as well, or it could be enough here and never there
-        All = Giant.Everybody(Guests.Cloud.Pulls(Round).Where(p => p.Id != me.Id).Concat(new[] { told ?? me }).ToList(), Guests.Cloud.Friends().Where(Guests.Alive), Round, Now == Stage.Pull);
+        All = Giant.Everybody(Guests.Cloud.Pulls(Round).Where(p => p.Id != me.Id).Concat(Joins ? new[] { told ?? me } : new Pull[0]).ToList(), Guests.Anglers, Round, Now == Stage.Pull);
         Step();
         if (Round == 0) return;
 
-        bool show = Able && Now != Stage.Nobody && (Now != Stage.Gather || Giant.Up(All) > 1);
+        bool show = Able && All.Count > 0 && Now != Stage.Nobody && (Now != Stage.Gather || Giant.Up(All) > 1);
         if (show && window == null && !(Now == Stage.Won && After > Giant.Chase)) window = new HaulWindow();
         if (window == null) return;
         if (chase == null && show && Now == Stage.Won && After > Giant.Chase && Lucky != null) chase = new Chase(window);
@@ -68,12 +71,13 @@ static class Haul
 
     static void Begin(long round)
     {
-        Round = round; Now = Stage.Gather; effort = 0; told = null; toldAt = 0; shared = false;
+        Round = round; Now = Stage.Gather; effort = 0; toldAt = 0; shared = false;
         // was here before, and the app was started again
         var before = Guests.Cloud.Pulls(round).FirstOrDefault(p => p.Id == Guests.Cloud.Id);
-        me = before ?? new Pull { Id = Guests.Cloud.Id, Round = round };
-        effort = me.Effort;
-        All = new List<Pull> { me };
+        told = before;
+        me = new Pull { Id = Guests.Cloud.Id, Round = round };
+        if (before != null) { effort = me.Effort = before.Effort; me.Heaves = before.Heaves; me.Awake = before.Awake; }
+        All = new List<Pull>();
     }
 
     static void Step()

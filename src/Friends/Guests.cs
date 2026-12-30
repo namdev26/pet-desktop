@@ -144,6 +144,7 @@ static class Guests
     }
 
     static bool Fishes(Friend f, out int today) { int sign; Species fish; Fishing.Read(f.Cat, out sign, out fish, out today); return sign > 1 && (f.Status == "on" || f.Status == "away"); }
+    public static IEnumerable<Friend> Anglers { get { int today; return Cloud.Friends().Where(f => Alive(f) && Fishes(f, out today)); } } // friends at their ponds right now
     public static string Doing(Friend f, string otherwise) { int today; return Alive(f) && Fishes(f, out today) ? "đang câu cá" + (today > 0 ? ", " + today + " con" : "") : otherwise; }
 
     static Coat ToCoat(Friend f)
