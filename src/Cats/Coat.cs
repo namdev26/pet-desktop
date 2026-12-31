@@ -20,6 +20,7 @@ public class Coat
     public bool Modern; // read from a version that knows about clothes and fish as presents
     public bool Dresses; // and from one that takes clothes as presents
     public Outfit Newest; // the last ones it knows
+    public bool Talks; // from one that knows what others think of a post
     string look;
 
     public Coat(string name, Fur fur, string baseColor, string a = "#F7B267", string b = "#8E93A8", string iris = null)
@@ -52,9 +53,10 @@ public class Coat
     // Versions from before there were clothes take exactly these nine parts. So the clothes hide where a colour can say how
     // transparent it is: 254 for none, 253 for the first... The older ones just paint the bow a little paler.
     // In the same way the fur says with 254 that clothes can be given to this one, up to the witch, and with one less for each that came after her.
+    // And the second patch says with 254 that likes and comments on posts are understood.
     public string Save(int count)
     {
-        return string.Join("\t", count, Fur, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (Wardrobe.All.Max(w => (int)w.Kind) - (int)Outfit.Witch)) + Hex(Base).Substring(1), Hex(A), Hex(B), Iris == null ? "-" : Hex(Iris.Value), Extra, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (int)Clothes) + Hex(ExtraColor).Substring(1), Name.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "));
+        return string.Join("\t", count, Fur, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (Wardrobe.All.Max(w => (int)w.Kind) - (int)Outfit.Witch)) + Hex(Base).Substring(1), Hex(A), "#FE" + Hex(B).Substring(1), Iris == null ? "-" : Hex(Iris.Value), Extra, string.Format(CultureInfo.InvariantCulture, "#{0:X2}", 254 - (int)Clothes) + Hex(ExtraColor).Substring(1), Name.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "));
     }
 
     // null when the line makes no sense
@@ -70,6 +72,7 @@ public class Coat
             var x = Art.C(p[7]);
             c.ExtraColor = Color.FromRgb(x.R, x.G, x.B); c.Modern = x.A < 255;
             c.Dresses = c.Base.A < 255; if (c.Dresses) c.Newest = Outfit.Witch + (254 - c.Base.A); c.Base = Color.FromRgb(c.Base.R, c.Base.G, c.Base.B);
+            c.Talks = c.B.A < 255; c.B = Color.FromRgb(c.B.R, c.B.G, c.B.B);
             if (Enum.IsDefined(typeof(Outfit), 254 - x.A)) c.Clothes = (Outfit)(254 - x.A);
             count = Math.Max(0, Math.Min(c.Most, count));
             return c;

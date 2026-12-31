@@ -44,15 +44,18 @@ class FeedPage
         scroll.PreviewMouseDown += delegate { if (open && Manager.Slim) { open = false; Lay(); } };
         g.KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape && open) { open = false; Lay(); } };
         Manager.Fitted += delegate { open = false; Lay(); }; Lay();
+        posts.Panel.IsKeyboardFocusWithinChanged += delegate { Lay(); }; // not over the button of who is writing
         Action<bool> room = slim => left.Margin = new Thickness(0, 0, 6, slim ? 76 : 14); Manager.Fitted += room; room(Manager.Slim); // the last post is not under the paw
 
         View = new View { Title = "Bảng tin", Body = g, Sync = Sync, Tick = dt => { cast.Tick(dt); tools.Tick(dt); }, Shown = () => { open = false; Lay(); } };
         Guests.Changed += Sync;
     }
 
+    public void Show(string id) { posts.Show(id); }
+
     void Lay()
     {
-        bool slim = Manager.Slim; Grid.SetColumn(sheet, slim ? 0 : 1); paw.Visibility = Manager.See(slim && !open); sheet.Visibility = Manager.See(!slim || open);
+        bool slim = Manager.Slim; Grid.SetColumn(sheet, slim ? 0 : 1); paw.Visibility = Manager.See(slim && !open && !(posts.Panel.IsKeyboardFocusWithin && System.Windows.Input.Keyboard.FocusedElement is TextBox)); sheet.Visibility = Manager.See(!slim || open);
         sheet.Width = slim ? double.NaN : 246; sheet.VerticalAlignment = slim ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
         sheet.Background = slim ? Manager.Cream : null; sheet.BorderBrush = Manager.Ink; sheet.BorderThickness = new Thickness(slim ? 2 : 0); sheet.CornerRadius = new CornerRadius(19);
         sheet.Padding = slim ? new Thickness(11, 11, 5, 11) : new Thickness(0); sheet.Margin = slim ? new Thickness(0, 0, 6, 8) : new Thickness(8, 0, 0, 0); tools.Panel.Margin = new Thickness(0, 0, 4, slim ? 0 : 14);
@@ -101,109 +104,3 @@ class FeedPage
     }
 }
 
-// Posts one below the other: all of them, or those of one friend.
-class Posts
-{
-    public readonly StackPanel Panel = new StackPanel();
-    readonly Func<Post, bool> which; readonly string none; readonly Dictionary<string, BitmapSource> pictures = new Dictionary<string, BitmapSource>();
-    readonly List<KeyValuePair<TextBlock, long>> times = new List<KeyValuePair<TextBlock, long>>();
-    string drawn; int most = 10;
-    public Posts(Func<Post, bool> which, string none) { this.which = which; this.none = none; Panel.IsVisibleChanged += delegate { if (Panel.IsVisible) { Sync(); return; } pictures.Clear(); most = 10; }; }
-
-    // of a stranger nothing is shown, also when it was a friend once
-    static bool Known(Post p) { return p.From == Feed.Me || p.Kind == "cry" || Guests.Cloud.Knows(p.From); }
-    static Friend Of(string id) { return Guests.Cloud.Friends().FirstOrDefault(f => f.Id == id); }
-
-    public void Sync()
-    {
-        if (!Panel.IsVisible) return;
-        var all = Feed.All.Where(p => Known(p) && which(p)).ToList();
-        string look = most + "|" + Guests.MyCoat.Look + Guests.MyName + string.Join("|", all.Take(most).Select(p => p.Id + string.Join(",", p.Paws) + (Of(p.From) ?? new Friend()).Cat)) + all.Count;
-        if (look != drawn)
-        {
-            drawn = look; Panel.Children.Clear(); times.Clear();
-            foreach (var p in all.Take(most)) Panel.Children.Add(Card(p));
-            if (all.Count > most) { var more = FriendsPage.Button("Xem thêm", Brushes.White, () => { most += 10; Sync(); }); more.HorizontalAlignment = HorizontalAlignment.Center; more.Margin = new Thickness(0, 0, 0, 12); Panel.Children.Add(more); }
-            if (all.Count == 0) { var t = Manager.Hint(none); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 22, 0, 20); Panel.Children.Add(t); }
-        }
-        foreach (var t in times) t.Key.Text = Feed.Ago(t.Value, Guests.Cloud.Now);
-    }
-
-    UIElement Card(Post p)
-    {
-        var f = Of(p.From); bool me = p.From == Feed.Me; int n; string name = me ? Guests.MyName == "" ? "Bạn" : Guests.MyName : f != null ? f.Name : p.Name;
-        var coat = me ? Guests.MyCoat : f == null ? null : Coat.Load(f.Cat, out n);
-        var all = new StackPanel();
-
-        var top = new DockPanel { Margin = new Thickness(14, 11, 8, 9) };
-        FrameworkElement who = p.Kind == "cry" ? (FrameworkElement)new GuildCard.Banner(new Flag { Name = p.Name, Color = p.Color, Mark = p.Mark }, .66) : new Head(coat, 40, me ? "#FFF3D6" : "#D6ECFF");
-        who.Margin = new Thickness(0, 0, 10, 0); top.Children.Add(who);
-        if (me && p.Kind == "note")
-        {
-            Button drop = null; bool sure = false;
-            drop = Manager.Bare("pencil", "", "Bỏ khỏi bảng tin", () => { if (sure) { Feed.Remove(p); return; } sure = true; drop.Content = Manager.Text("Bỏ thật?", 13, true); });
-            drop.Content = Manager.Text("✕", 13, true); drop.ToolTip = "Bỏ khỏi bảng tin của bạn. Bạn bè đã nhận rồi thì vẫn thấy"; DockPanel.SetDock(drop, Dock.Right); top.Children.Add(drop);
-        }
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var head = Manager.Text(p.Kind == "cry" ? "Hội " + p.Name : name, 15, true); head.HorizontalAlignment = HorizontalAlignment.Left; head.TextTrimming = TextTrimming.CharacterEllipsis; words.Children.Add(head);
-        var line = new StackPanel { Orientation = Orientation.Horizontal }; var when = Manager.Hint(""); times.Add(new KeyValuePair<TextBlock, long>(when, p.At));
-        if (p.Kind != "note") line.Children.Add(Manager.Hint((p.Kind == "king" ? "trùm hồ hiện tại" : name == "" ? "chủ hội hô" : name + " hô cả hội") + ", "));
-        line.Children.Add(when); words.Children.Add(line); top.Children.Add(words); all.Children.Add(top);
-
-        if (p.Kind == "king") King(all, p, coat);
-        else
-        {
-            if (p.Text != "") { var t = new TextBlock { Text = p.Text, FontSize = p.Kind == "cry" ? 18 : 15, FontWeight = p.Kind == "cry" ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Manager.Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 14, 10) }; all.Children.Add(t); }
-            if (p.Picture) Picture(all, p, name);
-        }
-
-        var foot = new DockPanel { LastChildFill = false, Margin = new Thickness(8, 5, 12, 7) };
-        if (!me && Guests.Cloud.Knows(p.From))
-        {
-            bool did = p.Paws.Contains(Feed.Me);
-            var pet = Manager.Bare("paw", did ? "Đã vuốt" : "Vuốt", (did ? "Đã vuốt " : "Vuốt ") + name, () => { if (Guests.Send(p.From, "pet", p.Kind == "note" ? p.Id : null)) Feed.Stroke(p); }, did ? null : Brushes.White); pet.IsHitTestVisible = pet.Focusable = !did; foot.Children.Add(pet);
-            var talk = Manager.Bare("talk", "Meo", "Nhắn riêng cho " + name, () => new Write(p.From, name).Show()); talk.ToolTip = "Nhắn riêng cho " + name; foot.Children.Add(talk);
-            foot.Children.Add(Manager.Bare("gift", Manager.Slim ? "Tặng" : "Tặng cá", "Tặng quà " + name, () => Give.Open(p.From, name)));
-        }
-        if (p.Paws.Count > 0)
-        {
-            var paws = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(0, 3, 0, 3) }; var names = new List<string>(); int i = 0;
-            foreach (var id in p.Paws)
-            {
-                var one = Of(id); var fur = id == Feed.Me ? Guests.MyCoat : one == null ? null : Coat.Load(one.Cat, out n); names.Add(id == Feed.Me ? "Bạn" : one == null ? "Một bạn" : one.Name);
-                if (i < 8) paws.Children.Add(new Icon("paw", 25, fur == null ? Brushes.White : Palette.Solid(fur.Fur == Fur.Plain || fur.IsDog ? fur.Base : fur.A)) { Margin = new Thickness(i == 0 ? 0 : -5, i % 2 == 0 ? 0 : -4, 0, 0), RenderTransformOrigin = new Point(.5, .5), RenderTransform = new RotateTransform(i++ % 2 == 0 ? -14 : 12) });
-            }
-            paws.ToolTip = string.Join(", ", names) + " đã vuốt"; DockPanel.SetDock(paws, Dock.Right); foot.Children.Add(paws);
-        }
-        if (foot.Children.Count > 0) all.Children.Add(foot); else all.Margin = new Thickness(0, 0, 0, 4);
-        var card = Manager.Group(all, 12); card.Padding = new Thickness(0); return card;
-    }
-
-    static void King(Panel all, Post p, Coat coat)
-    {
-        var place = new Grid { Height = 190 }; place.Children.Add(new Lake(1000, 1, 0, new CornerRadius(0)));
-        var two = new UniformGrid { Columns = 2 };
-        if (coat != null) two.Children.Add(new Cast().Add(coat, .8, Mood.Happy, Prop.None, true)); // holds still
-        ((FrameworkElement)(two.Children.Count > 0 ? two.Children[0] : two)).VerticalAlignment = VerticalAlignment.Bottom;
-        var fish = Species.Find(p.Text); if (fish != null) two.Children.Add(new FishPage.Picture(1.8) { Kind = fish, Known = true });
-        place.Children.Add(two); all.Children.Add(place);
-        var t = new TextBlock { FontSize = 15, Foreground = Manager.Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 10, 14, 3) }; t.Inlines.Add("Kéo được "); t.Inlines.Add(new System.Windows.Documents.Run(p.Text) { FontWeight = FontWeights.SemiBold }); all.Children.Add(t);
-    }
-
-    void Picture(Panel all, Post p, string name)
-    {
-        BitmapSource b;
-        if (!pictures.TryGetValue(p.Id, out b))
-        {
-            var file = Feed.Picture(p);
-            try { if (file != null) { b = Snap.Read(file); double z = Math.Min(1, 900.0 / Math.Max(b.PixelWidth, b.PixelHeight)); if (z < 1) { b = new CachedBitmap(new TransformedBitmap(b, new ScaleTransform(z, z)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); b.Freeze(); } } }
-            catch (Exception e) { if (!Snap.Bad(e)) throw; b = null; }
-            pictures[p.Id] = b;
-        }
-        if (b == null) { var gone = Manager.Hint("Ảnh không còn nữa"); gone.Margin = new Thickness(14, 0, 14, 10); all.Children.Add(gone); return; }
-        var image = new Image { Source = b, MaxHeight = 270, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center }; RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        var frame = new Button { Style = (Style)Manager.Look["Bare"], Content = image, Background = Palette.Brush("#FBF0DC"), Padding = new Thickness(0) };
-        AutomationProperties.SetName(frame, "Ảnh của " + name + ", xem lớn"); frame.ToolTip = "Xem lớn"; frame.Click += delegate { var file = Feed.Picture(p); if (file != null) new Photo(p.Id, name, p.Text, file).Show(); };
-        all.Children.Add(frame);
-    }
-}

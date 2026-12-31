@@ -150,7 +150,7 @@ class Manager : Window
     readonly ContentControl myHead = new ContentControl { Focusable = false }; string myLook;
     readonly Button back, bag, mode, bell, update; readonly FrameworkElement logo;
     readonly Popup letters = new Popup { StaysOpen = false, AllowsTransparency = true, Placement = PlacementMode.Bottom };
-    readonly Closet closet; readonly HomePage home, house;
+    readonly Closet closet; readonly HomePage home, house; readonly FeedPage feed;
     Tab now = (Tab)(-1);
 
     // ---- small parts, also used by the pages ----
@@ -301,7 +301,7 @@ class Manager : Window
         var names = new Grid(); names.Children.Add(title); names.Children.Add(back); top.Children.Add(names);
 
         closet = new Closet(); home = new HomePage(null); house = new HomePage("");
-        var feed = new FeedPage(); views[Tab.Feed] = feed.View;
+        feed = new FeedPage(); views[Tab.Feed] = feed.View;
         views[Tab.Friends] = new FriendsPage().View;
         views[Tab.Fish] = new View { Title = "Câu cá", Body = Scroll(FishPage.Make()) };
         views[Tab.Closet] = closet.View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
@@ -397,6 +397,7 @@ class Manager : Window
     }
     // The page where a cat gets its looks, its clothes and its name.
     public void Edit(Coat coat, bool clothes = false) { closet.Choose(coat, clothes); Open(Tab.Closet); }
+    public void ShowPost(string id) { feed.Show(id); }
     public void Visit(string friend) { house.Visit(friend); Open(Tab.House); }
 
     // ---- the bell ----

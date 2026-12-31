@@ -214,13 +214,15 @@ public partial class Cloud
         });
     }
 
-    // Gives back the name of the letter.
-    public string Send(string friend, string kind, string text = null, byte[] picture = null)
+    // The name of a letter starts with the time: sent twice it is still one letter, and they stay in order.
+    public string NewKey() { return Now.ToString("x12") + Guid.NewGuid().ToString("N").Substring(0, 8); }
+    // key: when several get the same letter, it has the same name for all of them.
+    public void Send(string friend, string kind, string text = null, byte[] picture = null, string key = null)
     {
         var m = new Dictionary<string, object> { { "f", id }, { "k", kind }, { "t", Stamp } };
         if (text != null) m["x"] = text.Length > 120 ? text.Substring(0, 120) : text;
-        // the name is made here and starts with the time: sent twice it is still one letter, and they stay in order
-        string key = Now.ToString("x12") + Guid.NewGuid().ToString("N").Substring(0, 8), path = "feed/" + friend + "/in/" + key;
+        if (key == null) key = NewKey();
+        string path = "feed/" + friend + "/in/" + key;
         if (picture != null)
         {
             m["p"] = true;
@@ -232,7 +234,6 @@ public partial class Cloud
             });
         }
         else if (text != null) Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
-        return key;
     }
 
     // done gets the picture, or null and why not. It is gone from the server after that. Called on the network thread.

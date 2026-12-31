@@ -259,10 +259,26 @@ static class Guests
     {
         if (picture != null) { text = Camera + (text == "" ? "Gửi bạn ảnh nè!" : text); if (ToAll.Length + text.Length + Update.Length <= 120) text += Update; }
         if (id != null) { Send(id, "note", text, picture); return; }
-        var post = new Post { From = Feed.Me, Id = Guid.NewGuid().ToString("N"), Text = Feed.Words(ToAll + text), At = Cloud.Now };
-        foreach (var f in Cloud.Friends()) post.Sent.Add(Cloud.Send(f.Id, "note", ToAll + text, picture));
-        Feed.Add(post, picture);
+        string key = Cloud.NewKey(); // the post is called the same everywhere, so that all can talk about it
+        foreach (var f in Cloud.Friends()) Cloud.Send(f.Id, "note", ToAll + text, picture, key);
+        Feed.Add(new Post { From = Feed.Me, Id = key, Text = Feed.Words(ToAll + text), At = Cloud.Now }, picture);
     }
+
+    // What I think of a post, for everybody who can see it: l like, u no longer, c comment, d without that comment.
+    // It travels as a stroke with words in it, the server knows no other kinds. Who has an older version only hears of it when it is about the own post.
+    public static void React(Post p, char what, string rest = null)
+    {
+        string key = Cloud.NewKey(), words = what + " " + p.Id + (rest == null ? "" : " " + rest); var guild = Cloud.Guild;
+        foreach (var f in Cloud.Friends().Where(f => p.Kind != "cry" || guild != null && guild.Has(f.Id)))
+        {
+            var c = CoatOf(f.Id);
+            if (c != null && c.Talks) Cloud.Send(f.Id, "pet", words, null, key);
+            else if (f.Id == p.From && what == 'l') Send(f.Id, "pet", p.Kind == "note" ? p.Id : null);
+            else if (f.Id == p.From && what == 'c') Cloud.Send(f.Id, "note", "💬 " + rest);
+        }
+        Post about; Feed.Hear(Feed.Me, MyName, words, key, Cloud.Now, out about);
+    }
+    public static int Room(Post p) { return 120 - 3 - p.Id.Length; } // for the words of a comment
 
     static void Open(Letter l)
     {
@@ -309,14 +325,28 @@ static class Guests
             })));
             return;
         }
-        if (l.Kind == "poke" || l.Kind == "pet") News.Add(l.From, f.Name, l.Kind == "poke" ? "chọc bạn" : Feed.Stroked(l.From, l.Text) ? "vuốt bài của bạn" : "vuốt mèo của bạn", l.At);
+        string says = l.Kind == "pet" ? " vuốt nè~" : l.Kind == "fish" ? " cho cá nè!" : " chọc nè!";
+        if (l.Kind == "poke") News.Add(l.From, f.Name, "chọc bạn", l.At);
+        if (l.Kind == "pet")
+        {
+            Post p; char did = Feed.Hear(l.From, f.Name, l.Text, l.Id, l.At, out p);
+            if (did == '?') News.Add(l.From, f.Name, "vuốt mèo của bạn", l.At); // no post at all, only the cat
+            else
+            {
+                bool my = p != null && p.From == Feed.Me; string words = did == 'c' ? ": " + p.Comments.First(c => c.Id == l.Id).Text : "";
+                if (did == 'l' && my) News.Add(l.From, f.Name, "vuốt bài của bạn", l.At, () => Program.ShowPost(p.Id));
+                else if (did == 'c' && (my || p.Comments.Any(c => c.From == Feed.Me))) News.Add(l.From, f.Name, (my ? "bình luận bài của bạn" : "cũng bình luận") + words, l.At, () => Program.ShowPost(p.Id));
+                if (!my || did != 'l' && did != 'c') return; // what others say to each other moves no cat here
+                if (did == 'c') says = " bình luận nè!";
+            }
+        }
         if (Program.Away) return;
         if (l.Kind == "poke" && guest != null && guest.Window.Mind.Free) { guest.Window.Raise(); guest.Window.Mind.MockAt(Program.ChatSpot(), Mimic.Pick(rnd, "Ê ê!", "Hú!", "Làm gì đó?", "Chọc nè!", "Rảnh hông?", "É é é~")); return; }
         var mine = Program.cats.FirstOrDefault(c => c.Coat == MyCoat && c.Mind.Free) ?? Program.cats.FirstOrDefault(c => c.Mind.Free);
         if (l.Kind == "fish") Program.DropFish();
         if (mine == null) return;
         if (l.Kind == "pet") { mine.Mind.Stay(Mood.Happy, 3, null); if (!mine.Coat.IsDog) Voice.Purr(); }
-        mine.Mind.Tell(f.Name + (l.Kind == "pet" ? " vuốt nè~" : l.Kind == "fish" ? " cho cá nè!" : " chọc nè!"), 6);
+        mine.Mind.Tell(f.Name + says, 6);
     }
 
     // A present that is in the bag already. name: of the giver, for as long as the friends have not come yet.

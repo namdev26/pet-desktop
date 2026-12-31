@@ -32,8 +32,10 @@ Cửa sổ hẹp hơn 700: menu xuống đáy, một cột, nút bàn chân mở
 - Chủ hội hô khẩu hiệu. Trùm hồ hiện tại: luôn chỉ một bài.
 - Tin nhắn riêng, quà, chọc, vuốt chỉ nằm ở chuông, không lưu xuống đĩa, không lên bảng tin.
 - Giữ 40 bài mới nhất trong máy (`feed.txt`, ảnh ở thư mục `bang-tin`). Đổi tài khoản thì xoá.
-- Vuốt một bài gửi tin `pet` kèm mã bài: chủ bài thấy dấu chân, bản cũ thấy "vuốt nè" như trước. Người khác chưa thấy dấu chân của nhau.
-- Meo là nhắn riêng cho chủ bài.
+- Vuốt và bình luận (31/12/2026, sau khi phát bản đầu): gửi tới mọi bạn bè bằng tin `pet` có chữ, `l <bài>` vuốt, `u <bài>` bỏ, `c <bài> <chữ>` bình luận, `d <bài> <bình luận>` xoá. Không đổi luật Firebase. Mã bài là tên lá thư, giống nhau ở mọi máy.
+- Bản hiểu được bình luận báo bằng độ trong 254 của màu khoang thứ hai (`Coat.Talks`). Bản cũ chỉ được báo khi bài là của chính người đó.
+- Ai không kết bạn với người bình luận thì không thấy bình luận đó. Vắng quá 3 ngày thì mất, như tin nhắn.
+- Xoá được bình luận của mình, và mọi bình luận dưới bài của mình.
 
 ## Kế hoạch
 

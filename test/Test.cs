@@ -39,7 +39,17 @@ static class Test
         string text = Feed.Text; Feed.Load("rubbish\n" + text.Replace("\n", "\r\n") + "\nnote\tx\n" + text);
         Check(Feed.Text == text && string.Join("", Feed.All.Select(p => p.Id)) == "bca", "the same comes back, the newest first, damaged and double lines are left out");
         var one = Feed.All[2]; Check(one.Picture && one.Paws.SetEquals(new[] { "f2", Feed.Me }) && one.Name == "Li nh" && !one.Text.Contains("\n") && Feed.All[0].Color == 3 && Feed.All[0].Mark == 7 && Feed.All[1].Sent.Contains("l2"), "with everything in it");
-        Check(!Feed.Stroked("f9", null) && !Feed.Stroked("f9", "") && !Feed.Stroked("f9", "l3"), "a stroke for the cat is none for a post");
+        // what others think of it, without the disk: Hear writes, so only its rules are tried here
+        var talk = new Post { Id = "t", From = "f1" }; int letter = 0; Func<string, string, bool> says = (who, words) => Feed.Do(talk, Feed.Read(who, who, words, "l" + letter++, letter));
+        Check(Feed.Read("f9", "", "", "l", 1) == null && Feed.Read("f9", "", null, "l", 1) == null, "a stroke for the cat is none for a post");
+        Check(Feed.Read("f9", "", "0199abc", "l", 1).What == 'l' && Feed.Read("f9", "", "0199abc", "l", 1).Post == "0199abc", "the first version with a feed only likes");
+        Check(says("f2", "l t") && !says("f2", "l t") && talk.Paws.Count == 1 && says("f2", "u t") && !says("f2", "u t") && talk.Paws.Count == 0, "liked once, and taken back");
+        Check(says("f2", "c t  xin\u001fchào\tnhé ") && talk.Comments[0].Text == "xin chào nhé" && !says("f2", "c t") && !says("f2", "c t   "), "a comment is one clean line, and never empty");
+        string cid = talk.Comments[0].Id; Check(!says("f3", "d t " + cid) && says("f2", "d t " + cid) && talk.Comments.Count == 0, "nobody else takes it away");
+        says("f3", "c t hỗn"); Check(says("f1", "d t " + talk.Comments[0].Id), "but who posted it does");
+        for (int i = 0; i < Feed.Longest + 5; i++) says("f2", "c t " + i); Check(talk.Comments.Count == Feed.Longest && talk.Comments[0].Text == "5" && Post.Load(talk.Save()).Save() == talk.Save() && Post.Load(talk.Save()).Comments.Count == Feed.Longest, "the oldest make room, and they come back from the disk");
+        Check(Post.Load("note\tx\tf1\t5\t0\t0 0\t\t\tLinh\tchào").Comments.Count == 0, "posts from the version before there were comments are read");
+        Check(PostCard.Who(new[] { "An" }) == "An" && PostCard.Who(new[] { "An", "Hà" }) == "An và Hà" && PostCard.Who(new[] { "An", "Hà", "Chi", "Vy" }) == "An, Hà và 2 bạn khác", "who liked it");
         Feed.Take(new Post { Id = "k1", Kind = "king", At = 20 }); Feed.Take(new Post { Id = "k2", Kind = "king", At = 21 });
         Check(Feed.All.Count(p => p.Kind == "king") == 1 && Feed.All[0].Id == "k2", "only one king");
         for (int i = Feed.All.Count; i < Feed.Most; i++) Check(Feed.Take(new Post { Id = "n" + i, At = 100 + i }).Count == 0, "room for it");

@@ -60,6 +60,7 @@ static partial class Program
 
     public static void Edit(Coat c) { manager.Edit(c); }
     public static void Dress(Coat c) { manager.Edit(c, true); }
+    public static void ShowPost(string id) { OpenPage(Tab.Feed); manager.ShowPost(id); }
     public static void Visit(string friend) { manager.Visit(friend); }
 
     public static Coat EditNew()

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
+class Comment { public string Id, From, Name, Text; public long At; }
+
 // What went to everybody: words and pictures of friends and of mine, what a leader called out, and who is king of the pond. Kept on this computer only.
 // What was meant for one person never gets in here, see News.
 class Post
@@ -14,18 +16,21 @@ class Post
     public bool Picture; // there is a file for it
     public int Color, Mark; // the flag of the guild
     public HashSet<string> Paws = new HashSet<string>(); // who stroked it, as far as this computer knows
-    public HashSet<string> Sent = new HashSet<string>(); // mine: the letters it went out with, a friend who strokes it names one of them
+    public HashSet<string> Sent = new HashSet<string>(); // mine, from the first version with a feed: there every friend knew it by another name
+    public List<Comment> Comments = new List<Comment>(); // the oldest is first
 
-    public string Save() { return string.Join("\t", new[] { Kind, Id, From, At.ToString(), Picture ? "1" : "0", Color + " " + Mark, string.Join(" ", Paws), string.Join(" ", Sent), Flat(Name), Flat(Text) }); }
+    public string Save() { return string.Join("\t", new[] { Kind, Id, From, At.ToString(), Picture ? "1" : "0", Color + " " + Mark, string.Join(" ", Paws), string.Join(" ", Sent), Flat(Name), Flat(Text), string.Join("\u001e", Comments.Select(c => string.Join("\u001f", c.Id, c.From, c.At.ToString(), Flat(c.Name), Flat(c.Text)))) }); }
     public static Post Load(string line)
     {
         var p = line.TrimEnd('\r').Split('\t'); long at; int c = 0, m = 0;
-        if (p.Length != 10 || p[1] == "" || !long.TryParse(p[3], out at)) return null;
+        if (p.Length < 10 || p.Length > 11 || p[1] == "" || !long.TryParse(p[3], out at)) return null;
         var flag = p[5].Split(' '); if (flag.Length == 2) { int.TryParse(flag[0], out c); int.TryParse(flag[1], out m); }
-        return new Post { Kind = p[0], Id = p[1], From = p[2], At = at, Picture = p[4] == "1", Color = c, Mark = m, Paws = Words(p[6]), Sent = Words(p[7]), Name = p[8], Text = p[9] };
+        var post = new Post { Kind = p[0], Id = p[1], From = p[2], At = at, Picture = p[4] == "1", Color = c, Mark = m, Paws = Words(p[6]), Sent = Words(p[7]), Name = p[8], Text = p[9] };
+        foreach (var one in (p.Length > 10 ? p[10] : "").Split('\u001e').Select(x => x.Split('\u001f'))) if (one.Length == 5 && long.TryParse(one[2], out at)) post.Comments.Add(new Comment { Id = one[0], From = one[1], At = at, Name = one[3], Text = one[4] });
+        return post;
     }
     static HashSet<string> Words(string s) { return new HashSet<string>(s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)); }
-    static string Flat(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '); }
+    static string Flat(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Replace('\u001e', ' ').Replace('\u001f', ' '); }
 }
 
 static class Feed
@@ -52,6 +57,7 @@ static class Feed
         if (All.Any(o => o.Id == p.Id)) return;
         if (picture != null) p.Picture = Put(p.Id, picture);
         foreach (var old in Take(p)) Drop(old);
+        foreach (var e in early.Where(e => e.Post == p.Id).ToList()) { early.Remove(e); Do(p, e); }
         if (p.From != Me) Fresh++;
         Keep();
     }
@@ -68,7 +74,7 @@ static class Feed
     }
     public static void Remove(Post p) { Drop(p); Keep(); }
     // Somebody else sits here now.
-    public static void Forget() { foreach (var p in All.ToList()) Drop(p); Fresh = 0; Keep(); }
+    public static void Forget() { early.Clear(); foreach (var p in All.ToList()) Drop(p); Fresh = 0; Keep(); }
 
     // the names of letters come from the server
     static string Where(string id) { return Path.Combine(Folder, string.Concat(id.Where(char.IsLetterOrDigit)) + ".jpg"); }
@@ -84,14 +90,38 @@ static class Feed
         catch (IOException) { return null; } catch (UnauthorizedAccessException) { return null; }
     }
 
-    // A friend stroked the post of mine that came with this letter. False when there is none.
-    public static bool Stroked(string friend, string letter)
+    // ---- what others think of it ----
+
+    public const int Longest = 100; // comments on one post
+    public class Word { public char What; public string From, Name, Post, Rest, Letter; public long At; }
+    static readonly List<Word> early = new List<Word>(); // about posts that are not here yet: a picture takes longer than words
+
+    // from says something about a post: see Guests.React. Gives back what has changed: l, u, c or d, '-' for nothing, '?' when the words are not about a post.
+    public static char Hear(string from, string name, string words, string letter, long at, out Post about)
     {
-        var p = string.IsNullOrEmpty(letter) ? null : All.FirstOrDefault(o => o.From == Me && o.Sent.Contains(letter)); if (p == null) return false;
-        if (p.Paws.Add(friend)) Keep();
+        about = null; var w = Read(from, name, words, letter, at); if (w == null) return '?';
+        about = All.FirstOrDefault(p => p.Id == w.Post || p.Sent.Contains(w.Post));
+        if (about == null) { early.Add(w); if (early.Count > 200) early.RemoveAt(0); return '-'; }
+        if (!Do(about, w)) return '-';
+        Keep(); return w.What;
+    }
+    public static Word Read(string from, string name, string words, string letter, long at)
+    {
+        if (string.IsNullOrEmpty(words)) return null;
+        var w = new Word { What = 'l', Post = words, From = from, Name = name, Letter = letter, At = at }; // the version before this one can only like, and tells only the author
+        if (words.Length < 3 || words[1] != ' ' || "lucd".IndexOf(words[0]) < 0) return w;
+        var p = words.Substring(2).Split(new[] { ' ' }, 2); w.What = words[0]; w.Post = p[0]; w.Rest = Guild.Clean(p.Length > 1 ? p[1] : "", 120); return w;
+    }
+    public static bool Do(Post p, Word w)
+    {
+        if (w.What == 'l') return p.Paws.Add(w.From);
+        if (w.What == 'u') return p.Paws.Remove(w.From);
+        if (w.What == 'd') return p.Comments.RemoveAll(c => c.Id == w.Rest && (c.From == w.From || p.From == w.From)) > 0; // the own ones, and all under the own post
+        if (w.Rest == "" || p.Comments.Any(c => c.Id == w.Letter)) return false;
+        p.Comments.Add(new Comment { Id = w.Letter, From = w.From, Name = w.Name, Text = w.Rest, At = w.At });
+        p.Comments = p.Comments.OrderBy(c => c.At).ToList(); if (p.Comments.Count > Longest) p.Comments.RemoveAt(0);
         return true;
     }
-    public static void Stroke(Post p) { if (p.Paws.Add(Me)) Keep(); }
 
     // The words of a message without what only tells the versions apart. Null when it was not for everybody.
     public static string Words(string text)
@@ -120,6 +150,7 @@ static class News
     public static Action Changed = delegate { };
     public static void Add(string from, string name, string text, long at, Action open = null)
     {
+        if (open != null) All.RemoveAll(i => i.From == from && i.Text == text); // liked, not liked, liked again
         All.Insert(0, new Item { From = from, Name = name, Text = text, At = at, Open = open });
         if (All.Count > 30) All.RemoveAt(30);
         Fresh++; Changed();
