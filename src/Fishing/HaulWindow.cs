@@ -12,7 +12,7 @@ class HaulWindow : Overlay
 {
     class Hand { public Rig Rig; public Coat Coat; public string Name; public double X, Step; public Mood Mood; }
 
-    const double Water = 292; // the cats stand to the right of it
+    const double Water = 292, First = Water + 60; // the cats stand to the right of it, the host in front
     public static double Zoom { get { return Brain.Size; } } // the cats are as large as they always are
     static double Px { get { return 1 / Zoom; } } // one pixel: writing stays readable however small the cats are
     static double Floor { get { return 72 * Px + 146; } } // room for two lines and what one of them says
@@ -20,7 +20,12 @@ class HaulWindow : Overlay
     readonly Dictionary<string, Hand> hands = new Dictionary<string, Hand>();
     double t, slip, vigour;
     int count;
-    Point corner, at; // at: on the ground, in the middle
+    Point corner, at; // at: on the ground, where the host sits
+    bool turned = true; // the pond is to the right of the host: all but what is written is drawn the other way round
+    Vector away; // from where the host sat to where the whole scene fits on the screen
+    double Grown { get { double k = Math.Min(1, t); return k * k * (3 - 2 * k); } } // the pond gets as large as the giant needs it
+    double Across(double x) { return turned ? wide - x : x; }
+    double Host { get { return Across(aside + First); } }
     bool pressed, carried; Point pressedAt; Vector grip;
     double from, to; // what of it is on the screen
     double wide, aside; // the writing may need more room than small cats do, then they stand in the middle of it
@@ -37,45 +42,48 @@ class HaulWindow : Overlay
     }
     void LetGo()
     {
-        if (pressed && carried) { kept = at; if (Haul.Mine(Haul.Host)) Fishing.MoveTo(at.X - Pond.W * Zoom / 2, at.Y - Pond.Floor * Zoom); } // my own pond comes along
+        if (pressed && carried) { kept = at; if (Haul.Mine(Haul.Host)) Fishing.SitAt(at); } // my own pond comes along
         pressed = carried = false;
     }
     protected override void OnFormClosing(F.FormClosingEventArgs e) { LetGo(); base.OnFormClosing(e); } // it is over while the user still holds it
     protected override void RightClick()
     {
-        double x = (Program.Mouse.X - corner.X) / Zoom - aside + slip, y = (Program.Mouse.Y - corner.Y) / Zoom;
+        double x = Across((Program.Mouse.X - corner.X) / Zoom) - aside + slip, y = (Program.Mouse.Y - corner.Y) / Zoom;
         var p = y < Floor - 130 ? null : Haul.All.Where(o => Math.Abs(hands[o.Id].X - x) < Apart / 2).OrderBy(o => Math.Abs(hands[o.Id].X - x)).FirstOrDefault();
         if (p != null && !Haul.Mine(p)) Guests.Menu(p.Id); else if (Fishing.On) Fishing.Menu(); else base.RightClick();
     }
 
     // for the chase that starts here
-    public Point Feet(string id) { return new Point(corner.X + (aside + hands[id].X - slip) * Zoom, corner.Y + Floor * Zoom); }
+    public Point Feet(string id) { return new Point(corner.X + Across(aside + hands[id].X - slip) * Zoom, corner.Y + Floor * Zoom); }
     public Coat CoatOf(string id) { return hands[id].Coat; }
     public string NameOf(string id) { return hands[id].Name; }
 
     static double Apart { get { int n = Haul.All.Count; return n < 6 ? 92 : n < 9 ? 76 : 64; } }
 
     // The next place on the rope is free: a paw to press for it.
-    double End { get { return Water + 60 + Apart * Math.Max(0, count - 1) + (count == 0 ? 0 : 66); } }
+    double End { get { return First + Apart * Math.Max(0, count - 1) + (count == 0 ? 0 : 66); } }
     Point Button { get { return new Point(End - slip + 17 * Px, Floor - 12 * Px); } }
-    bool OnButton { get { return Haul.CanJoin && (new Point((Program.Mouse.X - corner.X) / Zoom - aside, (Program.Mouse.Y - corner.Y) / Zoom) - Button).Length < 14 * Px; } }
+    bool OnButton { get { return Haul.CanJoin && (new Point(Across((Program.Mouse.X - corner.X) / Zoom) - aside, (Program.Mouse.Y - corner.Y) / Zoom) - Button).Length < 14 * Px; } }
 
     // It is the pond of the host, so it is where that one sits on this screen.
     void Fit()
     {
-        count = Haul.All.Count; double scene = Math.Max(Water + 60 + Apart * count + 50, End + 14 + 38 * Px); wide = Math.Max(scene, 380 * Px); aside = (wide - scene) / 2;
+        count = Haul.All.Count; double scene = Math.Max(First + Apart * count + 50, End + 14 + 38 * Px); wide = Math.Max(scene, 380 * Px); aside = (wide - scene) / 2;
         SetSize(wide * Zoom, High * Zoom);
         Put(carried ? at : kept ?? Where());
+        if (carried || kept != null) away = new Vector();
+        Slide();
     }
+    void Slide() { MoveTo(corner.X + away.X * (1 - Grown), corner.Y + away.Y * (1 - Grown)); }
     Point Where()
     {
-        if (Haul.Mine(Haul.Host)) return Fishing.Middle;
+        if (Haul.Mine(Haul.Host)) { turned = !Fishing.Left; return Fishing.Seat; }
         var cat = Guests.Windows.FirstOrDefault(c => c.Friend == Haul.Host.Id && !c.Mind.Out);
-        if (cat == null) return Beside();
-        Point there = cat.Feet, pond = Fishing.Middle; // but not over my own, I may be fishing on
-        return Fishing.On && Math.Abs(there.X - pond.X) < (Pond.W + wide) / 2 * Zoom && Math.Abs(there.Y - pond.Y) < Pond.H * Zoom ? Beside() : there;
+        turned = cat == null || !cat.Mind.Left;
+        if (cat != null) return cat.Feet;
+        var middle = Beside(); return new Point(middle.X + (Host - wide / 2) * Zoom, middle.Y);
     }
-    // Next to my own pond.
+    // That one is not on my screen: next to my own pond.
     Point Beside()
     {
         Point pond = Fishing.Middle; if (!Fishing.On) return pond;
@@ -90,10 +98,9 @@ class HaulWindow : Overlay
         double z = Zoom, s = Program.Scale;
         var a = F.Screen.FromPoint(new D.Point((int)(there.X * s), (int)(there.Y * s))).WorkingArea;
         // only the empty sides may stick out of it
-        corner = new Point(Math.Max(a.Left / s - aside * z, Math.Min(a.Right / s - (wide - aside) * z, there.X - wide * z / 2)), Math.Max(a.Top / s, Math.Min(a.Bottom / s - High * z, there.Y - Floor * z)));
+        corner = new Point(Math.Max(a.Left / s - aside * z, Math.Min(a.Right / s - (wide - aside) * z, there.X - Host * z)), Math.Max(a.Top / s, Math.Min(a.Bottom / s - High * z, there.Y - Floor * z)));
         from = Math.Max(0, (a.Left / s - corner.X) / z); to = Math.Min(wide, (a.Right / s - corner.X) / z);
-        at = new Point(corner.X + wide * z / 2, corner.Y + Floor * z);
-        MoveTo(corner.X, corner.Y);
+        at = new Point(corner.X + Host * z, corner.Y + Floor * z); away = there - at;
     }
 
     void Look()
@@ -106,7 +113,8 @@ class HaulWindow : Overlay
                 bool mine = Haul.Mine(p); var friend = mine ? null : Guests.Cloud.Friends().FirstOrDefault(f => f.Id == p.Id);
                 var coat = (mine ? Guests.MyCoat : Guests.CoatOf(p.Id)) ?? Art.Coats[3];
                 string name = !mine ? friend == null ? "?" : friend.Name : Guests.MyName == "" ? "Bạn" : Guests.MyName;
-                hands[p.Id] = h = new Hand { Rig = new Rig(i * 1.7), Coat = coat, Name = Short(name), X = Water + 60 + Apart * i + 160 };
+                hands[p.Id] = h = new Hand { Rig = new Rig(i * 1.7), Coat = coat, Name = Short(name), X = First + Apart * i + (p.Host ? 0 : 160) }; // the host sits there already
+                h.Rig.Update(1, Mood.Sit, 0, 0, 0, true, new Vector(-200, 0)); // and looks at the water
             }
         }
     }
@@ -118,7 +126,8 @@ class HaulWindow : Overlay
         Look();
         if (count != Haul.All.Count) Fit();
         if (pressed && (Program.Mouse - pressedAt).Length > 4) carried = true;
-        if (carried) Put(Program.Mouse + grip);
+        if (carried) { Put(Program.Mouse + grip); away = new Vector(); }
+        if (carried || t < 1.2) Slide();
         int call = Haul.Calling; bool pull = Haul.Now == Haul.Stage.Pull;
         int heads = Math.Max(1, Haul.All.Count), active = Haul.All.Count(p => p.Active), heaving = call < 0 ? 0 : Haul.All.Count(p => Haul.Heaved(p, call));
         double want = !pull ? 0 : Math.Min(1, active / (double)heads) * .6 + (heaving > 0 ? .25 + .3 * heaving / heads : 0);
@@ -130,7 +139,7 @@ class HaulWindow : Overlay
         for (int i = 0; i < Haul.All.Count; i++)
         {
             var p = Haul.All[i]; var h = hands[p.Id];
-            double place = Water + 60 + Apart * i, was = h.X;
+            double place = First + Apart * i, was = h.X;
             h.X += Math.Max(-150 * dt, Math.Min(150 * dt, place - h.X)); // walks to its place
             bool there = Math.Abs(place - h.X) < 2;
             double lost = Haul.After - i * .07; bool envy = won && Haul.After > Giant.Known && p != lucky;
@@ -147,7 +156,7 @@ class HaulWindow : Overlay
     // ---- drawing ----
 
     static readonly Brush Ink = Palette.Brush("#7B4030"), White = Palette.Brush("#FFFFFF");
-    static readonly Brush Bank = Palette.Brush("#BFD58F"), Pool = Palette.Brush("#8FD0E8"), Deep = Palette.Brush("#6DB6D6"), Foam = Palette.Brush("#E3F5FB"), Dark = Palette.Brush("#553B6A86"),
+    static readonly Brush Foam = Palette.Brush("#E3F5FB"), Dark = Palette.Brush("#553B6A86"),
         Bar = Palette.Brush("#FFF3D6"), Good = Palette.Brush("#7DBB62"), Red = Palette.Brush("#E9604F"), Gold = Palette.Brush("#FFD35C");
     static readonly Pen Edge = Palette.Pen(Ink, 2.4), Fine = Palette.Pen(Ink, 1.6);
     static readonly Pen RopeOut = Palette.Pen(Ink, 7.4), RopeIn = Palette.Pen(Palette.Brush("#E8C48A"), 4.2);
@@ -174,10 +183,9 @@ class HaulWindow : Overlay
         var fish = Giant.Fish(Haul.Round); int call = Haul.Calling;
         bool won = Haul.Now == Haul.Stage.Won, lost = Haul.Now == Haul.Stage.Lost, pull = Haul.Now == Haul.Stage.Pull;
         double done = won ? 1 : Haul.Done, after = won || lost ? since - Haul.Ended : 0;
-        dc.PushTransform(new TranslateTransform(aside, 0));
+        dc.PushTransform(turned ? new MatrixTransform(-1, 0, 0, 1, wide - aside, 0) : new MatrixTransform(1, 0, 0, 1, aside, 0));
 
-        dc.DrawEllipse(Bank, Edge, new Point(150, Floor), 142, 24); dc.DrawEllipse(Pool, Fine, new Point(150, Floor - 2), 126, 17);
-        dc.DrawEllipse(Deep, null, new Point(150, Floor + 2), 92, 9);
+        dc.PushTransform(new MatrixTransform(-1, 0, 0, 1, First, Floor)); Pond.Wide(dc, Grown, Haul.Since); dc.Pop();
         bool given = won && after > Giant.Known + .4; // then it is in front of them
         Point end = given ? new Point(200, Floor - 2) : Fish(dc, fish, done, after, won, lost, pull, call >= 0);
         Rope(dc, end, won || lost);
@@ -206,7 +214,7 @@ class HaulWindow : Overlay
             x += (h.X - slip + h.Rig.HeadX * .7 - x) * soft; y += (h.Rig.HeadTop + 16 - y) * soft - 90 * Math.Sin(k * Math.PI); size = 1 - .15 * soft; angle += 360 * soft;
         }
         // what is still under water is only a shadow
-        dc.DrawEllipse(Dark, null, new Point(x, Floor), 84 * Math.Min(1, .35 + .65 * Math.Max(0, (Haul.Since + Giant.Gather) / Giant.Gather)), 9);
+        dc.DrawEllipse(Dark, null, new Point(x, Floor), 84 * Grown * Math.Min(1, .35 + .65 * Math.Max(0, (Haul.Since + Giant.Gather) / Giant.Gather)), 9);
         dc.PushClip(new RectangleGeometry(new Rect(-20, -40, wide + 40, line + 40)));
         dc.PushTransform(new TranslateTransform(x, line - 34 + y)); dc.PushTransform(new RotateTransform(angle));
         dc.PushTransform(new ScaleTransform(size, size)); GiantArt.Draw(dc, fish.Shape, t, won ? 0 : wild); dc.Pop();
@@ -218,7 +226,7 @@ class HaulWindow : Overlay
             for (int i = 0; i < 9; i++) { double k = i / 8.0 * 2 - 1; dc.DrawEllipse(Foam, null, new Point(x + k * w, line + 2 + 2 * Math.Sin(t * 7 + i * 1.9)), 11, 4.5); }
             if (pull) for (int i = 0; i < 6; i++) { double q = (t * (1 + .5 * wild) + i / 6.0) % 1, a = -2.4 + i * .36; dc.DrawEllipse(Faded(0xC9EAF6, (1 - q) * wild), null, new Point(x + w * .7 * Math.Cos(a) * (1 + q), line - 6 + 52 * Math.Sin(a) * q + 60 * q * q), 3.6, 4.4); }
         }
-        if (Haul.Now == Haul.Stage.Gather) for (int i = 0; i < 7; i++) { double q = (t * .7 + i * .37) % 1; dc.DrawEllipse(Faded(0xE3F5FB, .6 - .6 * q), Palette.Pen(Faded(0xFFFFFF, 1 - q), 2), new Point(96 + i * 17 + 5 * Math.Sin(i * 4), Floor - 4 - 34 * q), 3 + 6 * q, 3 + 6 * q); } // it bubbles
+        if (Haul.Now == Haul.Stage.Gather && t > 1) for (int i = 0; i < 7; i++) { double q = (t * .7 + i * .37) % 1; dc.DrawEllipse(Faded(0xE3F5FB, .6 - .6 * q), Palette.Pen(Faded(0xFFFFFF, 1 - q), 2), new Point(96 + i * 17 + 5 * Math.Sin(i * 4), Floor - 4 - 34 * q), 3 + 6 * q, 3 + 6 * q); } // it bubbles
         if (Haul.Now == Haul.Stage.Gather || lost && after > .5) return new Point(x + 60, line + 4);
         var m = new Matrix(); m.Rotate(angle); m.Translate(x, line - 34 + y); var tie = m.Transform(GiantArt.Mouth);
         return new Point(tie.X, Math.Min(tie.Y, line + 2));
@@ -332,7 +340,7 @@ class HaulWindow : Overlay
             : new[] { lazy == null ? "Kéo đều tay nha!" : lazy + " ơi, kéo coi!", lazy == null ? "Hai ba, kéo!" : lazy + " đâu rồi???", strong == null ? "Tui kéo muốn gãy lưng!" : strong + " kéo khoẻ dữ!", "Nó kéo tụi mình xuống nước kìa!", "Đừng ai buông tay!" };
         var hand = hands[all[who].Id];
         var f = Toys.BubbleText(lines[Giant.Dice(Haul.Round, 200 + turn, lines.Length)]);
-        double x = aside + hand.X - slip + hand.Rig.HeadX, half = (f.Width + 24) / 2 / z, shift = Math.Max(from + half - x, Math.Min(to - half - x, 0));
+        double x = Across(aside + hand.X - slip + hand.Rig.HeadX), half = (f.Width + 24) / 2 / z, shift = Math.Max(from + half - x, Math.Min(to - half - x, 0));
         dc.PushTransform(new TranslateTransform(x, Math.Max((f.Height + 18) / z, Floor + hand.Rig.HeadTop + 6)));
         dc.PushTransform(new ScaleTransform(1 / z, 1 / z)); Toys.DrawBubble(dc, f, shift * z); dc.Pop(); dc.Pop();
     }

@@ -103,6 +103,22 @@ public static class Pond
         if (left) dc.Pop();
     }
 
+    // The same pond, wide enough for a giant when k is 1. Seen from the feet of the cat, whose side of it stays where it is.
+    public static void Wide(DrawingContext dc, double k, double t)
+    {
+        const double Near = 172;
+        double wide = 1 + .95 * k, high = 1 + .15 * k, down = 7 * k - Floor * high;
+        Func<double, double> at = x => Near - CatX + (x - Near) * wide;
+        Func<Geometry, Geometry> grown = g => { g = g.Clone(); g.Transform = new MatrixTransform(wide, 0, 0, high, at(0), down); return g; }; // the lines stay as thick as they are
+        dc.DrawGeometry(Bank, Edge, grown(Shore));
+        dc.PushTransform(new TranslateTransform(at(311) - 311, 192 * high + down - 192)); dc.PushTransform(new RotateTransform(1.6 * Math.Sin(t * 1.1), 311, 192));
+        dc.DrawGeometry(null, Palette.Pen(Reed, 2.2), Stem); dc.DrawGeometry(Reed, Fine, Cattail);
+        dc.Pop(); dc.Pop();
+        var pool = grown(Pool); dc.DrawGeometry(Water, Fine, pool);
+        dc.PushClip(pool); dc.DrawEllipse(Deep, null, new Point(at(252), 211 * high + down), 46 * wide, 8 * high); dc.Pop();
+        dc.PushTransform(new TranslateTransform(at(291) - 291, 199 * high + down - 199)); dc.DrawGeometry(Leaf, Fine, Pad); dc.Pop();
+    }
+
     static readonly Brush Wood = Palette.Brush("#D9A05B"), Cork = Palette.Brush("#F0C894");
     static readonly Pen Taut = Palette.Pen(Palette.Brush("#8C776B"), 1.3);
 

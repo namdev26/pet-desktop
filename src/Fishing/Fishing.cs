@@ -130,6 +130,11 @@ static class Fishing
     // of the pond, on the ground
     public static Point Middle { get { Place(); return new Point(x + Pond.W * Brain.Size / 2, y + Pond.Floor * Brain.Size); } }
 
+    // where my cat sits at it
+    static double SeatX { get { return (Left ? Pond.W - Pond.CatX : Pond.CatX) * Brain.Size; } }
+    public static Point Seat { get { Place(); return new Point(x + SeatX, y + Pond.Floor * Brain.Size); } }
+    public static void SitAt(Point seat) { MoveTo(seat.X - SeatX, seat.Y - Pond.Floor * Brain.Size); }
+
     public static void Menu()
     {
         var m = new F.ContextMenuStrip();
