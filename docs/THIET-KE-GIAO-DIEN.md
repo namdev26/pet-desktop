@@ -54,3 +54,10 @@ Cửa sổ hẹp hơn 700: menu xuống đáy, một cột, nút bàn chân mở
 - 30 con mèo, 10 bạn: chỉ con dưới chuột và vài con mỗi lượt được vẽ lại.
 - Bấm nút lúc trang vừa vẽ lại: chỉ vẽ lại khi có gì khác.
 - Bản cũ của bạn bè: không đổi luật Firebase, không thêm trường.
+
+## Mây mưa cho cả nhóm (31/12/2026)
+
+- Ai đang online thì có mây cùng giây, trên đầu cùng một con trước (`Weather.Start`, `Weather.Lot`, tính từ giờ server, không ai phải báo ai). Cứ 2 tiếng một lần. Sau con đầu tiên mây đuổi theo mèo trên từng màn hình, nên không giống nhau từng bước.
+- Bấm "Mây mưa": gửi cho bạn bè đang online tin `pet` có chữ `m <giây> <mèo của ai>`. Ba phút một lần cho cả nhóm, trong lúc đó bấm thì chỉ máy mình thấy.
+- Đang họp, toàn màn hình, giấu mèo hay có cá khổng lồ thì máy đó không có mây.
+- Mèo đang câu cũng bị mưa, nhưng ngồi yên câu tiếp. Mèo của mình ở hồ là một cửa sổ riêng, nên có một `Brain` đứng thay (`Weather.Cats`).

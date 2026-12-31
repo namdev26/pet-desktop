@@ -42,7 +42,7 @@ class Tools
         Toy(grid, Kind.Fish, "Cá", new Picture(Kind.Fish, 52, 30), Program.DropFish);
         Toy(grid, Kind.Ball, "Cuộn len", new Picture(Kind.Ball, 52, 32), () => Program.Toggle(Kind.Ball));
         Toy(grid, Kind.Box, "Thùng giấy", new Picture(Kind.Box, 52, 32), () => Program.Toggle(Kind.Box));
-        var rain = Toy(grid, null, "Mây mưa", new Icon("cloud", 36), () => Weather.Call()); rain.ToolTip = "Một đám mây bay tới, tìm mèo mà trút";
+        var rain = Toy(grid, null, "Mây mưa", new Icon("cloud", 36), () => Weather.Call()); rain.ToolTip = "Một đám mây bay tới, tìm mèo mà trút. Bạn bè đang online cũng thấy";
         out_.Children.Add(grid); Add(out_, new Thickness(12, 10, 12, 12));
 
         var plan = new StackPanel(); var top = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 4) };

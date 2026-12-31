@@ -325,6 +325,7 @@ static class Guests
             })));
             return;
         }
+        if (l.Kind == "pet" && l.Text != null && l.Text.StartsWith(Weather.Sign)) { if (Weather.Hear(l.Text) && guest != null) guest.Window.Mind.Tell(f.Name + " gọi mưa nè!", 4); return; }
         string says = l.Kind == "pet" ? " vuốt nè~" : l.Kind == "fish" ? " cho cá nè!" : " chọc nè!";
         if (l.Kind == "poke") News.Add(l.From, f.Name, "chọc bạn", l.At);
         if (l.Kind == "pet")

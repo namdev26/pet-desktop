@@ -4,7 +4,7 @@ using System.Linq;
 using System.Windows;
 
 // A small rain cloud with a mind of its own: it rains on one cat, runs after it or pops up over it when it is far off, and gets white and tired when it is empty.
-// A cat in a raincoat likes that, and wears what is left of the cloud as a hat. Nothing in here draws.
+// A cat in a raincoat likes that, and wears what is left of the cloud as a hat. One at its pond stays where it is and fishes on. Nothing in here draws.
 public enum Face { Asleep, Glad, Hunting, Tired, Calm }
 
 public class Storm
@@ -42,8 +42,11 @@ public class Storm
     string One(params string[] of) { return of[rnd.Next(of.Length)]; }
     void To(Act a) { act = a; since = over = 0; said = false; }
 
-    // Can be rained on: has nothing else to do.
-    public static bool Fits(Brain c) { return c.Free && c.Wear == Prop.None && c.Hold == null && !c.Leaving && c.Mood != Mood.Box && c.Mood != Mood.Eat; }
+    // Can be rained on: has nothing else to do, or sits at its pond.
+    public static bool Fits(Brain c) { return c.Free && !c.Leaving && (Fishes(c) ? c.Mood == Mood.Sit || c.Mood == Mood.Happy : c.Wear == Prop.None && c.Hold == null && c.Mood != Mood.Box && c.Mood != Mood.Eat); }
+    static bool Fishes(Brain c) { return c.Wear == Prop.Rod; }
+    static void Say(Brain c, string words) { if (Fishes(c)) c.Tell(words, 3.5); else c.Notice(words); } // who fishes does not get up for it
+    public Func<IList<Brain>, Brain> Choose; // who is next. Null: any of them
     static bool Dressed(Brain c) { return c.Clothes == Outfit.Rain; }
 
     public Func<Point, double> Top = p => double.MinValue; // the upper edge of the screen this point is on
@@ -63,7 +66,7 @@ public class Storm
             case Act.Come:
                 big = Full; goX = cat.X; pace = 190 * S;
                 if (!said && since > 1.2 && Above(cat)) { said = true; since = 1.2; Drops.Add(new Drop { X = cat.X, Y = Y + 24 * Size * S, V = 200 * S, Fat = true, Strong = 1 }); }
-                if (said && since > 1.75) { if (!Dressed(cat)) cat.Notice("Ủa?"); To(Act.Chase); }
+                if (said && since > 1.75) { if (!Dressed(cat)) Say(cat, "Ủa?"); To(Act.Chase); }
                 else if (since > 2.5 && !said) To(Act.Chase); // that one does not wait for it
                 break;
             case Act.Chase:
@@ -71,7 +74,7 @@ public class Storm
                 if (T > 35) rounds = 0;
                 if (rounds <= 0)
                 {
-                    star = cats.FirstOrDefault(c => Dressed(c) && Suits(c) && !c.Dog);
+                    star = cats.FirstOrDefault(c => Dressed(c) && Suits(c) && !c.Dog && !Fishes(c));
                     if (star == null || T > 60) { star = null; To(Act.Dry); break; }
                     cat = star; Face = Face.Tired;
                 }
@@ -85,14 +88,15 @@ public class Storm
                 over += dt;
                 if (over < patience) break;
                 over = 0; patience = Rand(.35, .8);
-                if (Dressed(cat) && !cat.Dog) { star = cat; star.Stay(Mood.Happy, 4.2, One("Mặc sẵn từ sáng nha!", "Ướt hông mấy bạn?", "La la la~", "Áo này đầu tư đúng lúc ghê")); To(Act.Show); }
+                if (Fishes(cat)) { cat.Tell(Dressed(cat) ? "Mặc sẵn áo mưa, câu tiếp!" : One("Mưa rồi, cá càng cắn!", "Ướt cũng ngồi, sắp dính rồi", "Mây ơi, né cái phao ra", "Câu dưới mưa mới chill", "Cảm ơn nha, hồ đang cạn"), 3.8); To(Act.Bathe); }
+                else if (Dressed(cat) && !cat.Dog) { star = cat; star.Stay(Mood.Happy, 4.2, One("Mặc sẵn từ sáng nha!", "Ướt hông mấy bạn?", "La la la~", "Áo này đầu tư đúng lúc ghê")); To(Act.Show); }
                 else if (cat.Dog) { cat.Stay(Mood.Happy, 3.4, One("Mát quá trời!", "Tắm mưa nè!", "Nữa đi mây ơi!")); To(Act.Bathe); }
                 else
                 {
                     if (!cat.Dodge(w, One("Mưa! Mưa!!", "Ướt lông tui rồi!", "Ê ê ê!", "Nó đuổi theo kìa!!", "Sao trúng tui hoài vậy?", "Mới tắm hôm qua mà!"))) break;
                     rounds--; lost = -Rand(.25, .55);
                     var lucky = Next(cats.Where(c => c != cat && Math.Abs(c.X - X) < 1500 * S).ToList(), true);
-                    if (lucky != null && rnd.NextDouble() < .6) { lucky.Notice(One("Hên ghê, né tui ra", "Haha ướt nhẹp", "Ai biểu ra đường hông coi thời tiết")); cat = lucky; } // laughed too soon
+                    if (lucky != null && rnd.NextDouble() < .6) { Say(lucky, One("Hên ghê, né tui ra", "Haha ướt nhẹp", "Ai biểu ra đường hông coi thời tiết")); cat = lucky; } // laughed too soon
                     else if (lucky != null && rnd.NextDouble() < .4) cat = lucky;
                 }
                 break;
@@ -106,7 +110,7 @@ public class Storm
             case Act.Bathe:
                 goX = cat.X; Face = Face.Glad;
                 if (since < 3.4) break;
-                if (!said) { said = true; raining = false; if (Fits(cat)) { cat.Stay(Mood.Sit, 1.2, null); cat.Shaking = .9; } } // it waits, and gets the water back
+                if (!said) { said = true; raining = false; if (Fits(cat) && !Fishes(cat)) { cat.Stay(Mood.Sit, 1.2, null); cat.Shaking = .9; } } // it waits, and gets the water back
                 if (since > 4.5) { rounds--; cat = Next(cats.Where(c => c != cat).ToList(), true) ?? cat; To(Act.Chase); }
                 break;
             case Act.Show:
@@ -150,7 +154,7 @@ public class Storm
     Brain Next(IList<Brain> cats, bool near)
     {
         var fit = cats.Where(c => Suits(c) && !(near && Math.Abs(c.Y - Ground) > 400)).ToList();
-        return fit.Count == 0 ? null : fit[rnd.Next(fit.Count)];
+        return fit.Count == 0 ? null : Choose != null ? Choose(fit) : fit[rnd.Next(fit.Count)];
     }
 
     void Move(double dt, World w, double goX, double goY, double pace, double along)
@@ -204,7 +208,8 @@ public class Storm
         Rings.Add(new Ring { X = Anchor, R = 60 }); Rings.Add(new Ring { X = Anchor, R = 35 });
         foreach (var c in cats.Where(c => c != star && Fits(c) && Math.Abs(c.Y - Ground) < 5 && Math.Abs(c.X - Anchor) < 330 * s).ToList())
         {
-            if (Dressed(c)) c.Stay(Mood.Happy, 2.5, null);
+            if (Fishes(c)) c.Tell(One("ÁÁÁ!", "Ê, cá chạy hết!", "Ai chơi vậy!!"), 2.6);
+            else if (Dressed(c)) c.Stay(Mood.Happy, 2.5, null);
             else if (c.Dog) { c.Stay(Mood.Sit, 1.4, "Thêm phát nữa!"); c.Shaking = .9; }
             else c.Stay(Mood.Groom, 2.6, One("ÁÁÁ!", "Xí.", "Ai chơi vậy!!"));
         }

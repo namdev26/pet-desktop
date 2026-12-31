@@ -93,6 +93,21 @@ static class Test
         }
         Console.WriteLine("Rain: {0} hats out of 60, at most {1} drops, {2:0} s at the longest, pops up {3:0.0} times", hats, most, longest, pops / 120.0);
         Check(hats > 40 && pops > 100 && dodged > 1000 && most < 260, "the raincoat gets its hat, the others run"); Brain.Cats.Clear();
+        // at the pond: gets wet, says something, and stays where it is
+        Brain.Size = .3;
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var w = new World { Floors = new[] { new Ledge(0, 1920, 1032) } }; var rnd = new Random(seed); int said = 0; double t = 0, wet = 0; var picked = new List<Brain>();
+            var fisher = new Brain(300 + 30 * seed, seed % 2 == 0 ? 1032 : 700, rnd) { Wear = Prop.Rod, Hold = Mood.Sit, Clothes = seed % 4 == 1 ? Outfit.Rain : Outfit.None }; fisher.Set(Mood.Sit, 1); // the pond may hang anywhere on the screen
+            var other = new Brain(900, 1000, new Random(seed + 7)); var both = new List<Brain> { fisher }; if (seed % 3 == 0) { both.Add(other); Brain.Cats.Add(other); for (int i = 0; i < 400; i++) other.Update(.016, w, new Point()); }
+            Check(Storm.Fits(fisher), "who fishes can be rained on"); double x = fisher.X, y = fisher.Y;
+            var s = new Storm(fisher, w, rnd) { Choose = some => { picked.Add(some[0]); return some[0]; } };
+            while (s.Step(.016, w, both)) { t += .016; if (seed % 3 == 0) other.Update(.016, w, new Point()); if (fisher.WordsLeft > 0) { said++; fisher.WordsLeft = 0; } if (s.Drops.Any(d => Math.Abs(d.X - x) < 40 * Brain.Size)) wet += .016; Check(t < 90, "it comes to an end at the pond, " + seed); }
+            Check(said > 0 && wet > 2 && fisher.X == x && fisher.Y == y && fisher.Mood == Mood.Sit && fisher.Wear == Prop.Rod && fisher.Free, "it got wet and fishes on: " + seed + ", " + said + ", " + wet); Check(!s.Hatted || seed % 3 == 0, "no hat at the pond"); Brain.Cats.Clear();
+        }
+        // the same for everybody
+        var ids = new[] { "a1", "b2", "c3", "d4" }; Check(Enumerable.Range(0, 50).All(i => Weather.Lot(i, ids) == Weather.Lot(i, ids.Reverse())) && Enumerable.Range(0, 60).Select(i => Weather.Lot(i, ids)).Distinct().Count() == 4 && Weather.Lot(1, new string[0]) == null, "one cat for all screens, and everybody gets a turn");
+        var rains = Enumerable.Range(0, 500).Select(i => Weather.Start(240000 + i)).ToArray(); Check(rains.Skip(1).Zip(rains, (b, a) => b - a).All(d => d >= 1800 && d <= 12600), "two of them are never close together");
         // shaking itself dry it stays whole
         foreach (var coat in Art.Coats.Concat(new[] { Art.Dog })) for (int i = 0; i < 28; i++)
         {
