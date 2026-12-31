@@ -24,7 +24,7 @@ class Chase
     {
         round = Haul.Round; zoom = HaulWindow.Zoom;
         var lucky = Haul.Lucky;
-        foreach (var p in new[] { lucky }.Concat(Haul.All.Where(p => p != lucky && (p.Up || Giant.Score(p) > 0))))
+        foreach (var p in new[] { lucky }.Concat(Haul.All.Where(p => p != lucky && Giant.Score(p) > 0)))
         {
             int i = all.Count;
             all.Add(new Runner { Who = p, Place = i, From = scene.Feet(p.Id), X = scene.Feet(p.Id).X, Part = (Part)((Giant.Dice(round, 40, 3) + i) % 3), Late = i == 0 ? 0 : .3 + .17 * i,

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// What one of us does in a round. Everybody sends this to their friends and adds it all up for themselves.
+// What one of us does in a round. Everybody sends this to their friends.
 public class Pull
 {
     public string Id;
@@ -10,14 +10,16 @@ public class Pull
     public int Effort; // seconds at work so far
     public int Heaves; // a bit for every "HÒ DÔ" they were in time for
     public bool Active; // at it right now
-    public bool Awake; // was at the desk when it began, the fish is as heavy as there are of those
-    public bool Joined; // pressed the button for it. Older versions pull without being asked
-    public bool Helper; // is not fishing and came to help: half the luck
-    public bool Up { get { return Awake || Joined; } }
+    public bool Awake; // was in it when it began, the fish is as heavy as there are of those
+    public bool Offers; // is fishing, so it can bite there
+    public bool Host; // it did: this one pulls it out of the own pond, and decides who gets it
+    public bool Joined; // pressed the button to help there
+    public int King, Ago; // who got the last one that it knows of, see Giant.Hash, and how many before this one that was. 0 ago: this one, only the host says that
+    public bool In { get { return Host || Joined; } }
 }
 
-// The rules of the giant fish that all friends pull out together. Nobody is in charge: when it comes and how it goes follows from the clock
-// and from what everybody did, so every computer gets the same result without asking.
+// The rules of the giant fish. When it comes follows from the clock, so nobody has to be asked. It bites at one who is fishing, and that
+// computer decides how it ends: when every computer added it up for itself, two of them could end up with two different winners.
 public static class Giant
 {
     public const double Gather = 20, Length = 60, Tally = 2.5; // seconds: they line up, they pull, the last news come in
@@ -57,12 +59,29 @@ public static class Giant
     public static double Weight(long round) { var f = Fish(round); return Math.Round(f.Least + (f.Most - f.Least) * Math.Pow(Dice(round, 2, 1000) / 1000.0, 1.6)); }
 
     public static int Heads(IEnumerable<Pull> all) { return all.Count(p => p.Awake); }
-    public static int Up(IEnumerable<Pull> all) { return all.Count(p => p.Up); }
-    // Who is on the rope: those who joined, and of the older versions, which join by themselves, only those who are fishing. Helpers at the end.
+    // The host first, then who helps. Older versions pull without being asked, those count only while they are fishing.
     public static List<Pull> Everybody(IEnumerable<Pull> told, IEnumerable<Friend> anglers)
     {
-        return told.Where(p => p.Joined || anglers.Any(f => f.Id == p.Id)).OrderBy(p => p.Helper).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+        return told.Where(p => p.In || !p.Offers && anglers.Any(f => f.Id == p.Id)).OrderBy(p => !p.Host).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
     }
+    public const double Offer = -15, Choose = -12, Settled = -4; // seconds: who fishes has said so, one of them is it, and that is not changed any more
+    // One of these, the same on every computer that knows of the same ones.
+    public static Pull First(long round, IEnumerable<Pull> some) { return some.OrderBy(p => Dice(round, 2000 + Hash(p.Id), 1 << 20)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault(); }
+
+    // A name in 20 bits, never 0.
+    public static int Hash(string id) { uint h = 2166136261; foreach (char c in id ?? "") h = (h ^ c) * 16777619; return id == null ? 0 : (int)(h % 1048575) + 1; }
+    public static long SlotOf(long round) { return round / Slot; }
+    public const int Longest = 63; // so many rounds ago can be told
+    // All of that goes behind the comma of the seconds: the rules of the server allow no field more, and older versions cut it off.
+    public static double Mark(Pull p) { return ((p.Host ? 3 : p.Joined ? 2 : 1) + ((long)p.King << 3) + ((long)p.Ago << 23) + 1) / 2147483648.0; }
+    public static void Read(Pull p, double part)
+    {
+        if (part <= 0) return;
+        double x = part * 2147483648.0; long code = (long)Math.Round(x) - 1; int kind = (int)(code & 7);
+        if (Math.Abs(x - code - 1) > .01 || kind == 7) { p.Joined = true; return; } // .25 or .125, from the evening of 30/12/2026
+        p.Offers = kind == 1; p.Joined = kind == 2; p.Host = kind == 3; p.King = (int)(code >> 3 & 0xFFFFF); p.Ago = (int)(code >> 23 & 63);
+    }
+
     // Everybody at work two thirds of the time is enough, and so is less with good "HÒ DÔ"s.
     public static double Need(int heads) { return 45.0 * Math.Max(1, heads); }
     static int Count(int bits) { int n = 0; for (int k = 0; k < Calls; k++) n += bits >> k & 1; return n; }
@@ -75,18 +94,17 @@ public static class Giant
         for (int k = 0; k < Calls; k++) { int n = all.Count(p => (p.Heaves >> k & 1) == 1); sum += 3 * n * (1 + Math.Min(1.0, n / (double)heads)); }
         return sum;
     }
-    // Too heavy for one alone.
-    public static double Done(ICollection<Pull> all) { return Math.Min(Hopeful(all).Count > 1 ? 1 : .85, Total(all) / Need(Heads(all))); }
+    public static double Done(ICollection<Pull> all) { return Math.Min(1, Total(all) / Need(Heads(all))); }
     public static Pull Best(IEnumerable<Pull> all) { return all.Where(p => Score(p) > 0).OrderByDescending(Score).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault(); }
 
     // Those who pulled draw lots, one of them gets everything.
     public static List<Pull> Hopeful(IEnumerable<Pull> all) { return all.Where(p => Score(p) > 0).OrderBy(p => p.Id, StringComparer.Ordinal).ToList(); }
-    // A helper who is drawn has to be lucky once more, or it is drawn again: that makes half the chance. Without helpers it is the first draw, as in older versions.
-    public static Pull Lucky(long round, IEnumerable<Pull> all)
+    // Only the host asks this. A helper who is drawn has to be lucky once more, or it is drawn again: that makes half the chance.
+    public static Pull Draw(long round, IEnumerable<Pull> all)
     {
         var some = Hopeful(all); if (some.Count == 0) return null;
         var p = some[Dice(round, 5, some.Count)];
-        for (int k = 0; k < 40 && p.Helper && Dice(round, 1000 + k, 2) == 0; k++) p = some[Dice(round, 1100 + k, some.Count)];
+        for (int k = 0; k < 40 && !p.Host && Dice(round, 1000 + k, 2) == 0; k++) p = some[Dice(round, 1100 + k, some.Count)];
         return p;
     }
     // Where the arrow is while they draw: k from 0 to 1, round and round, slower and slower, and at the end on the lucky one.

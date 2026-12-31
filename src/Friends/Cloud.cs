@@ -229,7 +229,6 @@ public partial class Cloud
     // ---- pulling together ----
 
     Pull latest; int pulling; // what is still to be sent, and whether that is under way
-    const double Joined = .25, Helps = .125; // on top of the seconds: joined, and joined without fishing. The rules allow no field more, and older versions cut it off
     volatile bool unknown; // the server has the rules from before there were giants
     long pulledAt, stamped; // when mine was sent, by the clock here, and the time the server gave to it
 
@@ -243,7 +242,7 @@ public partial class Cloud
         {
             Interlocked.Exchange(ref pulling, 0);
             Pull now; lock (gate) now = latest;
-            var m = new Dictionary<string, object> { { "r", now.Round }, { "e", now.Effort + (now.Helper ? Helps : Joined) }, { "h", now.Heaves }, { "a", now.Active }, { "w", now.Awake }, { "t", Stamp } };
+            var m = new Dictionary<string, object> { { "r", now.Round }, { "e", now.Effort + Giant.Mark(now) }, { "h", now.Heaves }, { "a", now.Active }, { "w", now.Awake }, { "t", Stamp } };
             Interlocked.Exchange(ref pulledAt, Here);
             var all = new[] { id }.Concat(Close()).ToArray();
             try { Request("PATCH", "feed", all.ToDictionary(f => f + "/pull/" + id, f => (object)m)); }
@@ -254,14 +253,18 @@ public partial class Cloud
         });
     }
 
-    // The last ones that friends and I took part in.
-    public long[] Rounds() { lock (gate) return Children(feed, "pull").Where(p => p.Key == id || trusted.Contains(p.Key)).Select(p => p.Value as Dictionary<string, object>).Where(d => d != null).Select(d => Num(d, "r")).Distinct().ToArray(); }
     // What friends did in this round, and what I did as far as the server knows.
-    public List<Pull> Pulls(long round)
+    public List<Pull> Pulls(long round) { return Pulls().Where(p => p.Round == round).ToList(); }
+    // The last one of everybody.
+    public List<Pull> Pulls()
     {
         lock (gate)
-            return Children(feed, "pull").Where(p => p.Key == id || trusted.Contains(p.Key)).Select(p => new { p.Key, Data = p.Value as Dictionary<string, object> }).Where(p => p.Data != null && Num(p.Data, "r") == round)
-                .Select(p => new Pull { Id = p.Key, Round = round, Effort = (int)Num(p.Data, "e"), Joined = Part(p.Data, "e") > 0, Helper = Part(p.Data, "e") == Helps, Heaves = (int)Num(p.Data, "h"), Active = Is(p.Data, "a"), Awake = Is(p.Data, "w") }).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+            return Children(feed, "pull").Where(p => p.Key == id || trusted.Contains(p.Key)).Select(p => new { p.Key, Data = p.Value as Dictionary<string, object> }).Where(p => p.Data != null).Select(p =>
+            {
+                var o = new Pull { Id = p.Key, Round = Num(p.Data, "r"), Effort = (int)Num(p.Data, "e"), Heaves = (int)Num(p.Data, "h"), Active = Is(p.Data, "a"), Awake = Is(p.Data, "w") };
+                Giant.Read(o, Part(p.Data, "e"));
+                return o;
+            }).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
     }
     static double Part(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && (v is decimal || v is double) ? Convert.ToDouble(v) % 1 : 0; } // what is behind the comma
     static bool Is(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v is bool && (bool)v; }

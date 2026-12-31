@@ -78,16 +78,16 @@ Phải dán lại `firebase-rules.json` lên Firebase trước khi phát hành, 
 
 Cứ 5-10 phút có một con cá to lên ở hồ của mọi người cùng lúc (các bản chiều 30/12 là 2,5-5 phút, dày quá nên giãn lại; vẫn gặp nhau ở đúng những con này). Mèo cả nhóm nối đuôi nhau kéo một sợi dây, mọi máy thấy y như nhau. Không cần bấm gì, nhưng bấm phải vào mèo bạn vẫn nhắn được như thường (cả lúc chạy giành cá), và nắm kéo được cả cụm sang chỗ khác. Hồ câu dời theo tới đó.
 
-- Không ai bị ép: cá sủi bọt 20 giây rồi kéo 1 phút, ai cũng thấy một nút bàn chân ở cuối dây. Bấm thì mèo chạy vào kéo, không bấm thì mèo cứ câu một mình hay làm gì tuỳ nó. Bấm trễ cũng được, tới khi còn 10 giây. Không ai vào sau 25 giây thì cá lặn. Phải có từ 2 người kéo mới lên được.
+- Cá cắn câu ở hồ của một người đang câu (mỗi lần một người, ai cũng có phần như nhau). Người đó là chủ hồ: sủi bọt vài giây rồi kéo 1 phút, một mình vẫn kéo lên được. Không ai bị ép: người khác thấy một nút bàn chân ở cuối dây, bấm thì mèo chạy vào ăn ké, không bấm thì mèo cứ câu ở hồ mình hay làm gì tuỳ nó. Bấm trễ cũng được, tới khi còn 10 giây. Không ai đang câu thì không có cá.
 - Ai vừa đụng phím hay chuột trong 2 giây thì mèo người đó đang kéo. Bốn lần "HÒ DÔ" mỗi vòng, càng nhiều người đang làm việc đúng lúc đó thì kéo càng khoẻ.
-- Kéo được thì quay số, một người trong những ai có kéo được hết: con cá vào sổ, kèm 1 con hiếm và 3 con ngon. Cá khổng lồ không tặng được.
+- Kéo được thì quay số giữa những ai có kéo, người vào ăn ké có cơ hội bằng một nửa chủ hồ: con cá vào sổ, kèm 1 con hiếm và 3 con ngon. Cá khổng lồ không tặng được.
 - Cảnh kéo không có tên mèo, dòng "HÒ DÔ", đồng hồ hay thanh tiến trình (nhìn rối), chỉ có mèo nói. Kéo được rồi mới hiện chữ báo ai được cá.
 - Người trúng đội cá chạy qua chạy lại ở cạnh dưới màn hình, đúng tốc độ mèo chạy bình thường, cả nhóm đuổi theo đòi chia, khóc, trêu, rồi quây lại ăn vạ. Khoảng 16 giây.
-- Hiện khi bật Bạn bè và có bạn đang online. Đang câu cá mà vào kéo thì quay số như thường, không câu mà vào phụ thì cơ hội bằng một nửa và đứng cuối hàng. Máy bản cũ tự vào, chỉ được tính nếu người đó đang câu. Cảnh kéo nằm cạnh hồ của mình, kéo thả đi được, lần sau vẫn ở chỗ đó. Mèo to bằng cỡ đã chỉnh trong app. Đang họp, đang giấu mèo, đang mở toàn màn hình thì không hiện.
+- Hiện khi bật Bạn bè. Cảnh kéo nằm ngay tại hồ của chủ hồ trên màn hình mỗi người, kéo thả đi được. Máy bản cũ tự vào, chỉ được tính nếu người đó đang câu. Mèo to bằng cỡ đã chỉnh trong app. Đang họp, đang giấu mèo, đang mở toàn màn hình thì không hiện.
 
-Không có máy nào làm chủ. Giờ cá lên, loại cá, ai trúng, đường chạy, lời mèo nói đều tính từ đồng hồ của server. Mỗi máy chỉ gửi "tôi kéo được bao nhiêu" vào ngăn `pull` của từng bạn, khoảng 1,5 giây một lần lúc đang kéo, rồi tự cộng. Mọi máy cộng cùng những số đó nên ra cùng kết quả.
+Máy của chủ hồ cộng sức kéo, quay số rồi báo ai được cá, các máy khác làm theo. Lúc đầu mỗi máy tự cộng, nhưng chỉ cần hai máy nhận khác nhau một chút là ra hai người trúng (gặp thật ngày 30/12). Giờ cá lên, loại cá, đường chạy, lời mèo nói vẫn tính từ đồng hồ của server. Ai đang câu thì trước 15 giây gửi "cá cắn ở đây cũng được", rồi mọi máy chọn cùng một người trong số đó. Mỗi máy gửi sức của mình vào ngăn `pull` của từng bạn, khoảng 1,5 giây một lần lúc đang kéo. Vai trò và "trùm hồ mới nhất mà tôi biết" nằm sau dấu phẩy của số giây (Giant.Mark), vì luật của server không cho thêm ô mới.
 
-Các cách đã cân nhắc: **mỗi máy tự cộng** (chọn: không cần ai làm chủ, ai rớt mạng cũng không hỏng vòng của người khác); một máy làm chủ (máy đó tắt là hỏng); một ngăn chung cho tất cả (người lạ cũng thấy và phá được).
+Các cách đã cân nhắc: **máy chủ hồ quyết** (chọn: ai cũng thấy cùng một kết quả; chủ hồ tắt máy giữa chừng thì con đó sẩy); mỗi máy tự cộng (đã dùng, bị lệch); một ngăn chung cho tất cả (người lạ cũng thấy và phá được).
 
 Phải dán lại `firebase-rules.json` trước khi phát hành. Chưa dán thì không có cá khổng lồ, các phần khác vẫn chạy.
 
@@ -95,10 +95,10 @@ Phải dán lại `firebase-rules.json` trước khi phát hành. Chưa dán th�
 
 Vì sao: cá to được rồi chỉ nằm trong sổ, cá hiếm và huyền thoại câu lên trông như nhau, không có hứng.
 
-- **Trùm hồ:** ai được cá to thì mèo đội vương miện, sau lưng có hào quang, tới khi có người khác được cá to. Cả nhóm lúc nào cũng chỉ có một trùm: máy nào lỡ lượt kéo (đang họp, toàn màn hình, chưa mở app) thì tự tính lại từ những gì mọi người đã gửi. Cá voi: đài phun nước, cầu vồng và một con cá voi con bơi quanh. Cá mập: vòng nước chảy quanh chân, hai con cá mập con đi tuần, mèo khác né ra. Bạch tuộc: tám cái tua sau lưng, bốn cái cầm đồ nghề văn phòng. Trong lúc đó dễ gặp cá hiếm gấp rưỡi.
+- **Trùm hồ:** ai được cá to thì mèo đội vương miện, sau lưng có hào quang, tới khi có người khác được cá to. Cả nhóm lúc nào cũng chỉ có một trùm: máy chủ hồ báo ai là trùm, và mỗi lượt sau ai cũng nhắc lại trùm mới nhất mình biết, nên máy nào lỡ (đang họp, toàn màn hình, chưa mở app) cũng biết theo. Cá voi: đài phun nước, cầu vồng và một con cá voi con bơi quanh. Cá mập: vòng nước chảy quanh chân, hai con cá mập con đi tuần, mèo khác né ra. Bạch tuộc: tám cái tua sau lưng, bốn cái cầm đồ nghề văn phòng. Trong lúc đó dễ gặp cá hiếm gấp rưỡi.
 - **Cá hiếm:** cột sáng dựng trên mặt hồ khi cắn câu, lên khỏi nước thì toé một vòng sáng, mỗi con một cảnh: deadline bốc cháy và rung, trăng rằm mang cả trời đêm, wifi phát sóng đầy vạch, cà phê sữa bốc khói với hạt cà phê và tim.
 - **Huyền thoại:** cá thứ Sáu có hoàng hôn, cá thưởng Tết có hoa mai hoa đào và đồng xu. Kèm pháo hoa trên hồ 7 giây rưỡi, mưa giấy màu hoặc bao lì xì, mèo chạy vòng quanh ăn mừng.
 - Khung cá hiếm trong sổ có vệt sáng chạy quanh, chỉ chạy khi đang mở trang.
-- Không có tiếng, chuột bấm xuyên qua, không gửi thêm gì lên server: người thắng tính được từ chính lượt kéo.
+- Không có tiếng, chuột bấm xuyên qua, không gửi thêm gì ngoài những gì lượt kéo đã gửi.
 
 Các cách đã cân nhắc: **oai ngay một lúc** (chọn: vui ngay lúc trúng, cả phòng thấy); để dành đổi đồ độc (có cái để cày nhưng lúc trúng vẫn nhạt).

@@ -27,7 +27,7 @@ static class Fishing
             var p = l.Trim().Split(' '); double a, b;
             if (p[0] == "on") On = p.Length > 1 && p[1] == "1";
             long r; if (p[0] == "giant" && p.Length == 2 && long.TryParse(p[1], out r)) Haul.Paid = r;
-            if (p[0] == "king" && p.Length == 3 && long.TryParse(p[1], out r)) Throne.Restore(r, p[2]);
+            int k; if (p[0] == "crown" && p.Length == 3 && long.TryParse(p[1], out r) && int.TryParse(p[2], out k)) Throne.Restore(r, k);
             if (p[0] == "left") Left = p.Length > 1 && p[1] == "1";
             if (p[0] == "at" && p.Length == 3 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { x = a; y = b; }
         }
@@ -50,7 +50,7 @@ static class Fishing
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
     public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
-    public static void MoveTo(double left, double top) { x = left; y = top; Save(); }
+    public static void MoveTo(double left, double top) { x = left; y = top; if (window != null) window.Put(x, y); Save(); }
 
     // It is at the pond right now.
     public static bool Busy { get { return On && !Scenes.GoingHome && Program.Now > until; } }

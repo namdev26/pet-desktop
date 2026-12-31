@@ -49,14 +49,21 @@ static class Test
         var sleeper = new List<Pull> { new Pull { Id = "b", Effort = 50, Awake = true }, new Pull { Id = "a", Effort = 45, Awake = true }, new Pull { Id = "c" } };
         Check(Giant.Heads(sleeper) == 2 && Giant.Done(sleeper) == 1 && Giant.Best(sleeper).Id == "b", "one who is not at the desk makes it no heavier");
         sleeper.Reverse(); Check(Giant.Best(sleeper).Id == "b" && Giant.Best(new[] { new Pull { Id = "z" } }) == null, "the strongest is the same in every order");
-        var crew = Giant.Everybody(new[] { new Pull { Id = "a", Helper = true, Joined = true }, new Pull { Id = "z", Joined = true }, new Pull { Id = "o", Effort = 9, Awake = true }, new Pull { Id = "m", Effort = 9, Awake = true } }, new[] { new Friend { Id = "m" }, new Friend { Id = "q" } });
-        Check(string.Join("", crew.Select(p => p.Id)) == "mza", "who joined, who fishes with an older version, helpers at the end, and nobody who was not asked");
-        var three = new[] { new Pull { Id = "a", Effort = 9, Helper = true }, new Pull { Id = "b", Effort = 9 }, new Pull { Id = "c", Effort = 9 } }; var luck = new int[3];
-        for (long r = 0; r < 20000; r++) luck["abc".IndexOf(Giant.Lucky(r, three).Id)]++;
-        Check(Math.Abs(luck[0] - 4000) < 250 && Math.Abs(luck[1] - 8000) < 350, "a helper is half as lucky: " + string.Join(" ", luck));
-        Check(Giant.Lucky(3, new[] { three[0] }) == three[0], "but not when there is nobody else");
-        var wins = new int[3]; for (long r = 0; r < 3000; r++) { var p = Giant.Lucky(r, sleeper.Concat(new[] { new Pull { Id = "d", Effort = 2 } })); wins["abd".IndexOf(p.Id)]++; Check(p.Id[0] == "abd"[Giant.Dice(r, 5, 3)] && Giant.Arrow("abd".IndexOf(p.Id), 3, 1) == "abd".IndexOf(p.Id) && Giant.Arrow(2, 3, 0) == 0, "the arrow stops at the one who gets it"); }
-        Check(wins.All(w => w > 900) && Giant.Lucky(5, new[] { new Pull { Id = "z" } }) == null, "all who pulled are as lucky: " + string.Join(" ", wins));
+        var crew = Giant.Everybody(new[] { new Pull { Id = "a", Joined = true }, new Pull { Id = "z", Host = true }, new Pull { Id = "b", Offers = true }, new Pull { Id = "o", Effort = 9 }, new Pull { Id = "m", Effort = 9 } }, new[] { new Friend { Id = "m" }, new Friend { Id = "b" } });
+        Check(string.Join("", crew.Select(p => p.Id)) == "zam", "the host, who joined, who fishes with an older version, and nobody who was not asked");
+        var three = new[] { new Pull { Id = "a", Effort = 9 }, new Pull { Id = "b", Effort = 9, Host = true }, new Pull { Id = "c", Effort = 9 } }; var luck = new int[3];
+        for (long r = 0; r < 20000; r++) luck["abc".IndexOf(Giant.Draw(r, three).Id)]++;
+        Check(Math.Abs(luck[1] - 10000) < 400 && Math.Abs(luck[0] - 5000) < 300, "who helps is half as lucky as the host: " + string.Join(" ", luck));
+        Check(Giant.Draw(3, new[] { three[1] }) == three[1] && done(1, 45, 0) == 1, "one alone gets it out, and gets it");
+        var hosts = new int[3]; for (long r = 0; r < 3000; r++) hosts["abc".IndexOf(Giant.First(r, three).Id)]++;
+        Check(hosts.All(n => n > 850), "it bites at everybody as often: " + string.Join(" ", hosts));
+        foreach (int kind in new[] { 1, 2, 3 }) foreach (int who in new[] { 0, 1, Giant.Hash("somebody"), 1048575 }) foreach (int ago in new[] { 0, 1, 63 }) foreach (int work in new[] { 0, 1, 20, 21, 59 })
+        {
+            var p = new Pull { Offers = kind == 1, Joined = kind == 2, Host = kind == 3, King = who, Ago = ago }; double sent = work + Giant.Mark(p); var o = new Pull();
+            var json = new System.Web.Script.Serialization.JavaScriptSerializer(); Giant.Read(o, Convert.ToDouble(((System.Collections.Generic.Dictionary<string, object>)json.DeserializeObject("{\"e\":" + json.Serialize(sent) + "}"))["e"]) % 1); // as it goes to the server and back
+            Check(o.Offers == p.Offers && o.Joined == p.Joined && o.Host == p.Host && o.King == who && o.Ago == ago && Convert.ToInt64(sent) == work && sent <= 60, "what is behind the comma comes through, and older versions cut it off");
+        }
+        var old = new Pull(); Giant.Read(old, .25); var older = new Pull(); Giant.Read(older, .125); var oldest = new Pull(); Giant.Read(oldest, 0); Check(old.Joined && older.Joined && !oldest.In, "the marks of the last versions are understood");
         for (int k = 0; k < 100; k++) { int step = Giant.Arrow(4, 7, (k + 1) / 100.0) - Giant.Arrow(4, 7, k / 100.0); Check(step == 0 || step == 1 || step == -6, "the arrow skips nobody"); }
         var a = new Angler(new Random(1)); a.Haul(Giant.Fish(77), Giant.Weight(77), Giant.Share(77));
         Check(a.Book[Giant.Fish(77).Name].Count == 1 && Giant.Share(77).All(s => a.Stock(s.Key.Name) == s.Value), "it is in the book, the rest in the stock");

@@ -5,37 +5,34 @@ using System.Windows;
 using System.Windows.Media;
 
 // Who got the last giant is king of the pond until somebody else gets one: a crown, and what that giant brings along. There is only one.
-// Every computer knows the winner from what everybody has sent in the round, so nothing more is sent for this.
+// The host of the round says who it is, and everybody passes that on with the next ones, for those who were not there.
 static class Throne
 {
-    static string king; static Species fish; static long round; static double lookAt, shyAt; // round: the one it was won in
+    static int king; static Species fish; static long slot; static double hearAt, shyAt; // king: see Giant.Hash. slot: the round it was won in
     static ThroneWindow window, back; // before and behind the cat
     static readonly Random rnd = new Random();
 
-    // An earlier round than the one that is known changes nothing.
-    public static void Crown(long won, string id) { if (won <= round) return; Restore(won, id); Fishing.Keep(); }
-    public static void Restore(long won, string id) { round = won; king = id; fish = Giant.Fish(won); }
-    public static string Save { get { return king == null ? "" : "king " + round + " " + king + "\n"; } }
-    public static bool Mine { get { return king != null && king == Guests.Cloud.Id; } }
+    // An earlier one than the one that is known changes nothing. When two hosts had one at the same time, all take the same of them.
+    public static void Crown(long won, int who) { if (who == 0 || won < slot || won == slot && king != 0 && who >= king) return; Restore(won, who); Fishing.Keep(); }
+    public static void Restore(long won, int who) { slot = won; king = who; fish = Giant.Fish(Giant.Start(won)); }
+    public static string Save { get { return king == 0 ? "" : "crown " + slot + " " + king + "\n"; } }
+    public static bool Mine { get { return king != 0 && king == Giant.Hash(Guests.Cloud.Id); } }
+    public static void Announce(Pull p) { long ago = Giant.SlotOf(p.Round) - slot; if (king != 0 && ago > 0 && ago <= Giant.Longest) { p.King = king; p.Ago = (int)ago; } }
 
-    // In a call, behind a full screen or not started yet: this computer may have missed who got one. What they sent is still there.
-    static void Look()
+    static void Hear()
     {
-        if (Program.Now < lookAt || Haul.Round != 0 || !Guests.Online || !Guests.Cloud.Connected) return;
-        lookAt = Program.Now + 5;
-        foreach (long r in Guests.Cloud.Rounds().Where(r => r > round && Guests.Cloud.Now / 1000.0 > r + Giant.Length + Giant.Tally + Giant.Known).OrderByDescending(r => r))
-        {
-            var all = Giant.Everybody(Guests.Cloud.Pulls(r), Guests.Anglers);
-            if (Giant.Done(all) >= 1) { Crown(r, Giant.Lucky(r, all).Id); return; }
-        }
+        if (Program.Now < hearAt || !Guests.Online || !Guests.Cloud.Connected) return;
+        hearAt = Program.Now + 2;
+        foreach (var p in Guests.Cloud.Pulls().Where(p => p.King != 0))
+            if (p.Ago > 0 || p.Host && p.Round != Haul.Round && Guests.Cloud.Now / 1000.0 > p.Round + Giant.Length + Giant.Tally + Giant.Known) Crown(Giant.SlotOf(p.Round) - p.Ago, p.King);
     }
 
     // seen: the cats are on the screen
     public static void Tick(double dt, bool seen)
     {
-        Look();
+        Hear();
         Point feet = new Point(), head = new Point(); double step = 0; CatWindow cat = null; Overlay body = null;
-        bool there = seen && king != null && (Mine && Fishing.Spot(out body, out feet, out head) || Find(out cat, ref feet, ref head, ref step));
+        bool there = seen && king != 0 && (Mine && Fishing.Spot(out body, out feet, out head) || Find(out cat, ref feet, ref head, ref step));
         if (!there) { if (window != null) { window.Close(); back.Close(); window = back = null; } return; }
         if (window == null) { window = new ThroneWindow(null); back = new ThroneWindow(cat ?? body); }
         window.Tick(dt, fish.Shape, feet, head, step, null);
@@ -44,7 +41,7 @@ static class Throne
     }
     static bool Find(out CatWindow cat, ref Point feet, ref Point head, ref double step)
     {
-        cat = Program.Everyone.FirstOrDefault(c => c.Visible && (Mine ? c.Friend == null && c.Coat == Guests.MyCoat : c.Friend == king));
+        cat = Program.Everyone.FirstOrDefault(c => c.Visible && (Mine ? c.Friend == null && c.Coat == Guests.MyCoat : c.Friend != null && Giant.Hash(c.Friend) == king));
         if (cat == null) return false;
         feet = cat.Feet; head = cat.Head; step = cat.Mind.Step;
         return true;
