@@ -8,21 +8,19 @@ using System.Windows.Shapes;
 // The account on the pages: the way in, in front of everything that needs one, and how it stands, at the end of the friends.
 static class AccountCard
 {
-    // Who plays alone finds here what an account is good for, and the way to it. Without a server the page stays as it is.
-    public static void Guard(StackPanel page)
+    // Who plays alone finds here what an account is good for, and the way to it. Without a server it stays as it is.
+    public static UIElement Guard(UIElement rest)
     {
-        if (!Account.Ready) return;
-        var rest = new StackPanel();
-        while (page.Children.Count > 1) { var c = page.Children[1]; page.Children.RemoveAt(1); rest.Children.Add(c); } // all but the title
-
+        if (!Account.Ready) return rest;
         var row = new DockPanel();
         var enter = FriendsPage.Button("Đăng nhập", Manager.Yellow, Program.AskWho); DockPanel.SetDock(enter, Dock.Right); row.Children.Add(enter);
         var why = Manager.Text("Đăng nhập để giữ cá, đồ và bạn bè, máy nào cũng chơi tiếp được", 15, true); why.TextWrapping = TextWrapping.Wrap; why.HorizontalAlignment = HorizontalAlignment.Left; row.Children.Add(why);
         var card = Manager.Group(row);
-        page.Children.Add(card); page.Children.Add(rest);
+        var page = new StackPanel(); page.Children.Add(card); page.Children.Add(rest);
 
         Action show = () => { card.Visibility = See(!Account.SignedIn); rest.Visibility = See(Account.SignedIn); };
         Account.Changed += show; show();
+        return page;
     }
 
     // Why nothing comes from the server right now, or null. wait: what to say while the line is broken.

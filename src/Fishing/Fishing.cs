@@ -158,7 +158,7 @@ static class Fishing
     public static void Menu()
     {
         var m = new F.ContextMenuStrip();
-        m.Items.Add("Sổ cá").Click += delegate { Program.OpenPage(5); };
+        m.Items.Add("Sổ cá").Click += delegate { Program.OpenPage(Tab.Fish); };
         m.Items.Add(Left ? "Quay sang phải" : "Quay sang trái").Click += delegate { TurnAround(); };
         m.Items.Add("Thôi câu").Click += delegate { Switch(false); };
         Program.Popup(m);

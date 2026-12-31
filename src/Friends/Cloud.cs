@@ -214,7 +214,8 @@ public partial class Cloud
         });
     }
 
-    public void Send(string friend, string kind, string text = null, byte[] picture = null)
+    // Gives back the name of the letter.
+    public string Send(string friend, string kind, string text = null, byte[] picture = null)
     {
         var m = new Dictionary<string, object> { { "f", id }, { "k", kind }, { "t", Stamp } };
         if (text != null) m["x"] = text.Length > 120 ? text.Substring(0, 120) : text;
@@ -231,6 +232,7 @@ public partial class Cloud
             });
         }
         else if (text != null) Sure(() => Put(path, m)); else Do(() => Put(path, m)); // a late poke is no fun
+        return key;
     }
 
     // done gets the picture, or null and why not. It is gone from the server after that. Called on the network thread.

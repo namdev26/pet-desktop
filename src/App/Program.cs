@@ -116,6 +116,7 @@ static partial class Program
         Scenes.Office.LoadNotes(Saves.Read(Saves.Notes));
         Scenes.Start();
         Account.Load();
+        Feed.Load(Saves.Read(Saves.Feed));
         Guests.Load(Saves.Read(Saves.Friends), Saves.Open(Saves.Secret));
         Fishing.Load(Saves.Read(Saves.Fish));
     }

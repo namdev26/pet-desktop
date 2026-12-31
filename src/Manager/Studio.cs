@@ -42,7 +42,7 @@ class Studio : Window
     public Studio(Coat coat)
     {
         shot = new Shot { Coat = coat.Copy(), Back = Art.C(Backs[0]) };
-        Title = "Chụp ảnh " + coat.Name; FontFamily = new FontFamily("Segoe UI"); Background = Manager.Cream;
+        Title = "Khoe mèo " + coat.Name; FontFamily = new FontFamily("Segoe UI"); Background = Manager.Cream;
         Resources.MergedDictionaries.Add(Manager.Look);
         SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
@@ -52,8 +52,18 @@ class Studio : Window
         var save = Wide("Lưu ảnh", Manager.Yellow, Save); save.ToolTip = "PNG vuông, " + Shot.Pixels + " × " + Shot.Pixels;
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 8) };
         row.Children.Add(copy); row.Children.Add(save);
-        var left = new StackPanel();
-        foreach (var e in new UIElement[] { big, row, state }) left.Children.Add(e);
+        var left = new StackPanel(); left.Children.Add(big);
+        if (Guests.Online && Guests.Cloud.Friends().Count > 0)
+        {
+            var words = new TextBox { MaxLength = 120 - Guests.ToAll.Length - Guests.Camera.Length, FontSize = 15, Margin = new Thickness(0, 12, 0, 0), ToolTip = "Viết gì đó, bỏ trống cũng được" }; System.Windows.Automation.AutomationProperties.SetName(words, "Lời kèm ảnh"); Manager.Ghost(words, "Viết gì đó..."); left.Children.Add(words);
+            var post = Manager.Big("Đăng", "Đăng lên bảng tin", () =>
+            {
+                byte[] picture; try { picture = Snap.Pack(shot.Print(900)); } catch (Exception e) { if (!Snap.Bad(e)) throw; state.Text = "Chưa đăng được, thử lại nha"; return; }
+                Guests.Write(null, words.Text.Trim(), picture); Close(); Program.OpenPage(Tab.Feed);
+            });
+            post.ToolTip = "Gửi tới tất cả bạn bè, mèo của họ mang tới"; row.Children.Add(post); save.Background = Brushes.White; row.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
+        foreach (var e in new UIElement[] { row, state }) left.Children.Add(e);
         var all = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18) };
         all.Children.Add(left); all.Children.Add(choices);
         Content = all;
@@ -64,7 +74,7 @@ class Studio : Window
     static Button Wide(string label, Brush back, Action act)
     {
         var b = Manager.Press(Manager.Text(label, 14, true), back, label, act);
-        b.Padding = new Thickness(26, 8, 26, 8); b.Margin = new Thickness(4, 0, 4, 0);
+        b.Padding = new Thickness(22, 7, 22, 8); b.VerticalAlignment = VerticalAlignment.Center; b.Margin = new Thickness(4, 0, 4, 0);
         return b;
     }
 

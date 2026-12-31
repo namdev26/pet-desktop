@@ -13,7 +13,13 @@ static class Throne
     static readonly Random rnd = new Random();
 
     // An earlier one than the one that is known changes nothing. When two hosts had one at the same time, all take the same of them.
-    public static void Crown(long won, int who) { if (who == 0 || won < slot || won == slot && king != 0 && who >= king) return; Restore(won, who); Fishing.Keep(); }
+    public static void Crown(long won, int who) { if (who == 0 || won < slot || won == slot && king != 0 && who >= king) return; bool other = who != king; Restore(won, who); Fishing.Keep(); if (other) Tell(); }
+    static void Tell()
+    {
+        var f = Guests.Cloud.Friends().FirstOrDefault(x => Giant.Hash(x.Id) == king); if (!Mine && f == null) return; // nobody I know
+        Feed.Add(new Post { Kind = "king", Id = "king" + slot + "-" + king, From = Mine ? Feed.Me : f.Id, Name = Mine ? "" : f.Name, Text = fish.Name, At = Giant.Start(slot) * 1000 });
+    }
+    public static bool Is(string friend) { return king != 0 && king == Giant.Hash(friend); }
     public static void Restore(long won, int who) { slot = won; king = who; fish = Giant.Fish(Giant.Start(won)); }
     public static string Save { get { return king == 0 ? "" : "crown " + slot + " " + king + "\n"; } }
     public static bool Mine { get { return king != 0 && king == Giant.Hash(Guests.Cloud.Id); } }
@@ -126,7 +132,7 @@ static class ThroneArt
         for (int i = 0; i < 7; i++) { double q = (t * (.22 + .1 * Light.Any(i)) + Light.Any(i + 20)) % 1, side = i % 2 == 0 ? -1 : 1; Light.Spark(dc, new Point(side * (48 + 62 * Light.Any(i + 40)) + 5 * Math.Sin(t * 1.6 + i), 4 - 168 * q), (.35 + .4 * Light.Any(i + 60)) * Light.Swell(q), i % 3 == 0 ? Tone(shape) : 0xFFCB45, t * 40 + i * 30); }
     }
 
-    static void Crown(DrawingContext dc, Point head, double t)
+    public static void Crown(DrawingContext dc, Point head, double t)
     {
         dc.PushTransform(new TranslateTransform(head.X, head.Y + 7 + 1.4 * Math.Sin(t * 2.6))); dc.PushTransform(new RotateTransform(head.X * .3 + 2.2 * Math.Sin(t * 1.7)));
         Light.Glow(dc, new Point(0, -10), 46, 36, 0xFFE27A, .85);

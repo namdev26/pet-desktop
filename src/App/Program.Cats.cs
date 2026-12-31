@@ -46,7 +46,7 @@ static partial class Program
         for (int i = 0; i < now.Count; i++) Fill(i);
         Painter.Forget(); Saves.Write(Saves.Herd, HerdText);
         if (manager == null) return;
-        ShowOrHide(); manager.CloseEditor();
+        ShowOrHide(); manager.Sync();
     }
 
     // Nobody goes out in clothes that are not paid.

@@ -9,7 +9,7 @@ using System.Windows.Media;
 // The guild on the page of the friends: found one, get in, see who is in it, and what its leader can do.
 class GuildCard
 {
-    class Banner : FrameworkElement
+    public class Banner : FrameworkElement
     {
         readonly Flag flag; readonly double zoom;
         public Banner(Flag flag, double zoom) { this.flag = flag; this.zoom = zoom; Width = 48 * zoom; Height = 62 * zoom; VerticalAlignment = VerticalAlignment.Center; }
@@ -42,9 +42,11 @@ class GuildCard
     static Button Small(string label, Brush back, string name, Action act)
     {
         var b = Manager.Press(Manager.Text(label, 13.5, true), back, name, act);
-        b.Padding = new Thickness(13, 6, 13, 6); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
+        b.Padding = new Thickness(12, 5, 12, 7); b.Margin = new Thickness(6, 6, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
         return b;
     }
+    // the column is narrow: what can be done stands below
+    static WrapPanel Below() { return new WrapPanel { Margin = new Thickness(-6, 4, 0, 0) }; }
     // asks once more in its own words
     static Button Twice(string label, string sure, string name, Action act)
     {
@@ -71,18 +73,18 @@ class GuildCard
         foreach (var i in c.Invitations())
         {
             var one = i; var from = c.Friends().FirstOrDefault(f => f.Id == i.From);
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var row = new DockPanel();
             row.Children.Add(new Banner(i, .8));
-            var right = new StackPanel { Orientation = Orientation.Horizontal };
+            var right = Below(); right.Margin = new Thickness(-6, 4, 0, 14);
             var join = Small("Vào hội", Manager.Yellow, "Vào hội " + i.Name, () => { c.Join(one.Id, Answer("join")); Guests.Changed(); }); join.IsEnabled = !busy.Contains("join");
             right.Children.Add(join); right.Children.Add(Small("Bỏ", Brushes.White, "Bỏ lời mời của hội " + i.Name, () => c.Refuse(one.Id)));
-            DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
+            DockPanel.SetDock(right, Dock.Bottom); row.Children.Insert(0, right);
             row.Children.Add(Words(i.Name, (from == null ? "" : from.Name + " ") + "mời bạn vào hội"));
             all.Children.Add(row);
         }
         var top = new DockPanel();
         var start = Small("Lập hội", all.Children.Count > 0 ? Brushes.White : Manager.Yellow, "Lập hội", () => new GuildWindow(null).Show());
-        DockPanel.SetDock(start, Dock.Right); top.Children.Add(start);
+        start.Margin = new Thickness(0, 10, 0, 0); start.HorizontalAlignment = HorizontalAlignment.Left; DockPanel.SetDock(start, Dock.Bottom); top.Children.Add(start);
         top.Children.Add(Words("Hội", "Rủ bạn bè về chung một màu cờ"));
         all.Children.Add(top);
     }
@@ -104,7 +106,7 @@ class GuildCard
 
         var top = new DockPanel();
         top.Children.Add(new Banner(g, 1.15));
-        var right = new StackPanel { Orientation = Orientation.Horizontal };
+        var right = Below();
         if (lead)
         {
             int left = g.CriesLeft(Guild.Day(DateTime.Now));
@@ -120,19 +122,19 @@ class GuildCard
         var go = Twice("Rời hội", g.Mates.Count == 1 ? "Giải tán?" : "Rời thật?", "Rời hội", () => c.Leave(Answer("leave"))); go.IsEnabled = !busy.Contains("leave");
         if (g.Mates.Count == 1) go.ToolTip = "Còn mình bạn, rời là hội tan, cá không trả lại";
         right.Children.Add(go);
-        DockPanel.SetDock(right, Dock.Right); top.Children.Add(right);
+        DockPanel.SetDock(right, Dock.Bottom); top.Children.Insert(0, right);
         top.Children.Add(Words(g.Name, g.Mates.Count + "/" + Guild.Most + " người" + (lead ? ", bạn là chủ hội" : leader == null ? "" : ", chủ hội " + called(leader))));
         all.Children.Add(top);
 
-        var row = new WrapPanel { Margin = new Thickness(-4, 12, -4, 0) };
+        var row = new WrapPanel { Margin = new Thickness(-3, 10, -3, 0) };
         foreach (var m in g.Mates)
         {
             var mate = m; int n; var f = friends.FirstOrDefault(x => x.Id == m.Id);
             var coat = m.Id == c.Id ? Guests.MyCoat : f != null ? Coat.Load(f.Cat, out n) : null;
-            var tile = new Grid { Width = 92, Margin = new Thickness(4) };
+            var tile = new Grid { Width = 70, Margin = new Thickness(3) };
             var inside = new StackPanel();
-            inside.Children.Add(new Portrait(.32) { Coat = coat ?? new Coat(m.Name, Fur.Plain, "#E9E2D8"), On = m.Id == c.Id || f != null && Guests.Alive(f), Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
-            var name = Manager.Text((m.Id == g.Leader ? "👑 " : "") + called(m), 12.5, true); name.TextTrimming = TextTrimming.CharacterEllipsis; name.MaxWidth = 80; inside.Children.Add(name);
+            inside.Children.Add(new Portrait(.27) { Coat = coat ?? new Coat(m.Name, Fur.Plain, "#E9E2D8"), On = m.Id == c.Id || f != null && Guests.Alive(f), Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
+            var name = Manager.Text((m.Id == g.Leader ? "👑 " : "") + called(m), 12.5, true); name.TextTrimming = TextTrimming.CharacterEllipsis; name.MaxWidth = 64; inside.Children.Add(name);
             tile.Children.Add(new Border { Child = inside, Background = Palette.Brush(g.Paper), CornerRadius = new CornerRadius(12), Padding = new Thickness(4, 4, 4, 7) });
             if (lead && m.Id != c.Id)
             {
@@ -185,7 +187,7 @@ class GuildCard
             if (g == null)
             {
                 var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 12) };
-                ClosetPage.Price(Guild.Price, price); all.Children.Add(price);
+                Closet.Price(Guild.Price, price); all.Children.Add(price);
             }
             all.Children.Add(go); note.HorizontalAlignment = HorizontalAlignment.Center; note.Margin = new Thickness(0, 8, 0, 0); all.Children.Add(note);
             Content = all;

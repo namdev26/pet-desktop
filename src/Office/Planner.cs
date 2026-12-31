@@ -14,11 +14,11 @@ class Planner
     readonly StackPanel list = new StackPanel();
 
     public static UIElement Make() { return new Planner().page; }
-    readonly StackPanel page = Manager.Page("Giờ giấc");
+    readonly StackPanel page = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
 
     Planner()
     {
-        var office = Scenes.Office;
+        var office = Scenes.Office; Manager.Fitted += slim => room.Visibility = Manager.See(!slim);
 
         var mine = new StackPanel();
         var head = Manager.Text("Lời nhắc", 15, true); head.HorizontalAlignment = HorizontalAlignment.Left; head.Margin = new Thickness(0, 0, 0, 6);
@@ -57,12 +57,12 @@ class Planner
             times[i].TextChanged += delegate { SaveHours(); };
             var note = Box(office.Notes[i], double.NaN, "Câu mèo nói lúc " + names[i], 120, "mèo tự nói");
             note.TextChanged += delegate { office.Notes[k] = note.Text.Trim(); Program.SaveNotes(); };
-            hours.Children.Add(Row(note, Label(names[i]), times[i], Small("Thử", "Thử " + names[i], () =>
+            hours.Children.Add(Row(note, Label(names[i]), times[i], Wide(Small("Thử", "Thử " + names[i], () =>
             {
                 if (k == 1 || k == 3) Scenes.Rehearse(k == 1 ? Scene.Lunch : Scene.Home); // these say the note themselves
                 else if (note.Text.Trim() != "") Scenes.Remind(note.Text.Trim());
                 else Scenes.Rehearse(k == 0 ? Scene.Monday : Scene.Yawns);
-            })));
+            }))));
         }
         payday.TextChanged += delegate { SaveHours(); };
         hours.Children.Add(Row(new TextBlock(), Label("Ngày lương"), payday));
@@ -80,7 +80,8 @@ class Planner
     {
         var time = Box(Office.Show(r.At), 64, "Giờ nhắc", 5, "");
         var text = Box(r.Text, double.NaN, "Nội dung nhắc", 120, "nhắc gì nè?");
-        var weekend = new CheckBox { Content = Manager.Text("T7, CN", 13, false), IsChecked = r.Everyday, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var days = Manager.Text("T7, CN", 13, false); Wide(days);
+        var weekend = new CheckBox { Content = days, ToolTip = "Nhắc cả thứ Bảy, Chủ nhật", IsChecked = r.Everyday, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         AutomationProperties.SetName(weekend, "Nhắc cả cuối tuần");
         time.TextChanged += delegate
         {
@@ -123,13 +124,7 @@ class Planner
         bool time = width < 100;
         var b = new TextBox { Text = value, Width = width, MaxLength = longest, Margin = new Thickness(0, 0, time ? 10 : 0, 0), TextAlignment = time ? TextAlignment.Center : TextAlignment.Left };
         AutomationProperties.SetName(b, name);
-        if (empty != "")
-        {
-            var ghost = new VisualBrush(new TextBlock { Text = empty, FontSize = 14, Foreground = Palette.Brush("#8A6E62"), Background = Brushes.White, Padding = new Thickness(9, 6, 0, 6) }) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left };
-            Action show = () => b.Background = b.Text == "" ? (Brush)ghost : Brushes.White;
-            b.TextChanged += delegate { show(); };
-            show();
-        }
+        if (empty != "") Manager.Ghost(b, empty);
         return b;
     }
     static Button Small(string label, string name, Action act)
@@ -138,5 +133,8 @@ class Planner
         b.Padding = new Thickness(11, 5, 11, 5); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
         return b;
     }
-    static Button Try(Func<string> words) { return Small("Thử", "Thử xem mèo nói", () => { if (words() != "") Scenes.Remind(words()); }); }
+    static Button Try(Func<string> words) { return Wide(Small("Thử", "Thử xem mèo nói", () => { if (words() != "") Scenes.Remind(words()); })); }
+    // a narrow window needs the room for the words
+    static T Wide<T>(T b) where T : FrameworkElement { b.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding { Source = room, Path = new PropertyPath("Visibility") }); return b; }
+    static readonly Border room = new Border();
 }

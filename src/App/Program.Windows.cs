@@ -19,7 +19,7 @@ static partial class Program
         menu = new F.ContextMenuStrip();
         menu.Items.Add("Quản lý mèo").Click += delegate { ShowManager(); };
         menu.Items.Add("Thả cá").Click += delegate { DropFish(); };
-        menu.Items.Add("Giờ giấc và lời nhắc").Click += delegate { ShowManager(); manager.Open(4); };
+        menu.Items.Add("Giờ giấc và lời nhắc").Click += delegate { OpenPage(Tab.Hours); };
         ballItem = menu.Items.Add(BallText);
         ballItem.Click += delegate { Toggle(Kind.Ball); };
         boxItem = menu.Items.Add(BoxText);
@@ -53,12 +53,14 @@ static partial class Program
         manager.Activate();
     }
 
-    public static void OpenPage(int page) { ShowManager(); manager.Open(page); }
+    public static void OpenPage(Tab page) { ShowManager(); manager.Open(page); }
 
-    public static void ShowFriends() { OpenPage(2); }
-    public static void ShowCloset() { ShowManager(); manager.Open(6); }
+    public static void ShowFriends() { OpenPage(Tab.Friends); }
+    public static void ShowCloset() { OpenPage(Tab.Closet); }
 
     public static void Edit(Coat c) { manager.Edit(c); }
+    public static void Dress(Coat c) { manager.Edit(c, true); }
+    public static void Visit(string friend) { manager.Visit(friend); }
 
     public static Coat EditNew()
     {

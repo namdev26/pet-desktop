@@ -44,7 +44,7 @@ class FishWindow : Overlay
         {
             if (e.Button != F.MouseButtons.Left || !pressed) return;
             pressed = false;
-            if (carried) Fishing.MoveTo(this.x, this.y); else Program.OpenPage(5);
+            if (carried) Fishing.MoveTo(this.x, this.y); else Program.OpenPage(Tab.Fish);
         };
         Fit();
     }

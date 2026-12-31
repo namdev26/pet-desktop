@@ -411,7 +411,7 @@ class Welcome : Grid
 
     // ---- what does not move ----
 
-    static class Place
+    public static class Place
     {
         static Brush Fade(params object[] stops)
         {
@@ -485,7 +485,7 @@ class Welcome : Grid
     // ---- the name ----
 
     // Written by hand: every letter is one fat round stroke, so that they are all as soft as the cats.
-    static class Logo
+    public static class Logo
     {
         public const double Wide = 440, High = 306;
         class Letter { public string Path, Shine, Horn; public double X, Y, Turn, Thick = 25; public bool Low; public Point? Hole; }

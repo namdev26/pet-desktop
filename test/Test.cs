@@ -17,7 +17,7 @@ static class Test
     static void Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "rules") { File.WriteAllText(RulesFile, Rules()); return; }
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots(); Guilded(); Judged(); Presents(); Lined(); Signed(); Welcomed(); Storms();
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots(); Guilded(); Judged(); Presents(); Lined(); Signed(); Welcomed(); Storms(); Posted();
         Check(File.Exists(RulesFile) && File.ReadAllText(RulesFile).Replace("\r", "") == Rules(), "the server has other fish or prices: run Test.exe rules in the folder of the project");
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
@@ -27,6 +27,32 @@ static class Test
         foreach (var f in a.Skip(1))
             using (var b = new D.Bitmap(f))
                 foreach (var l in new Eyes().Find(b, new D.Rectangle[0])) Console.WriteLine("{0}: x {1}-{2}, y {3}", Path.GetFileName(f), l.X1, l.X2, l.Y);
+    }
+
+    // The feed: comes back from the disk as it was, keeps its limit and one king, and never shows what was meant for one.
+    static void Posted()
+    {
+        Feed.Load(""); Check(Feed.All.Count == 0 && Feed.Text == "", "nothing to begin with");
+        Feed.Take(new Post { Id = "a", From = "f1", Name = "Li\tnh", Text = "hai\r\ndòng\tnè", At = 5, Picture = true, Paws = new HashSet<string> { "f2", Feed.Me } });
+        Feed.Take(new Post { Id = "b", Kind = "cry", From = "f2", Name = "Cá Khô", Text = "", At = 9, Color = 3, Mark = 7 });
+        Feed.Take(new Post { Id = "c", From = Feed.Me, Text = "của tui", At = 7, Sent = new HashSet<string> { "l1", "l2" } });
+        string text = Feed.Text; Feed.Load("rubbish\n" + text.Replace("\n", "\r\n") + "\nnote\tx\n" + text);
+        Check(Feed.Text == text && string.Join("", Feed.All.Select(p => p.Id)) == "bca", "the same comes back, the newest first, damaged and double lines are left out");
+        var one = Feed.All[2]; Check(one.Picture && one.Paws.SetEquals(new[] { "f2", Feed.Me }) && one.Name == "Li nh" && !one.Text.Contains("\n") && Feed.All[0].Color == 3 && Feed.All[0].Mark == 7 && Feed.All[1].Sent.Contains("l2"), "with everything in it");
+        Check(!Feed.Stroked("f9", null) && !Feed.Stroked("f9", "") && !Feed.Stroked("f9", "l3"), "a stroke for the cat is none for a post");
+        Feed.Take(new Post { Id = "k1", Kind = "king", At = 20 }); Feed.Take(new Post { Id = "k2", Kind = "king", At = 21 });
+        Check(Feed.All.Count(p => p.Kind == "king") == 1 && Feed.All[0].Id == "k2", "only one king");
+        for (int i = Feed.All.Count; i < Feed.Most; i++) Check(Feed.Take(new Post { Id = "n" + i, At = 100 + i }).Count == 0, "room for it");
+        var gone = Feed.Take(new Post { Id = "last", At = 999 }); Check(gone.Count == 1 && gone[0].Id == "a" && Feed.All[0].Id == "last", "the oldest makes room");
+        Check(Feed.Words("chào") == null && Feed.Words("📷 Gửi bạn ảnh nè!") == null, "what one person gets stays with that person");
+        Check(Feed.Words(Guests.ToAll + "chào") == "chào" && Feed.Words(Guests.ToAll + Guests.Camera + "đẹp hông" + Guests.Update) == "đẹp hông", "for everybody, without the signs");
+        long now = 1000000000000; Check(Feed.Ago(now + 5000, now) == "vừa xong" && Feed.Ago(now - 61000, now) == "1 phút trước" && Feed.Ago(now - 7200000, now) == "2 giờ trước" && Feed.Ago(now - 90000000, now) == "1 ngày trước" && Feed.Ago(now - 9 * 86400000L, now).Contains("/"), "how long ago");
+        Feed.Load("");
+
+        var o = Office.Parse(""); o.Reminders.Add(new Reminder { At = new TimeSpan(15, 0, 0), Text = "nước" }); o.Reminders.Add(new Reminder { At = new TimeSpan(16, 0, 0), Text = "" }); o.Reminders.Add(new Reminder { At = new TimeSpan(9, 0, 0), Text = "mỗi ngày", Everyday = true });
+        Func<DateTime, string> plan = d => string.Join(" ", Tools.Next(o, d).Select(p => Office.Show(p.Key)));
+        Check(plan(new DateTime(2026, 12, 31, 8, 0, 0)) == "9:00 11:45 15:00 18:00" && plan(new DateTime(2026, 12, 31, 15, 30, 0)) == "18:00", "what is still to come today");
+        Check(plan(new DateTime(2027, 1, 2, 8, 0, 0)) == "9:00", "on a Saturday only what is for every day");
     }
 
     // The rain cloud: comes to an end whatever the cats do, stays on the screen, and leaves nobody standing.

@@ -110,7 +110,7 @@ class Give : Window
         inside.Children.Add(new Portrait(.56) { Coat = sample, On = true, Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
         inside.Children.Add(Manager.Text(w.Name, 14, true));
         var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-        ClosetPage.Price(w.Price, price); inside.Children.Add(price);
+        Closet.Price(w.Price, price); inside.Children.Add(price);
         var b = Manager.Press(inside, w == suit ? Manager.Lit : Brushes.White, w.Name, () => { suit = w; sure = false; note.Text = ""; Draw(); });
         b.IsEnabled = enough; if (!known) { b.ToolTip = name + " cần bấm Cập nhật mới nhận được bộ này"; ToolTipService.SetShowOnDisabled(b, true); } b.Padding = new Thickness(3, 2, 3, 8); b.Margin = new Thickness(4);
         if (w == suit) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }

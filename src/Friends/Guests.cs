@@ -68,8 +68,10 @@ static class Guests
     public static void Adopt(string secret)
     {
         Cloud.Stop();
+        string was = Cloud.Id;
         lock (keeping) { Cloud = Make(secret); Saves.Lock(Saves.Secret, secret); }
         Invited.Clear(); told.Clear();
+        if (was != null && was != Cloud.Id) { Feed.Forget(); News.Forget(); }
         GoOnline(); Changed();
     }
     public static void GoOnline() { if (Online && Cloud.Ready && Account.Knows(Cloud.Id)) { Tell(); Cloud.Start(); } }
@@ -215,6 +217,8 @@ static class Guests
     // The leader called something out: all cats of the guild that are here join in, one after the other.
     static void CryOut(string guild, string words)
     {
+        var g = Cloud.Guild;
+        if (g != null && g.Id == guild) Feed.Add(new Post { Kind = "cry", Id = "cry" + g.Id + g.CriedAt, From = g.Leader == Cloud.Id ? Feed.Me : g.Leader, Name = g.Name, Text = words, At = Cloud.Now, Color = g.Color, Mark = g.Mark });
         if (Program.Away || Scenes.Meeting) return;
         int i = 0;
         foreach (var c in Program.cats.Concat(Windows).Where(c => c.Flag != null && c.Flag.Id == guild && !c.Mind.Out).ToList())
@@ -254,7 +258,10 @@ static class Guests
     public static void Write(string id, string text, byte[] picture)
     {
         if (picture != null) { text = Camera + (text == "" ? "Gửi bạn ảnh nè!" : text); if (ToAll.Length + text.Length + Update.Length <= 120) text += Update; }
-        if (id != null) Send(id, "note", text, picture); else foreach (var f in Cloud.Friends()) Send(f.Id, "note", ToAll + text, picture);
+        if (id != null) { Send(id, "note", text, picture); return; }
+        var post = new Post { From = Feed.Me, Id = Guid.NewGuid().ToString("N"), Text = Feed.Words(ToAll + text), At = Cloud.Now };
+        foreach (var f in Cloud.Friends()) post.Sent.Add(Cloud.Send(f.Id, "note", ToAll + text, picture));
+        Feed.Add(post, picture);
     }
 
     static void Open(Letter l)
@@ -282,7 +289,12 @@ static class Guests
             if (string.IsNullOrWhiteSpace(l.Text)) return;
             var at = new DateTime(1970, 1, 1).AddMilliseconds(l.At).ToLocalTime();
             var note = new Note { Text = l.Text.Trim(), Time = Office.Show(at.TimeOfDay), Who = f.Name };
-            if (!l.Picture) { Scenes.Remind(note, guest == null ? null : guest.Window.Mind); return; }
+            string all = Feed.Words(note.Text);
+            if (!l.Picture)
+            {
+                if (all != null) Feed.Add(new Post { Id = l.Id, From = l.From, Name = f.Name, Text = all, At = l.At }); else News.Add(l.From, f.Name, note.Text, l.At, () => new Write(f.Id, f.Name).Show());
+                Scenes.Remind(note, guest == null ? null : guest.Window.Mind); return;
+            }
             var ui = Dispatcher.CurrentDispatcher;
             Cloud.Fetch(l.Id, (picture, why) => ui.BeginInvoke(new Action(() =>
             {
@@ -291,11 +303,13 @@ static class Guests
                 // without the picture it is a note with a camera on it, and opening that tries again
                 if (picture != null) try { note.Picture = Snap.Print(Snap.Read(picture), Program.Scale); note.Text = words; } catch (Exception e) { if (!Snap.Bad(e)) throw; }
                 note.Open = () => new Photo(l.Id, f.Name, words, picture).Show();
+                if (all != null) Feed.Add(new Post { Id = l.Id, From = l.From, Name = f.Name, Text = picture == null ? Camera + all : all, At = l.At }, picture); else News.Add(l.From, f.Name, Camera + words, l.At, note.Open);
                 var carrier = guests.FirstOrDefault(g => g.Id == l.From && g.LeavingSince < 0);
                 Scenes.Remind(note, carrier == null ? null : carrier.Window.Mind);
             })));
             return;
         }
+        if (l.Kind == "poke" || l.Kind == "pet") News.Add(l.From, f.Name, l.Kind == "poke" ? "chọc bạn" : Feed.Stroked(l.From, l.Text) ? "vuốt bài của bạn" : "vuốt mèo của bạn", l.At);
         if (Program.Away) return;
         if (l.Kind == "poke" && guest != null && guest.Window.Mind.Free) { guest.Window.Raise(); guest.Window.Mind.MockAt(Program.ChatSpot(), Mimic.Pick(rnd, "Ê ê!", "Hú!", "Làm gì đó?", "Chọc nè!", "Rảnh hông?", "É é é~")); return; }
         var mine = Program.cats.FirstOrDefault(c => c.Coat == MyCoat && c.Mind.Free) ?? Program.cats.FirstOrDefault(c => c.Mind.Free);
@@ -312,6 +326,7 @@ static class Guests
     {
         var f = Cloud.Friends().FirstOrDefault(x => x.Id == from); var guest = guests.FirstOrDefault(g => g.Id == from && g.LeavingSince < 0);
         if (f == null && !Cloud.Knows(from)) return; // the server takes presents from anybody who has my number: they are in the bag, but strangers do not get to write on my screen
+        News.Add(from, f != null ? f.Name : string.IsNullOrEmpty(name) ? "Bạn bè" : name, words, at, open);
         Scenes.Remind(new Note { Text = words, Time = Office.Show(new DateTime(1970, 1, 1).AddMilliseconds(at).ToLocalTime().TimeOfDay), Who = f != null ? f.Name : string.IsNullOrEmpty(name) ? "Bạn bè" : name, Open = open }, guest == null ? null : guest.Window.Mind);
     }
 
