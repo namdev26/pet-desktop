@@ -36,7 +36,7 @@ class FishPage
 
     readonly StackPanel page = Manager.Page("Câu cá");
     readonly WrapPanel book = new WrapPanel { Margin = new Thickness(-5, 0, -5, 0) };
-    readonly TextBlock money = Manager.Text("", 17, true), known = Manager.Hint(""), state = Manager.Hint("");
+    readonly TextBlock money = Manager.Text("", 17, true), known = Manager.Hint(""), state = Manager.Hint(""), more = Manager.Hint(""); // more: what stands in the way of the next fish
     CheckBox on;
 
     FishPage()
@@ -52,13 +52,22 @@ class FishPage
         DockPanel.SetDock(turnRound, Dock.Right); row.Children.Add(turnRound);
         DockPanel.SetDock(known, Dock.Right); known.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(known);
         page.Children.Add(row);
+        more.Margin = new Thickness(4, -4, 4, 12); page.Children.Add(more);
         page.Children.Add(book);
+        if (Account.Ready)
+        {
+            // it is at the end of the friends too, but they are only in the menu while Online is on
+            var account = AccountCard.State(); page.Children.Add(account);
+            Action show = () => account.Visibility = Guests.Online ? Visibility.Collapsed : Visibility.Visible;
+            Guests.Changed += show; show();
+        }
+        AccountCard.Guard(page);
         page.IsVisibleChanged += delegate
         {
             light.BeginAnimation(RotateTransform.AngleProperty, page.IsVisible ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(3.5)) { RepeatBehavior = RepeatBehavior.Forever } : null); // costs nothing while nobody looks
             Draw();
         };
-        Fishing.Changed += Draw;
+        Fishing.Changed += Draw; Account.Changed += Draw;
     }
 
     static readonly string[] Frames = { "#D9CDBD", "#CFE3B4", "#A9D3EE", "#C9A7F0", "#FFC94D" }, Ranks = { "đồ linh tinh", "thường", "ngon", "hiếm", "huyền thoại" };
@@ -78,6 +87,8 @@ class FishPage
         if (on.IsChecked != Fishing.On) on.IsChecked = Fishing.On; // stopped at the pond
         money.Text = g.Dried + " cá khô";
         state.Text = "Hôm nay câu được " + g.Today;
+        more.Text = AccountCard.Down("Đang mất mạng, có mạng lại thì cá mới cắn nha") ?? (!Account.Up || Account.Left >= 50 ? "" : Account.Left > 0 ? "Hôm nay còn câu được " + Account.Left + " con nữa" : "Hôm nay câu đủ rồi, mai câu tiếp nha");
+        more.Visibility = more.Text == "" ? Visibility.Collapsed : Visibility.Visible;
         known.Text = "Đã gặp " + Species.All.Count(s => g.Book.ContainsKey(s.Name)) + "/" + Species.All.Length;
         book.Children.Clear();
         foreach (var s in Species.Giants.Concat(Species.All))
@@ -91,7 +102,7 @@ class FishPage
             inside.Children.Add(name);
             var line = Manager.Hint(met ? "×" + have + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : seen ? "×" + have + "  được cho" : giant ? "cả nhóm cùng kéo" : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
             inside.Children.Add(line);
-            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = seen && s.Rank >= Rank.Rare ? Glitter(Frames[(int)s.Rank]) : Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = giant ? (seen ? s.Say + ". " : "") + "Cứ 5-10 phút có một con lên ở hồ của mọi người cùng lúc. Phải từ 2 người đang ngồi máy và bật Đi câu mới kéo nổi." : seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
+            book.Children.Add(new Border { Child = inside, Width = 118, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = seen && s.Rank >= Rank.Rare ? Glitter(Frames[(int)s.Rank]) : Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(5, 0, 5, 10), ToolTip = giant ? (seen ? s.Say + ". " : "") + "Bật Online và Đi câu, cứ 5-10 phút có một con cắn câu ở hồ của một người. Một mình cũng kéo được, bạn bè bấm bàn chân mèo thì kéo phụ." : seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
         }
     }
 }

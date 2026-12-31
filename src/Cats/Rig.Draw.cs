@@ -75,9 +75,10 @@ public partial class Rig
         double fit = 1 - .08 * k0 * Math.Max(flat, spun) - .12 * lean;
         dc.PushTransform(new MatrixTransform(fit, 0, 0, fit, -7 * k0 * flat * turn, -34 * spun - 11 * lean));
         dc.PushTransform(new ScaleTransform(turn * (1 - q * .8), 1 + q));
+        dc.PushTransform(new RotateTransform(Shake > 0 ? 5 * Math.Sin(Shake * 58) * Math.Min(1, Shake * 4) : 0)); // from side to side over the paws
         dc.PushTransform(new RotateTransform(p[Rot], 0, p[Pivot]));
         Cat(dc, c);
-        dc.Pop(); dc.Pop(); dc.Pop();
+        dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
 
         if (mood == Mood.Box) Toys.DrawBoxFront(dc, Math.Max(0, Math.Min(1, (-60 - p[HY]) / 10)), Palette.Solid(c.Base));
 

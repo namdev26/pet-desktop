@@ -13,12 +13,15 @@ class ClosetPage
     readonly WrapPanel cats = new WrapPanel { Margin = new Thickness(-3, -4, -3, 12) }, clothes = new WrapPanel { Margin = new Thickness(-6, 0, -6, 0) };
     Coat chosen;
     string drawn;
+    readonly TextBlock note = Manager.Hint(""); string wrong = ""; bool asking; // wrong: why it could not be bought. asking: there is no answer yet
 
     ClosetPage()
     {
-        page.Children.Add(cats); page.Children.Add(clothes);
-        page.IsVisibleChanged += delegate { drawn = null; Draw(); };
-        Fishing.Changed += Draw;
+        note.Margin = new Thickness(2, 0, 0, 10); note.Visibility = Visibility.Collapsed;
+        page.Children.Add(cats); page.Children.Add(note); page.Children.Add(clothes);
+        AccountCard.Guard(page);
+        page.IsVisibleChanged += delegate { drawn = null; wrong = ""; Draw(); };
+        Fishing.Changed += Draw; Account.Changed += Draw;
     }
 
     void Draw()
@@ -26,10 +29,12 @@ class ClosetPage
         if (!page.IsVisible) return;
         if (chosen == null || !Program.Coats.Contains(chosen)) chosen = Guests.MyCoat;
         var g = Fishing.Game;
+        note.Text = wrong != "" ? wrong : AccountCard.Down("Đang mất mạng, có mạng lại mới đổi đồ được nha") ?? "";
         // only when something looks different, or a button would vanish under the mouse
-        string look = chosen.Name + string.Join("|", Program.Coats.Select(c => c.Name + c.Look)) + string.Join(" ", g.Owned) + string.Join(" ", Species.All.Select(s => g.Stock(s.Name)));
+        string look = chosen.Name + string.Join("|", Program.Coats.Select(c => c.Name + c.Look)) + string.Join(" ", g.Owned) + string.Join(" ", Species.All.Select(s => g.Stock(s.Name))) + asking + Account.Up + note.Text;
         if (look == drawn) return;
         drawn = look;
+        note.Visibility = note.Text == "" ? Visibility.Collapsed : Visibility.Visible;
 
         cats.Children.Clear();
         foreach (var coat in Program.Coats)
@@ -77,13 +82,25 @@ class ClosetPage
             if (!mine)
             {
                 if (!sure) { sure = true; ((TextBlock)b.Content).Text = "Đổi thật?"; return; } // the fish are gone then
+                if (Account.Ready) { Ask(w); return; }
                 if (!g.Buy(w)) return;
             }
             Dress(on ? Outfit.None : w.Kind, w);
         });
-        b.IsEnabled = mine || enough; b.Padding = new Thickness(0, 7, 0, 7);
+        b.IsEnabled = mine || enough && !asking && (!Account.Ready || Account.Up); b.Padding = new Thickness(0, 7, 0, 7);
         inside.Children.Add(b);
         return new Border { Child = inside, Width = 190, Background = on ? Manager.Lit : Brushes.White, BorderBrush = on ? Manager.Yellow : Palette.Brush("#EADCC6"), BorderThickness = new Thickness(on ? 2 : 1.5), CornerRadius = new CornerRadius(18), Padding = new Thickness(10, 4, 10, 12), Margin = new Thickness(6, 0, 6, 12), ToolTip = mine ? null : w.Say };
+    }
+
+    void Ask(Wardrobe w)
+    {
+        var who = chosen; asking = true; wrong = "";
+        Account.Buy(w.Kind, no =>
+        {
+            asking = false; wrong = no ?? "";
+            if (no == null && chosen == who) Dress(w.Kind, w); else Draw();
+        });
+        Draw();
     }
 
     void Dress(Outfit o, Wardrobe w)

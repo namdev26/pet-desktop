@@ -17,7 +17,8 @@ class FriendsPage
     readonly WrapPanel picks = new WrapPanel { Margin = new Thickness(-3, 4, -3, 0) };
     readonly StackPanel myself = new StackPanel { Width = 170, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock code = Manager.Text("", 24, true), note = Manager.Hint("");
-    string drawn;
+    string drawn, stuck; // stuck: what the note says as long as there is no line
+    TextBox name;
 
     FriendsPage()
     {
@@ -33,9 +34,9 @@ class FriendsPage
         var about = new StackPanel { Margin = new Thickness(18, 0, 0, 0) };
         var row = new DockPanel();
         var label = Manager.Text("Tên bạn", 15, true); label.Margin = new Thickness(0, 0, 14, 0);
-        var name = new TextBox { Text = Guests.MyName, MaxLength = 12 };
+        name = new TextBox { Text = Guests.MyName, MaxLength = 12 };
         System.Windows.Automation.AutomationProperties.SetName(name, "Tên bạn");
-        name.TextChanged += delegate { Guests.MyName = name.Text.Trim(); Guests.Save(); };
+        name.TextChanged += delegate { if (name.Text.Trim() == Guests.MyName) return; Guests.MyName = name.Text.Trim(); Guests.Save(); };
         row.Children.Add(label); row.Children.Add(name);
         about.Children.Add(row);
         var change = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 12, 0, 0) };
@@ -68,8 +69,10 @@ class FriendsPage
 
         online.Children.Add(Manager.Group(Manager.Switch("Ẩn trạng thái", "", "Bạn bè chỉ thấy online hoặc offline.", Guests.Quiet, q => { Guests.Quiet = q; Guests.Save(); })));
         page.Children.Add(online);
+        if (Account.Ready) page.Children.Add(AccountCard.State());
+        AccountCard.Guard(page);
         page.IsVisibleChanged += delegate { drawn = null; Draw(); };
-        Guests.Changed += Draw;
+        Guests.Changed += Draw; Account.Changed += Draw;
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; // friends also go silent without a word
         t.Tick += delegate { Draw(); };
         t.Start();
@@ -77,7 +80,7 @@ class FriendsPage
     }
 
     static System.Windows.Media.Brush Brushes_White { get { return System.Windows.Media.Brushes.White; } }
-    static Button Button(string label, System.Windows.Media.Brush back, Action act, string name = null)
+    public static Button Button(string label, System.Windows.Media.Brush back, Action act, string name = null)
     {
         var b = Manager.Press(Manager.Text(label, 13.5, true), back, name ?? label, act);
         b.Padding = new Thickness(13, 6, 13, 6); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
@@ -91,7 +94,10 @@ class FriendsPage
         if (!page.IsVisible) return;
         var c = Guests.Cloud;
         code.Text = c.Code ?? "······";
-        if (Guests.Online && !c.Connected) note.Text = c.Problem ?? "Đang kết nối..."; else if (note.Text == "Đang kết nối..." || note.Text.StartsWith("Mất mạng")) note.Text = "";
+        if (!name.IsKeyboardFocused && name.Text != Guests.MyName) name.Text = Guests.MyName; // changed on another computer
+        string why = Guests.Online && !c.Connected ? c.Problem ?? Account.Problem ?? "Đang kết nối..." : null;
+        if (why != null) note.Text = why; else if (note.Text == stuck) note.Text = "";
+        stuck = why;
         if (c.Waiting == 0 && note.Text.StartsWith("Đã gửi")) note.Text = "";
         var all = c.Friends(); var ask = c.Asking();
         // only draw anew what looks different, or a button would vanish under the mouse

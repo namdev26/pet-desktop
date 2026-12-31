@@ -73,7 +73,7 @@ static partial class Program
             scale = probe.CompositionTarget.TransformToDevice.M11;
         LoadSettings();
         LookForNews(app);
-        app.Exit += delegate { Guests.Cloud.Stop(); };
+        app.Exit += delegate { Account.Stop(); Guests.Cloud.Stop(); };
 
         var icon = MakeTray(app);
         for (int i = 0; i < Painter.Hands; i++) new Thread(() => Trouble.Guard("painter", Painter.Run)) { IsBackground = true }.Start();
@@ -115,7 +115,8 @@ static partial class Program
         Scenes.Office = Office.Parse(Saves.Read(Saves.Office));
         Scenes.Office.LoadNotes(Saves.Read(Saves.Notes));
         Scenes.Start();
-        Guests.Load(Saves.Read(Saves.Friends), Saves.Read(Saves.Secret));
+        Account.Load();
+        Guests.Load(Saves.Read(Saves.Friends), Saves.Open(Saves.Secret));
         Fishing.Load(Saves.Read(Saves.Fish));
     }
 

@@ -217,20 +217,25 @@ class GuildCard
         static void Mark(Button b, bool chosen) { if (chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2.5); b.Background = Manager.Lit; } }
         void Ready()
         {
-            bool paid = old != null || Fishing.Game.Enough(Guild.Price);
-            go.IsEnabled = !sending && flag.Name != "" && paid;
-            if (!sending) note.Text = paid ? "" : "Chưa đủ cá, đi câu thêm nha";
+            bool paid = old != null || Fishing.Game.Enough(Guild.Price), up = old != null || !Account.Ready || Account.Up;
+            go.IsEnabled = !sending && flag.Name != "" && paid && up;
+            if (!sending) note.Text = !up ? "Đang mất mạng, chờ chút nha" : paid ? "" : "Chưa đủ cá, đi câu thêm nha";
         }
 
         void Go()
         {
-            if (old == null && !Fishing.Game.Enough(Guild.Price)) { Ready(); return; }
+            if (old == null && (!Fishing.Game.Enough(Guild.Price) || Account.Ready && !Account.Up)) { Ready(); return; }
             sending = true; note.Text = "Đang gửi..."; Ready();
             Action<string> done = wrong => Dispatcher.BeginInvoke(new Action(() =>
             {
                 sending = false;
                 if (wrong != null) { Ready(); note.Text = wrong; return; }
-                if (old == null) { Fishing.Game.Pay(Guild.Price); Fishing.Keep(); } // only now that it stands
+                if (old == null && Account.Ready)
+                {
+                    // shortcut: when the line breaks right here the guild is free, the founding moves to the server in step 2
+                    Account.PayGuild(no => { if (no != null) Scenes.Remind("Hội lập xong rồi, mà chưa trừ được cá. " + no); });
+                }
+                else if (old == null) { Fishing.Game.Pay(Guild.Price); Fishing.Keep(); } // only now that it stands
                 Guests.Changed(); Close();
             }));
             if (old == null) Guests.Cloud.Found(flag, done); else Guests.Cloud.Repaint(flag, done);

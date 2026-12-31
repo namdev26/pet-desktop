@@ -24,6 +24,7 @@ static partial class Program
         ballItem.Click += delegate { Toggle(Kind.Ball); };
         boxItem = menu.Items.Add(BoxText);
         boxItem.Click += delegate { Toggle(Kind.Box); };
+        menu.Items.Add("Gọi mây mưa").Click += delegate { Weather.Call(); };
         toggle = menu.Items.Add("Giấu mèo");
         toggle.Click += delegate { ToggleHidden(); };
         menu.Items.Add("Thoát").Click += delegate { Quit(); };
@@ -66,6 +67,8 @@ static partial class Program
         Edit(c);
         return c;
     }
+
+    public static void AskWho() { manager.AskWho(); }
 
     public static void ShowState() { if (manager != null) manager.Sync(); }
 

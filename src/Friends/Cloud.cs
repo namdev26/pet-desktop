@@ -57,6 +57,14 @@ public partial class Cloud
     public string Id { get { return id; } }
     public string Code { get { return code; } }
     public string Problem { get; private set; }
+    public bool Knows(string friend) { lock (gate) return met.Contains(friend); } // a friend, also while the line is down
+
+    // Another computer of mine is the one in use: that one shows my cat, this one only listens.
+    volatile bool silent;
+    public bool Silent { set { if (silent == value) return; silent = value; if (!value) Sure(() => Tell(Close())); } }
+    // Nobody is here who could read a letter, but perhaps at another computer of mine: they stay on the server.
+    volatile bool alone;
+    public bool Alone { set { if (alone == value) return; alone = value; if (!value) Sure(Collect); } }
     static long Here { get { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; } }
     public long Now { get { return Here + Interlocked.Read(ref clockAhead); } }
 
@@ -68,7 +76,35 @@ public partial class Cloud
         id = p[0]; refresh = p[1]; code = p[2] == "" ? null : p[2];
         foreach (var f in p[3].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) met.Add(f);
     }
-    void Remember() { string s; lock (gate) s = id + "\n" + refresh + "\n" + code + "\n" + string.Join(" ", met); Keep(s); }
+    public string Secret { get { lock (gate) return id == null ? "" : id + "\n" + refresh + "\n" + code + "\n" + string.Join(" ", met.OrderBy(f => f, StringComparer.Ordinal)); } }
+    void Remember() { Keep(Secret); }
+
+    // What another computer with this identity has kept. both: there is something new here as well.
+    public void Merge(string secret, bool both)
+    {
+        var p = secret.Split('\n'); if (p.Length < 4 || p[0] != id || p[1] == "") return;
+        lock (gate)
+        {
+            var theirs = p[3].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (!both) foreach (var f in met.Except(theirs).ToArray()) { met.Remove(f); trusted.Remove(f); greeted.Remove(f); }
+            foreach (var f in theirs) { met.Add(f); trusted.Add(f); }
+            refresh = p[1]; if (p[2] != "") code = p[2];
+        }
+        Remember(); Changed();
+    }
+
+    // Proof of who I am for the server of the accounts. done gets null when it cannot be had right now. Also while this is not started.
+    public void Token(Action<string> done)
+    {
+        new Thread(() =>
+        {
+            string proof = null;
+            try { SignIn(); proof = token; }
+            catch (WebException e) { Trouble("token", e); }
+            catch (IOException e) { Trouble("token", e); }
+            done(proof);
+        }) { IsBackground = true }.Start();
+    }
 
     // ---- what the app asks for ----
 
@@ -331,7 +367,7 @@ public partial class Cloud
     // Shows my cat to these friends, all in one request. Every minute again in full: whatever went wrong before, it is right after that.
     void Tell(string[] friends, string state = null)
     {
-        if (friends.Length == 0) return;
+        if (friends.Length == 0 || silent) return;
         try { Request("PATCH", "feed", friends.ToDictionary(f => f + "/who/" + id, f => (object)new Dictionary<string, object> { { "n", name }, { "c", cat }, { "s", state ?? status }, { "t", Stamp } })); }
         catch (Denied)
         {
@@ -407,17 +443,10 @@ public partial class Cloud
     // Looks through what is there after every change.
     void News()
     {
-        var letters = new List<KeyValuePair<string, Letter>>();
         string[] fresh; string[] left;
         bool newFaces;
         lock (gate)
         {
-            foreach (var x in Children(feed, "in"))
-            {
-                if (!read.Add(x.Key)) continue;
-                var m = x.Value as Dictionary<string, object>;
-                letters.Add(new KeyValuePair<string, Letter>(x.Key, m == null ? null : new Letter { Id = x.Key, Picture = m.ContainsKey("p"), From = Str(m, "f"), Kind = Str(m, "k"), Text = Str(m, "x"), At = Num(m, "t") }));
-            }
             var who = Children(feed, "who");
             fresh = who.Keys.Where(f => trusted.Contains(f) && greeted.Add(f)).ToArray();
             newFaces = fresh.Count(met.Add) > 0;
@@ -427,6 +456,22 @@ public partial class Cloud
         if (fresh.Length > 0) Sure(() => Tell(fresh)); // they show up here: show up there
         foreach (var f in left) { var gone = f; Sure(() => { Delete("ok/" + id + "/" + gone); Delete("feed/" + id + "/flag/" + gone); }); }
         if (newFaces || left.Length > 0) Remember();
+        Collect();
+        Listened(fresh.Length > 0);
+        Changed();
+    }
+
+    void Collect()
+    {
+        if (alone) return;
+        var letters = new List<KeyValuePair<string, Letter>>();
+        lock (gate)
+            foreach (var x in Children(feed, "in"))
+            {
+                if (!read.Add(x.Key)) continue;
+                var m = x.Value as Dictionary<string, object>;
+                letters.Add(new KeyValuePair<string, Letter>(x.Key, m == null ? null : new Letter { Id = x.Key, Picture = m.ContainsKey("p"), From = Str(m, "f"), Kind = Str(m, "k"), Text = Str(m, "x"), At = Num(m, "t") }));
+            }
         foreach (var l in letters)
         {
             string key = l.Key;
@@ -434,8 +479,6 @@ public partial class Cloud
             // a pat from yesterday is nothing to wake up for, a message or a present is
             if (l.Value != null && trusted.Contains(l.Value.From) && Now - l.Value.At < (!string.IsNullOrEmpty(l.Value.Text) ? 3 * 24 * 3600000L : 300000)) Arrived(l.Value);
         }
-        Listened(fresh.Length > 0);
-        Changed();
     }
 
     // ---- who I am for the server ----
@@ -540,13 +583,13 @@ public partial class Cloud
         var d = value as Dictionary<string, object>;
         return d == null || Str(d, "n") == null ? null : new Friend { Id = key, Name = Str(d, "n"), Cat = Str(d, "c") ?? "", Status = Str(d, "s") ?? "off", Seen = Num(d, "t") };
     }
-    static Dictionary<string, object> Children(object node, string name)
+    internal static Dictionary<string, object> Children(object node, string name)
     {
         object v; var d = node as Dictionary<string, object>;
         return d != null && d.TryGetValue(name, out v) && v is Dictionary<string, object> ? (Dictionary<string, object>)v : new Dictionary<string, object>();
     }
-    static string Str(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : null; }
-    static long Num(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && (v is long || v is int || v is decimal || v is double) ? Convert.ToInt64(v) : 0; }
+    internal static string Str(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : null; }
+    internal static long Num(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && (v is long || v is int || v is decimal || v is double) ? Convert.ToInt64(v) : 0; }
 }
 
 // A copy of a part of the database, kept up to date by the changes the server sends.

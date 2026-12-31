@@ -11,12 +11,14 @@ static partial class Program
     public static readonly List<CatWindow> cats = new List<CatWindow>();
     public static IEnumerable<CatWindow> Everyone { get { return cats.Concat(Guests.Windows); } }
 
-    public static void SaveHerd() { Saves.Write(Saves.Herd, string.Join("\n", Coats.Select((c, i) => c.Save(Counts[i])))); }
+    public static string HerdText { get { return string.Join("\n", Coats.Select((c, i) => c.Save(Counts[i]))); } }
+    public static void SaveHerd() { Saves.Write(Saves.Herd, HerdText); Account.KeepHerd(); }
 
-    static void LoadHerd()
+    static void LoadHerd() { ReadHerd(Saves.Read(Saves.Herd)); }
+    static void ReadHerd(string text)
     {
         var counts = new List<int>();
-        foreach (var line in Saves.Read(Saves.Herd).Split('\n'))
+        foreach (var line in text.Split('\n'))
         {
             int n;
             var c = Coat.Load(line, out n);
@@ -25,6 +27,34 @@ static partial class Program
         if (Coats.Count == 0) { Coats.AddRange(Art.Coats); counts.AddRange(Herd.Parse(Saves.Read(Saves.Cats), Coats.Count)); }
         if (!Coats.Any(c => c.IsDog)) { Coats.Add(Art.Dog); counts.Add(1); } // herds from before there was a dog
         Counts = counts.ToArray();
+    }
+
+    // The herd as it is on another computer of this user. Cats that are in both stay where they are.
+    public static void TakeHerd(string text)
+    {
+        var old = Coats.ToList(); var had = Counts;
+        Coats.Clear(); ReadHerd(text);
+        var now = Coats.ToList(); var counts = Counts;
+        for (int i = 0; i < now.Count; i++)
+        {
+            var same = old.FirstOrDefault(o => o.Name == now[i].Name && o.IsDog == now[i].IsDog && !now.Take(i).Contains(o)); if (same == null) continue;
+            same.Become(now[i]); now[i] = same;
+        }
+        Coats.Clear(); Coats.AddRange(old); Counts = had;
+        for (int i = 0; i < old.Count; i++) if (!now.Contains(old[i])) { Counts[i] = 0; Fill(i); }
+        Coats.Clear(); Coats.AddRange(now); Counts = counts;
+        for (int i = 0; i < now.Count; i++) Fill(i);
+        Painter.Forget(); Saves.Write(Saves.Herd, HerdText);
+        if (manager == null) return;
+        ShowOrHide(); manager.CloseEditor();
+    }
+
+    // Nobody goes out in clothes that are not paid.
+    public static void Undress()
+    {
+        var bare = Coats.Where(c => c.Clothes != Outfit.None && !Fishing.Game.Owned.Contains(c.Clothes)).ToList(); if (bare.Count == 0) return;
+        foreach (var c in bare) { c.Clothes = Outfit.None; c.Changed(); }
+        CoatChanged(); Guests.Save(); Fishing.Keep();
     }
 
     public static void AddCoat(Coat c)

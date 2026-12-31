@@ -9,10 +9,13 @@ using System.Threading;
 
 // Gets the newest MeoCung.exe from the public repository and takes its place.
 // latest.txt there holds the SHA-256 of the newest exe: another one than ours means there is something new.
-// shortcut: whoever can write to the repository decides what everybody runs. Sign the exe if this ever leaves the circle of friends.
+// Its second line is the signature of the first, made by release.cmd with a key that never leaves the computer of the maker:
+// whoever gets hold of the repository still cannot decide what everybody runs. Versions from before that only read the first line.
+// shortcut: an older version with its own signature can be put back that way. Sign a version number along when an old version must never run again.
 static class Updater
 {
     public static string Site = "https://raw.githubusercontent.com/namdev26/pet-desktop/main/";
+    public static string PublicKey = "<RSAKeyValue><Modulus>1loq27xKa5c3FmadoGQPJvjbg0qZowT0NjCL9ZEDEmkgz0omRY2f22tmT8ZS32+RuaiWzH/Eu9rvp2hlIIQZuxu6TSXSKJ0s6YKlIjpEXdXwOfbj80g/DTfGxaPSLWKlIzvB6qRhZbjFmwbkQ8rMqWk7zf1cd9ou2BjwUPmKx4xTJAu4IDTBbwmsaZsgsRm82EEjHAEqD81suvCyBhYJGC5Zfb+UZ/XwpdFlD8qKiqoiUH2yYLkopfZFy25RHb5Do4wIOwnClKwK5yk7QqKZLZZ1c27wkGzASO/kALAklIwRA2FZpRxAUrXEuO53aieJEmFfBi5IRmWNSOrAqYiqotm7pt5/92VgN1HHEd9Pmj/Mf77Tl22DRWwVCapXJL0mFZ52kC4oYEzImxzVBiROoFx/T9V3anZj2rcM1xd/Mv1nXd/4FSQDg4eA85tHcxeMHq/SB75BYU2hkAUg1pKfnrIN/1W/l8jeZEIMbtx5wat6IcrH0T3/FMXUI/mF9IwB</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>"; // RSA as XML, put here by tao-khoa.cmd. Empty: updates are not signed yet
     public static string State = "Cập nhật"; // for the button
     public static bool Ready; // there is a newer one
     public static Action Changed = delegate { }; // called on another thread
@@ -102,6 +105,7 @@ static class Updater
         {
             try { job(); }
             catch (WebException) { Say("Chưa kết nối được"); }
+            catch (CryptographicException) { Say("Bản mới lạ quá, không tải nha"); }
             catch (IOException e) { Trouble.Note("update", e); Say("Không ghi được"); Blocked(e.Message); }
             catch (UnauthorizedAccessException e) { Trouble.Note("update", e); Say("Không ghi được"); Blocked(e.Message); }
             finally { busy = 0; }
@@ -111,9 +115,20 @@ static class Updater
 
     static string Wanted()
     {
-        var m = Regex.Match(System.Text.Encoding.ASCII.GetString(Get("latest.txt", 1000)), "^[0-9A-F]{64}");
+        var m = Regex.Match(System.Text.Encoding.ASCII.GetString(Get("latest.txt", 1000)), "^([0-9A-F]{64})(?:\r?\n([A-Za-z0-9+/=]+))?");
         if (!m.Success) throw new WebException("latest.txt makes no sense");
-        return m.Value;
+        if (PublicKey != "" && !Signed(m.Groups[1].Value, m.Groups[2].Value)) throw new CryptographicException("not signed by us");
+        return m.Groups[1].Value;
+    }
+
+    public static bool Signed(string line, string signature)
+    {
+        using (var rsa = new RSACryptoServiceProvider())
+        {
+            rsa.FromXmlString(PublicKey);
+            try { return rsa.VerifyData(System.Text.Encoding.ASCII.GetBytes(line), "SHA256", Convert.FromBase64String(signature)); }
+            catch (FormatException) { return false; }
+        }
     }
 
     static byte[] Get(string file, int most)
@@ -131,5 +146,5 @@ static class Updater
         }
     }
 
-    static string Hash(byte[] b) { using (var h = new SHA256CryptoServiceProvider()) return BitConverter.ToString(h.ComputeHash(b)).Replace("-", ""); }
+    public static string Hash(byte[] b) { using (var h = new SHA256CryptoServiceProvider()) return BitConverter.ToString(h.ComputeHash(b)).Replace("-", ""); }
 }

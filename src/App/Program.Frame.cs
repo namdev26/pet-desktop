@@ -23,14 +23,15 @@ static partial class Program
         last = now; beat += (dt - beat) * .05;
         if (++frame % 2 == 0) { manager.Tick(Math.Min(.05, now - drawn)); drawn = now; }
         Fishing.Tick(dt);
-        if (hidden || away) { Fishing.Adorn(dt, false); return; }
+        if (hidden || away) { Fishing.Adorn(dt, false); Weather.Stop(); return; }
         global::World.Expire(now);
         foreach (var c in Everyone.ToArray()) c.Tick(dt);
         Fishing.Adorn(dt, true);
+        Weather.Tick(dt);
         foreach (var t in things.ToArray()) { t.Tick(dt); if (t.Thing.Gone) { things.Remove(t); Brain.Things.Remove(t.Thing); t.Close(); } }
         foreach (var m in messes.ToArray()) if (!m.Tick(dt)) { messes.Remove(m); m.Close(); }
         if (now - judged > 1) Judge(now);
-        spots = Everyone.SelectMany(c => c.Windows).Concat(things).Concat(Fishing.Windows).Select(c => c.Spot).ToArray();
+        spots = Everyone.SelectMany(c => c.Windows).Concat(things).Concat(Fishing.Windows).Concat(Weather.Windows).Select(c => c.Spot).ToArray();
     }
 
     // Is this computer keeping up? The strain goes up when drawing takes a third of the time of one processor, or a bit more where there are plenty, and slowly down again.

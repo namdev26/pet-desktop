@@ -31,13 +31,13 @@ static class Fishing
             if (p[0] == "left") Left = p.Length > 1 && p[1] == "1";
             if (p[0] == "at" && p.Length == 3 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { x = a; y = b; }
         }
-        Game.Load(text);
+        if (Account.Ready) { var was = new Angler(new Random()); was.Load(text); before = was.Save() == "dried 0" ? "" : was.Save(); } else Game.Load(text);
         Game.Bites = () => { if (window != null) window.Bite(Game.Catch.Rank >= Rank.Rare); };
         Game.Lands = () =>
         {
             var c = Game.Catch;
             latest = Array.IndexOf(Species.All, c);
-            if (window != null) window.Say(c.Name + (c.Rank == Rank.Junk ? "" : " " + Species.Kilos(Game.Weight)) + (Game.Record && c.Rank != Rank.Junk && Game.Book[c.Name].Count > 1 ? " (kỷ lục!)" : "") + "! " + c.Say);
+            if (window != null) window.Say(c.Name + (c.Rank == Rank.Junk ? "" : " " + Species.Kilos(Game.Weight)) + (Game.Record && c.Rank != Rank.Junk ? " (kỷ lục!)" : "") + "! " + c.Say);
             if (c.Rank >= Rank.Rare) { proudUntil = Program.Now + 45; }
             if (c.Rank == Rank.Legend) Party.Begin(Middle, c);
             Crowd.See(null, Guests.Label(Guests.MyCoat), c);
@@ -46,14 +46,34 @@ static class Fishing
         };
     }
     public static void Keep() { Save(); Changed(); }
-    static void Save() { Saves.Write(Saves.Fish, string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\ngiant {4}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0, Haul.Paid) + Throne.Save + Game.Save()); }
+    static void Save() { Saves.Write(Saves.Fish, string.Format(CultureInfo.InvariantCulture, "on {0}\nat {1:0} {2:0}\nleft {3}\ngiant {4}\n", On ? 1 : 0, double.IsNaN(x) ? 0 : x, y, Left ? 1 : 0, Haul.Paid) + Throne.Save + (Account.Ready ? before : Game.Save())); }
+
+    // The bag from before there were accounts. It stays in the file until somebody signs in, and after that in a copy of its own.
+    static string before = "";
+    // True when that was now.
+    public static bool PutAway()
+    {
+        if (before == "") return false;
+        if (Saves.Read(Saves.OldFish) == "") Saves.Write(Saves.OldFish, Saves.Read(Saves.Fish));
+        if (Saves.Read(Saves.OldFish) == "") return false; // no room on the disk
+        before = ""; Save(); return true;
+    }
+    public static IEnumerable<Outfit> OldClothes { get { var was = new Angler(new Random()); string text = Saves.Read(Saves.OldFish); was.Load(text != "" ? text : Saves.Read(Saves.Fish)); return was.Owned; } }
+
+    // The bag as the server has it. quiet: the line has just come up, what was caught meanwhile is no news for the friends.
+    public static void Take(Dictionary<string, object> bag, bool quiet)
+    {
+        int today = Game.Today; int which = Array.IndexOf(Species.All, Game.Take(bag));
+        if (which >= 0 && !quiet) latest = which; else if (Game.Today != today) latest = 99;
+        Changed();
+    }
 
     public static void Switch(bool on) { On = on; until = 0; Save(); Changed(); }
     public static void TurnAround() { Left = !Left; Save(); Changed(); if (window != null) window.Fit(); }
     public static void MoveTo(double left, double top) { x = left; y = top; if (window != null) window.Put(x, y); Save(); }
 
     // It is at the pond right now.
-    public static bool Busy { get { return On && !Scenes.GoingHome && Program.Now > until; } }
+    public static bool Busy { get { return On && Account.Open && !Scenes.GoingHome && Program.Now > until; } }
     // The cat is needed elsewhere. True when it was fishing.
     public static bool GetUp(double seconds)
     {

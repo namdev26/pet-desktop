@@ -17,14 +17,14 @@ class Give : Window
     readonly StackPanel tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
     readonly List<UIElement> counting = new List<UIElement>(); // only for fish
     Species chosen; int n = 1;
-    bool clothes, sure; Wardrobe suit; // sure: asked once already, the fish are gone after that
+    bool clothes, sure, sending; Wardrobe suit; // sure: asked once already, the fish are gone after that. sending: there is no answer yet
 
     public static void Open(string id, string name) { new Give(id, name).Show(); }
 
     // Why no fish can go there right now, or null.
     string Hurdle()
     {
-        if (!Guests.Cloud.Connected) return "Đang mất mạng, chờ chút nha.";
+        if (!Guests.Cloud.Connected || Account.Ready && !Account.Up) return "Đang mất mạng, chờ chút nha.";
         if (clothes ? !Guests.CanDress(id) : !Guests.CanTake(id)) return name + " còn bản cũ, chưa nhận " + (clothes ? "đồ" : "cá") + " được. Nhắn họ bấm Cập nhật nha.";
         if (clothes) return null;
         if (Species.All.All(s => Fishing.Game.Stock(s.Name) == 0)) return "Kho chưa có cá. Vào Câu cá, bật Đi câu trước nha.";
@@ -80,7 +80,7 @@ class Give : Window
         var have = Species.All.Where(s => g.Stock(s.Name) > 0).ToList();
         if (!have.Contains(chosen)) { chosen = have.FirstOrDefault(); n = 1; }
         n = chosen == null ? 0 : Math.Max(1, Math.Min(Math.Min(Angler.Largest, g.Stock(chosen.Name)), n));
-        many.Text = n.ToString(); go.IsEnabled = clothes ? suit != null : n > 0;
+        many.Text = n.ToString(); go.IsEnabled = !sending && (clothes ? suit != null : n > 0);
         string why = Hurdle();
         hurdle.Text = why ?? ""; hurdle.Visibility = why == null ? Visibility.Collapsed : Visibility.Visible;
         row.Visibility = fish.Visibility = why == null ? Visibility.Visible : Visibility.Collapsed;
@@ -119,11 +119,13 @@ class Give : Window
 
     void Hand()
     {
+        if (sending) return;
         if (Hurdle() != null) { Draw(); return; } // the fish would be gone here and never get there
         if (clothes)
         {
             if (suit == null || !Fishing.Game.Enough(suit) || !Guests.Knows(id, suit.Kind)) return;
             if (!sure) { sure = true; Draw(); return; }
+            if (Account.Ready) { var one = suit; Wait("Đã tặng bộ " + one.Name, done => Account.Give(id, one, done)); return; }
             if (!Guests.Send(id, "fish", Angler.PackClothes(suit))) return; // clicked twice
             Fishing.Game.Pay(suit);
             note.Text = "Đã tặng bộ " + suit.Name; suit = null;
@@ -131,9 +133,23 @@ class Give : Window
             return;
         }
         if (chosen == null) return;
+        if (Account.Ready) { var kind = chosen; int count = n; Wait("Đã cho " + count + " " + kind.Name, done => Account.Give(id, kind, count, done)); return; }
         if (!Guests.Send(id, "fish", Angler.Pack(chosen.Name, n))) return; // clicked twice
         Fishing.Game.Move(chosen.Name, -n);
         note.Text = "Đã cho " + n + " " + chosen.Name;
         Fishing.Keep();
+    }
+
+    // The server takes it out of my bag and puts it into the other one, or says why not.
+    void Wait(string worked, Action<Action<string>> give)
+    {
+        sending = true; note.Text = "Đang gửi...";
+        give(wrong =>
+        {
+            sending = sure = false; note.Text = wrong ?? worked;
+            if (wrong == null) suit = null; else if (!IsVisible) Scenes.Remind("Quà cho " + name + " chưa tới: " + wrong);
+            Draw();
+        });
+        Draw();
     }
 }

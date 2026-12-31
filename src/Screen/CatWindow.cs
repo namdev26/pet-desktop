@@ -109,6 +109,7 @@ class CatWindow : Overlay
         var face = new Point(Mind.X, Mind.Y - 80 * Brain.Size);
         var toy = Brain.Things.LastOrDefault(t => t.Kind != Kind.Box && t.Eaten < 1);
         var watch = toy != null ? new Point(toy.X, toy.Y) : mouse;
+        rig.Shake = Mind.Shaking;
         rig.Update(dt, Mind.Mood, Mind.Step, Mind.VX / Brain.Size, Mind.VY / Brain.Size, Mind.Left, watch - face);
         StepPond(dt);
         Place();

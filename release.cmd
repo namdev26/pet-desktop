@@ -1,7 +1,10 @@
 @echo off
-rem Makes a new version ready for everybody: checks, builds, packs, and writes latest.txt, which the Update button looks at.
+rem Makes a new version ready for everybody: checks, builds, packs, signs, and writes latest.txt, which the Update button looks at.
 rem It reaches the others with: git add -A, git commit, git push
 cd /d "%~dp0"
+set KEY=powershell -NoProfile -ExecutionPolicy Bypass -File tools\khoa.ps1
+rem first, so that a missing key does not leave a new exe with an old latest.txt
+%KEY% thu || exit /b 1
 call "%~dp0build.cmd" test || exit /b 1
-powershell -NoProfile -Command "$ErrorActionPreference='Stop'; Compress-Archive -Force MeoCung.exe MeoCung.zip; [IO.File]::WriteAllText((Join-Path $pwd 'latest.txt'), (Get-FileHash MeoCung.exe -Algorithm SHA256).Hash + [char]10)" || exit /b 1
+%KEY% ky || exit /b 1
 type latest.txt

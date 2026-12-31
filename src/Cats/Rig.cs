@@ -17,6 +17,7 @@ public partial class Rig
     double t, since, step, lastVy;
     public bool Alert; // too much going on to yawn
     public double Effort; // how hard it pulls, 0 to 1
+    public double Shake; // seconds it still shakes itself dry
     public bool Cry; // in tears, whatever else it does
     Mood mood;
 

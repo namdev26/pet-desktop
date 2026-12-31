@@ -126,7 +126,7 @@ static class Haul
     {
         if (Lucky == null || !Mine(Lucky) || Round == Paid) return;
         Paid = Round;
-        Fishing.Game.Haul(Giant.Fish(Round), Giant.Weight(Round), Giant.Share(Round));
+        if (Account.Ready) Account.Giant(Round); else Fishing.Game.Haul(Giant.Fish(Round), Giant.Weight(Round), Giant.Share(Round));
         Fishing.Keep();
     }
     public static double After { get { return Since - Ended; } } // since it was won or lost

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Windows.Threading;
 using F = System.Windows.Forms;
 
@@ -14,7 +12,7 @@ static class Guests
     class Guest { public CatWindow Window; public string Id, Line, Name, Status; public int Sign = 1, Caught; public double LeavingSince = -1; } // Sign: see Fishing.Sign
 
     public static Cloud Cloud;
-    public static bool Online, Quiet, Mute; // Quiet: friends see only online or offline. Mute: no meow, no purr
+    public static bool Online, Quiet, Mute, Alone; // Quiet: friends see only online or offline. Mute: no meow, no purr. Alone: does not want an account
     public static string MyName = "", MyCat = "";
     public static readonly HashSet<string> Unpinned = new HashSet<string>(); // friends whose cat should not run about here
     public static Action Changed = delegate { }; // for the page
@@ -37,37 +35,51 @@ static class Guests
             if (key == "online") Online = value == "1";
             if (key == "quiet") Quiet = value == "1";
             if (key == "mute") Mute = value == "1";
+            if (key == "alone") Alone = value == "1";
             if (key == "name") MyName = value;
             if (key == "cat") MyCat = value;
             if (key == "hide") foreach (var id in value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) Unpinned.Add(id);
         }
-        string open = "";
-        try { if (secret != "") open = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(secret), null, DataProtectionScope.CurrentUser)); }
-        catch (CryptographicException e) { Trouble.Note("identity", e); } // from another computer or user: start as someone new
-        catch (FormatException e) { Trouble.Note("identity", e); }
+        Cloud = Make(secret);
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        t.Tick += delegate { if (Online) Tell(); if (Online || guests.Count > 0) { Sync(); Program.ShowState(); } }; // offline: until the last guest has left
+        t.Start();
+        GoOnline();
+    }
 
-        var ui = Dispatcher.CurrentDispatcher;
-        Cloud = new Cloud(open)
+    static readonly object keeping = new object();
+    static Cloud Make(string secret)
+    {
+        var ui = Dispatcher.CurrentDispatcher; Cloud made = null;
+        made = new Cloud(secret)
         {
-            Keep = s => Saves.Write(Saves.Secret, Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser))),
+            Keep = s => { lock (keeping) { if (made != Cloud) return; Saves.Lock(Saves.Secret, s); } ui.BeginInvoke(new Action(Account.KeepFriends)); }, // one that was replaced may still have a word on its way
             Changed = () => ui.BeginInvoke(new Action(() => { Sync(); Changed(); Program.ShowState(); })),
             Arrived = l => ui.BeginInvoke(new Action(() => Open(l))),
             PutOut = name => ui.BeginInvoke(new Action(() => Scenes.Remind("Bạn đã rời hội" + (name == null ? "" : " " + name)))),
             Cried = (g, words) => ui.BeginInvoke(new Action(() => CryOut(g, words))),
             Refused = () => ui.BeginInvoke(new Action(() => Scenes.Remind("Ảnh chưa gửi được, server từ chối"))),
             Trouble = (where, e) => { if (!(e is System.Net.WebException)) Trouble.Note("friends " + where, e); },
+            Alone = Account.Ready, // until the account has had a look
         };
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        t.Tick += delegate { if (Online) Tell(); if (Online || guests.Count > 0) { Sync(); Program.ShowState(); } }; // offline: until the last guest has left
-        t.Start();
-        if (Online && Cloud.Ready) { Tell(); Cloud.Start(); }
+        return made;
     }
+    // From here on I am somebody else for the friends: the one another computer of mine is, or with "" nobody yet.
+    public static void Adopt(string secret)
+    {
+        Cloud.Stop();
+        lock (keeping) { Cloud = Make(secret); Saves.Lock(Saves.Secret, secret); }
+        Invited.Clear(); told.Clear();
+        GoOnline(); Changed();
+    }
+    public static void GoOnline() { if (Online && Cloud.Ready && Account.Knows(Cloud.Id)) { Tell(); Cloud.Start(); } }
 
     public static void Save()
     {
-        Saves.Write(Saves.Friends, string.Join("\n", "online " + (Online ? 1 : 0), "quiet " + (Quiet ? 1 : 0), "mute " + (Mute ? 1 : 0), "name " + MyName.Replace('\n', ' '), "cat " + MyCat.Replace('\n', ' '), "hide " + string.Join(" ", Unpinned)));
+        Saves.Write(Saves.Friends, string.Join("\n", "online " + (Online ? 1 : 0), "quiet " + (Quiet ? 1 : 0), "mute " + (Mute ? 1 : 0), "alone " + (Alone ? 1 : 0), "name " + MyName.Replace('\n', ' '), "cat " + MyCat.Replace('\n', ' '), "hide " + string.Join(" ", Unpinned)));
         if (Online) Tell();
         Sync();
+        Account.KeepHerd();
     }
 
     public static void Pin(IEnumerable<string> ids, bool show)
@@ -79,7 +91,7 @@ static class Guests
     public static void Switch(bool on)
     {
         Online = on;
-        if (on) { WakeMine(); Tell(); Cloud.Start(); } else Cloud.Stop();
+        if (on) { WakeMine(); GoOnline(); Account.Befriend(); } else Cloud.Stop();
         Save();
         Changed();
     }
@@ -250,20 +262,19 @@ static class Guests
         var f = Cloud.Friends().FirstOrDefault(x => x.Id == l.From);
         if (f == null) return;
         var guest = guests.FirstOrDefault(g => g.Id == l.From && g.LeavingSince < 0);
+        if (Account.Ready && l.Kind == "fish" && !string.IsNullOrEmpty(l.Text)) { Scenes.Remind(f.Name + " tặng quà nhưng đang dùng bản cũ, quà chưa tới được. Nhắn họ bấm Cập nhật nha"); return; } // whatever that app says, it is not from the server
         string fish; int n;
         if (l.Kind == "fish" && Fishing.Game.Unpack(l.Text, out fish, out n))
         {
             Fishing.Keep();
-            var when = new DateTime(1970, 1, 1).AddMilliseconds(l.At).ToLocalTime();
-            Scenes.Remind(new Note { Text = "🐟 Cho bạn " + n + " " + fish + " nè!", Time = Office.Show(when.TimeOfDay), Who = f.Name }, guest == null ? null : guest.Window.Mind);
+            Unwrap(l.From, f.Name, l.At, fish, n);
             return;
         }
         Wardrobe suit; bool had;
         if (l.Kind == "fish" && Fishing.Game.UnpackClothes(l.Text, out suit, out had))
         {
             Fishing.Keep();
-            var when = new DateTime(1970, 1, 1).AddMilliseconds(l.At).ToLocalTime();
-            Scenes.Remind(new Note { Text = "🎁 Tặng bạn bộ " + suit.Name + (had ? "! Có rồi nên thành cá nha" : " nè!"), Time = Office.Show(when.TimeOfDay), Who = f.Name, Open = Program.ShowCloset }, guest == null ? null : guest.Window.Mind);
+            Unwrap(l.From, f.Name, l.At, suit, had);
             return;
         }
         if (l.Kind == "note")
@@ -292,6 +303,16 @@ static class Guests
         if (mine == null) return;
         if (l.Kind == "pet") { mine.Mind.Stay(Mood.Happy, 3, null); if (!mine.Coat.IsDog) Voice.Purr(); }
         mine.Mind.Tell(f.Name + (l.Kind == "pet" ? " vuốt nè~" : l.Kind == "fish" ? " cho cá nè!" : " chọc nè!"), 6);
+    }
+
+    // A present that is in the bag already. name: of the giver, for as long as the friends have not come yet.
+    public static void Unwrap(string from, string name, long at, string fish, int n) { Unwrap(from, name, at, "🐟 Cho bạn " + n + " " + fish + " nè!", null); }
+    public static void Unwrap(string from, string name, long at, Wardrobe suit, bool had) { Unwrap(from, name, at, "🎁 Tặng bạn bộ " + suit.Name + (had ? "! Có rồi nên thành cá nha" : " nè!"), Program.ShowCloset); }
+    static void Unwrap(string from, string name, long at, string words, Action open)
+    {
+        var f = Cloud.Friends().FirstOrDefault(x => x.Id == from); var guest = guests.FirstOrDefault(g => g.Id == from && g.LeavingSince < 0);
+        if (f == null && !Cloud.Knows(from)) return; // the server takes presents from anybody who has my number: they are in the bag, but strangers do not get to write on my screen
+        Scenes.Remind(new Note { Text = words, Time = Office.Show(new DateTime(1970, 1, 1).AddMilliseconds(at).ToLocalTime().TimeOfDay), Who = f != null ? f.Name : string.IsNullOrEmpty(name) ? "Bạn bè" : name, Open = open }, guest == null ? null : guest.Window.Mind);
     }
 
     static readonly HashSet<string> told = new HashSet<string>(); // invitations I know of

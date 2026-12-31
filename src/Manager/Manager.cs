@@ -116,6 +116,7 @@ class Manager : Window
     TextBlock herdTitle;
     TextBlock status;
     int turn;
+    readonly DockPanel all = new DockPanel(); Welcome welcome; // welcome: there only while it is needed
 
     // ---- small parts, also used by the planner ----
 
@@ -206,24 +207,45 @@ class Manager : Window
         foot.Children.Add(status);
         var quit = Press(Text("Tắt hẳn", 13.5, true), Brushes.White, "Tắt hẳn app", Program.Quit);
         hide = Press(Text("", 13.5, true), Brushes.White, "Giấu hoặc hiện mèo", Program.ToggleHidden);
-        update = Press(Text("", 13.5, true), Brushes.White, "Cập nhật app", () => { if (Updater.Ready) Updater.Install(() => Dispatcher.BeginInvoke(new Action(Program.Quit))); else Updater.Check(); });
+        update = Press(Text("", 13.5, true), Brushes.White, "Cập nhật app", Renew);
         update.ToolTip = Tip("Tải bản mới nhất từ GitHub, tự thay và mở lại. Mèo, bạn bè và cài đặt giữ nguyên.");
         foreach (var b in new[] { quit, hide, update }) { b.Padding = new Thickness(16, 7, 16, 7); b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); foot.Children.Add(b); }
 
-        var all = new DockPanel();
         var bottom = new Border { Child = foot, Background = Brushes.White, BorderBrush = Edge, BorderThickness = new Thickness(0, 1.5, 0, 0) };
         var left = new Border { Child = side, Background = Side };
         DockPanel.SetDock(bottom, Dock.Bottom); DockPanel.SetDock(left, Dock.Left);
         all.Children.Add(bottom); all.Children.Add(left); all.Children.Add(stage);
-        Content = all;
+        var both = new Grid(); both.Children.Add(all); Content = both;
 
         Closing += (s, e) => { e.Cancel = true; Hide(); };
         Open(Guests.Online ? 2 : 0);
         Sync();
+        Account.Changed += Greet; Greet();
     }
+
+    // The way in fills the window. Who plays alone does not see it again until they ask for it.
+    void Greet()
+    {
+        bool wanted = Account.Ready && !Account.SignedIn && !Guests.Alone;
+        if (wanted && welcome == null)
+        {
+            welcome = new Welcome { SignIn = Account.SignIn, Cancel = Account.CancelSignIn, Offline = () => { Guests.Alone = true; SetMode(false); Guests.Save(); Greet(); }, Update = Renew };
+            ((Grid)Content).Children.Add(welcome); all.Visibility = Visibility.Collapsed;
+        }
+        else if (!wanted && welcome != null)
+        {
+            ((Grid)Content).Children.Remove(welcome); welcome = null; all.Visibility = Visibility.Visible;
+            if (Account.SignedIn) { SetMode(Cloud.Ready); if (editor != null) CloseEditor(); }
+        }
+        if (welcome != null) { welcome.Problem = Account.Problem; welcome.Waiting = Account.Busy; welcome.Fresh = Updater.Ready; }
+    }
+    public void AskWho() { Guests.Alone = false; Guests.Save(); Greet(); if (welcome != null) welcome.Problem = null; } // what went wrong last time is over
+
+    void Renew() { if (Updater.Ready) Updater.Install(() => Dispatcher.BeginInvoke(new Action(Program.Quit))); else Updater.Check(); }
 
     void SetMode(bool on)
     {
+        if (on && !Account.Open) { AskWho(); return; }
         if (on != Guests.Online) Guests.Switch(on);
         if (on) Open(2); else if (menu[2].IsChecked == true) Open(0);
         Sync();
@@ -385,6 +407,7 @@ class Manager : Window
         toyStates[Kind.Box].Text = Program.IsOut(Kind.Box) ? "Cất" : "Đặt";
         ((TextBlock)update.Content).Text = Updater.State;
         update.Background = Updater.Ready ? Yellow : Brushes.White;
+        if (welcome != null) welcome.Fresh = Updater.Ready;
         ((TextBlock)hide.Content).Text = Program.Hidden ? "Hiện mèo" : "Giấu mèo";
     }
 
@@ -392,6 +415,7 @@ class Manager : Window
     {
         Showing = IsVisible && WindowState != WindowState.Minimized;
         if (!Showing || !IsActive) return; // the portraits hold still while you work elsewhere
+        if (welcome != null) { welcome.Tick(dt); return; }
         if (editor != null) { editor.Tick(dt); return; }
         if (menu[0].IsChecked != true) return;
         turn++;

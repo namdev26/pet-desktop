@@ -1,0 +1,16 @@
+{
+  "name": "meo-cung",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  // everybody is in this one room. A new version waits five minutes for it to fall asleep, on a busy day in vain, and what is only in memory is gone: first node admin.js save, then
+  // deploy with --durable-objects-code-update-mode immediate
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "exports": { "Room": { "type": "durable-object", "storage": "sqlite" } },
+  // no secrets in here: npx wrangler secret put GOOGLE_SECRET, npx wrangler secret put ADMIN_KEY
+  "vars": {
+    "GOOGLE_ID": "930000825191-7bubknntile85ie4p12u24qh2q10cra1.apps.googleusercontent.com",
+    "OLD_UNTIL": "1799082000000", // milliseconds: identities from before this moment may bring their clothes
+    "FIREBASE_PROJECT": "desktop-pets-aadab"
+  }
+}

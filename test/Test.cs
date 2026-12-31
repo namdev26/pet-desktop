@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using D = System.Drawing;
 
 // Test.exe [preview.png] [screenshot.png ...]: checks the cats' behaviour, then draws every pose and cat.ico.
+// Test.exe rules: writes server/src/rules.json, what the server has to know of fish and clothes.
 static class Test
 {
     static void Check(bool ok, string what) { if (!ok) throw new Exception("FAIL: " + what); }
@@ -15,7 +16,9 @@ static class Test
     [STAThread]
     static void Main(string[] a)
     {
-        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots(); Guilded();
+        if (a.Length > 0 && a[0] == "rules") { File.WriteAllText(RulesFile, Rules()); return; }
+        Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots(); Guilded(); Judged(); Presents(); Lined(); Signed(); Welcomed(); Storms();
+        Check(File.Exists(RulesFile) && File.ReadAllText(RulesFile).Replace("\r", "") == Rules(), "the server has other fish or prices: run Test.exe rules in the folder of the project");
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");
         Check(string.Join(" ", Herd.Parse("", 4)) == "1 1 1 1", "first start shows every cat");
         Check(Herd.ParseSize("") == .55 && Herd.ParseSize("80") == .8 && Herd.ParseSize("9999") == 1.2 && Herd.ParseSize("x") == .55, "reads the saved size");
@@ -24,6 +27,44 @@ static class Test
         foreach (var f in a.Skip(1))
             using (var b = new D.Bitmap(f))
                 foreach (var l in new Eyes().Find(b, new D.Rectangle[0])) Console.WriteLine("{0}: x {1}-{2}, y {3}", Path.GetFileName(f), l.X1, l.X2, l.Y);
+    }
+
+    // The rain cloud: comes to an end whatever the cats do, stays on the screen, and leaves nobody standing.
+    static void Storms()
+    {
+        double old = Brain.Size; int hats = 0, dodged = 0, most = 0, pops = 0; double longest = 0;
+        for (int seed = 0; seed < 120; seed++)
+        {
+            Brain.Size = seed % 3 == 0 ? .3 : seed % 3 == 1 ? .55 : 1.2; Brain.Things.Clear(); Brain.Cats.Clear();
+            var rnd = new Random(seed); var w = new World { Floors = new[] { new Ledge(0, 1920, 1032), new Ledge(1920, 3840, 900) }, Ledges = Enumerable.Range(0, 6).Select(k => { double x = rnd.Next(3300); return new Ledge(x, x + 300, 250 + rnd.Next(600)); }).ToArray() };
+            for (int k = 0; k <= seed % 4; k++) Brain.Cats.Add(new Brain(rnd.Next(100, 3700), 0, new Random(seed * 9 + k)) { Dog = k == 2, Clothes = k == 0 && seed % 2 == 0 ? Outfit.Rain : Outfit.None });
+            for (int i = 0; i < 300; i++) foreach (var c in Brain.Cats) c.Update(.016, w, new Point());
+            while (!Storm.Fits(Brain.Cats[0])) Brain.Cats[0].Update(.016, w, new Point());
+            var s = new Storm(Brain.Cats[0], w, rnd); double t = 0, before = 9;
+            while (s.Step(.016, w, Brain.Cats))
+            {
+                t += .016;
+                foreach (var c in Brain.Cats) { c.Update(.016, w, new Point()); if (c.Mood == Mood.Run && c.WordsLeft > 0) dodged++; }
+                if (seed % 10 == 9 && Math.Abs(t - 14) < .01) Brain.Cats[0].Set(Mood.Held, 0); // picked up by the user, and put down
+                if (seed % 10 == 9 && Math.Abs(t - 18) < .01) Brain.Cats[0].Drop();
+                if (s.Popped < before) { pops++; Check(before > .7, "it does not flicker"); } before = s.Popped;
+                Check(t < 90 && !double.IsNaN(s.X + s.Y + s.Size), "the cloud does not come to an end, " + seed);
+                Check(s.X > -300 * Brain.Size && s.X < 3840 + 300 * Brain.Size, "the cloud left the screen: " + s.X);
+                most = Math.Max(most, s.Drops.Count + s.Bits.Count);
+            }
+            longest = Math.Max(longest, t); if (s.Hatted) hats++; Check(!s.Hatted || seed % 2 == 0, "a hat is only for a raincoat");
+            s.Free(); Check(Brain.Cats.All(c => c.Out || c.Free || c.Mood != Mood.Sit || c.Since < 25), "nobody is kept");
+        }
+        Console.WriteLine("Rain: {0} hats out of 60, at most {1} drops, {2:0} s at the longest, pops up {3:0.0} times", hats, most, longest, pops / 120.0);
+        Check(hats > 40 && pops > 100 && dodged > 1000 && most < 260, "the raincoat gets its hat, the others run"); Brain.Cats.Clear();
+        // shaking itself dry it stays whole
+        foreach (var coat in Art.Coats.Concat(new[] { Art.Dog })) for (int i = 0; i < 28; i++)
+        {
+            var rig = new Rig(2) { Cutout = true }; for (int k = 0; k < 90; k++) rig.Update(.016, Mood.Sit, 0, 0, 0, i % 2 == 0, new Vector());
+            rig.Shake = i / 30.0; var g = new DrawingGroup(); using (var dc = g.Open()) rig.Draw(dc, coat, false);
+            Check(new Rect(0, 0, Art.W, Art.H).Contains(g.Bounds), "cut off while it shakes itself: " + coat.Name + " " + g.Bounds);
+        }
+        Brain.Size = old;
     }
 
     // The fish that everybody pulls out together: the same for all, and neither a gift nor hopeless.
@@ -495,6 +536,103 @@ static class Test
         Console.WriteLine(spoken + " lines for " + Wardrobe.All.Length + " costumes");
         var old = Coat.Load("1\tPlain\t#FFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#E9504A\tBơ", out n); Check(old != null && old.Clothes == Outfit.None && !old.Modern && !old.Dresses, "cats from before there were clothes");
         old = Coat.Load("1\tPlain\t#FEFFFFFF\t#FFFFFF\t#FFFFFF\t-\tBow\t#FEE9504A\tBơ", out n); Check(old.Dresses && old.Newest == Outfit.Witch, "a version that ends with the witch is not given what came later, it would be lost");
+    }
+
+    const string RulesFile = "server/src/rules.json";
+    static string Rules()
+    {
+        var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+        Func<IEnumerable<object>, string> list = all => "[\n    " + string.Join(",\n    ", all.Select(json.Serialize)) + "\n  ]";
+        Func<Species, object> fish = s => new { name = s.Name, rank = (int)s.Rank, least = s.Least, most = s.Most, worth = s.Worth };
+        Func<IEnumerable<KeyValuePair<string, int>>, Dictionary<string, int>> price = p => p.ToDictionary(x => x.Key, x => x.Value);
+        long length = Giant.Start(1000000) / 1000000; int spread = (int)Enumerable.Range(0, 5000).Max(k => Giant.Start(k) - k * length - (long)Giant.Gather); // private in there, but they show
+        // some rounds with what comes out of them, so that the server can try its own version of Giant
+        var check = Enumerable.Range(0, 20).Select(k => 3997000L + 7919 * k).Select(k => { long r = Giant.Start(k); return (object)new { slot = k, round = r, fish = Giant.Fish(r).Name, weight = Giant.Weight(r), share = Giant.Share(r).ToDictionary(x => x.Key.Name, x => x.Value) }; });
+        return "{\n  \"species\": " + list(Species.All.Select(fish)) + ",\n  \"giants\": " + list(Species.Giants.Select(fish))
+            + ",\n  \"clothes\": {\n    " + string.Join(",\n    ", Wardrobe.All.Select(w => json.Serialize(w.Kind.ToString()) + ": " + json.Serialize(price(w.Price)))) + "\n  },\n  \"guild\": " + json.Serialize(price(Guild.Price))
+            + ",\n  \"slot\": " + length + ",\n  \"spread\": " + spread + ",\n  \"gather\": " + Giant.Gather + ",\n  \"check\": " + list(check) + "\n}\n";
+    }
+
+    // The pond when the server decides: it asks, waits for the answer, and never knows better.
+    static void Judged()
+    {
+        var a = new Angler(new Random(1)); var asked = new List<double>(); int out_ = 0, bites = 0, lands = 0;
+        a.Load("5 1 Cá rô\nown Straw"); a.Bites = () => bites++; a.Lands = () => lands++;
+        a.Obey(new Judge { Bite = asked.Add, Land = () => out_++ });
+        Action<double, bool> run = (seconds, touched) => { for (double t = 0; t < seconds; t += .05) a.Step(.05, touched); };
+        Check(a.Book.Count == 0 && a.Owned.Count == 0, "what was on this computer does not count");
+        run(600, true); Check(asked.Count == 0 && a.Now == Angler.Doing.Waiting && a.Nibble == 0, "nothing bites without a line");
+        a.Cast(40, 0); run(38, true); Check(asked.Count == 0 && a.Nibble > 0, "a nibble first");
+        run(5, true); Check(asked.Count == 1 && a.Now == Angler.Doing.Waiting && a.Nibble > .99, "asks once, and it goes on nibbling until there is an answer: " + a.Nibble);
+        run(9, true); Check(asked.Count == 1 && a.Nibble == 0, "but not for hours: " + a.Nibble);
+        a.Again(); run(1, true); Check(asked.Count == 2, "asks again when it was too early or the line was down");
+        var bag = Line.Read("{\"fish\":{\"Cá rô\":[1,0.5,3],\"Cá lóc\":[0,0,2],\"Cá lạ\":[1,1,1]},\"own\":[\"Pirate\",\"Tank\",\"None\"],\"dried\":12,\"today\":7,\"left\":493}");
+        Check(a.Take(bag) == Species.Find("Cá rô") && a.Take(bag) == null && a.Dried == 12 && a.Today == 7 && a.Stock("Cá rô") == 3 && a.Book["Cá rô"].Count == 1 && a.Stock("Cá lóc") == 2 && !a.Book.ContainsKey("Cá lóc") && a.Book.Count == 1 && a.Owned.SetEquals(new[] { Outfit.Pirate }), "reads the bag, and what is new in it only once");
+        a.Hook(Species.Find("Cá rô"), .6, 7); Check(a.Now == Angler.Doing.Bite && bites == 1 && a.Catch.Name == "Cá rô" && a.Weight == .6, "on the hook");
+        a.Hook(Species.Find("Cá lóc"), 1, 7); Check(a.Catch.Name == "Cá rô", "the same answer twice changes nothing");
+        run(60, false); Check(a.Now == Angler.Doing.Bite, "waits for somebody to pull");
+        run(1, true); Check(a.Now == Angler.Doing.Landed && lands == 1 && out_ == 1 && a.Record && a.Stock("Cá rô") == 3 && a.Today == 7 && a.Dried == 12, "it is out at once, but only the server puts it into the bag");
+        a.Cast(50, -5); Check(a.Now == Angler.Doing.Landed, "the catch is shown before the next cast");
+        run(5, true); Check(a.Now == Angler.Doing.Waiting && a.Since < 1, "thrown again");
+        run(48, true); Check(asked.Count == 2, "takes as long as the server says"); run(3, true); Check(asked.Count == 3, "then asks");
+        // no line when it comes out: it sits there until there is a new cast
+        a.Hook(Species.Find("Chiếc dép"), .1, 6); run(600, true); Check(a.Now == Angler.Doing.Waiting && asked.Count == 3 && out_ == 2, "no new cast, no fish");
+        // another computer of the same user
+        double since = a.Since; a.Cast(40, 0); Check(a.Since == since, "its cast does not throw mine again"); int spoken = bites;
+        a.Hook(Species.Find("Cá lóc"), 1, 7); Check(a.Now == Angler.Doing.Bite && bites == spoken, "its bite is here as well, without a word");
+        a.Cast(40, -5); Check(a.Now == Angler.Doing.Waiting && lands == 2, "its catch ends that");
+        a.Cast(40, 90000); run(1, true); Check(asked.Count == 3 && a.Nibble > 0, "a line from yesterday does not bite in the first second"); run(5, true); Check(asked.Count == 4, "but soon");
+        a.Cast(40, 0); for (double t = 0; t < 300; t += .05) a.Step(.05, false); Check(asked.Count == 5 && asked[4] > .5 && asked[0] == 0, "says how calm it was: " + asked[4]);
+        a.Hook(null, 1, 6); run(5, true); Check(out_ == 3 && a.Now == Angler.Doing.Landed, "a fish this version does not know comes out as well");
+    }
+
+    // The server lets everybody give who knows my number.
+    static void Presents()
+    {
+        var notes = (List<Note>)typeof(Scenes).GetField("waiting", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+        Guests.Cloud = new Cloud("me\nr\nCODE22\nfriend");
+        Guests.Unwrap("stranger", "Chữ gì cũng được", 0, "Cá rô", 1); Check(notes.Count == 0, "strangers write nothing on my screen");
+        Guests.Unwrap("friend", "Mun", 0, "Cá rô", 1); Check(notes.Count == 1 && notes[0].Who == "Mun", "friends do, also before the line is up");
+        notes.Clear(); Guests.Cloud = null;
+    }
+
+    // What comes from the server and from the browser.
+    static void Lined()
+    {
+        foreach (var bad in new[] { "", "q", "{", "[1]", "7", "\"x\"", "{\"t\":}" }) Check(Line.Read(bad) == null, "nothing to read: " + bad);
+        var m = Line.Read("{\"t\":\"cast\",\"id\":4294967295,\"need\":40.5}"); Check(Cloud.Str(m, "t") == "cast" && Cloud.Num(m, "id") == 4294967295 && Cloud.Str(m, "no") == null, "reads a message");
+        string code, no; const string State = "s-_1";
+        Check(Line.Ours("GET /?state=s-_1&code=4%2F0A HTTP/1.1\r\nHost: x\r\n\r\n", State, out code, out no) && code == "4/0A" && no == null, "Google comes back with a code");
+        Check(Line.Ours("GET /?error=access_denied&state=s-_1 HTTP/1.1\r\n\r\n", State, out code, out no) && code == null && no != null, "or without one");
+        foreach (var bad in new[] { "", "GET / HTTP/1.1", "GET /favicon.ico HTTP/1.1", "GET /?code=1 HTTP/1.1", "GET /?code=1&state=other HTTP/1.1", "GET /?state=s-_1 HTTP/1.1", "POST /?code=1&state=s-_1 HTTP/1.1", "GET /x?code=1&state=s-_1 HTTP/1.1" }) Check(!Line.Ours(bad, State, out code, out no) && code == null && no == null, "somebody else: " + bad);
+    }
+
+    // The way in fits into every window, in all three states.
+    static void Welcomed()
+    {
+        foreach (var size in new[] { new Size(684, 381), new Size(864, 633), new Size(684, 900), new Size(1920, 1040) })
+            for (int state = 0; state < 3; state++)
+            {
+                var w = new Welcome { Waiting = state == 1, Problem = state == 2 ? "Máy chưa cho đăng nhập, khởi động lại máy rồi thử lại nha" : null };
+                w.Measure(size); w.Arrange(new Rect(size)); w.Tick(.1); w.UpdateLayout();
+                var column = w.Children.OfType<System.Windows.Controls.StackPanel>().Single();
+                var box = column.TransformToAncestor(w).TransformBounds(new Rect(column.RenderSize));
+                Check(new Rect(size).Contains(box), "the buttons are inside a window of " + size + ": " + box);
+                new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32).Render(w);
+            }
+    }
+
+    static void Signed()
+    {
+        string was = Updater.PublicKey, line = new string('A', 64);
+        using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+        {
+            Updater.PublicKey = rsa.ToXmlString(false);
+            string good = Convert.ToBase64String(rsa.SignData(System.Text.Encoding.ASCII.GetBytes(line), "SHA256"));
+            Check(Updater.Signed(line, good), "an update signed with our key is taken");
+            Check(!Updater.Signed(line.Replace('A', 'B'), good) && !Updater.Signed(line, "") && !Updater.Signed(line, "x"), "and nothing else is");
+        }
+        Updater.PublicKey = was;
     }
 
     static void Sight()

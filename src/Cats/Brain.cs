@@ -73,7 +73,7 @@ public class Brain
     public void Stir() { if (Free && Grounded) Set(Mood.Sit, .1); }
     public Note Note; // holds this up until the user has clicked it
     public bool Free { get { return !Out && !staying && Note == null && Mood != Mood.Held; } }
-    bool Grounded { get { return Mood != Mood.Held && Mood != Mood.Fall && Mood != Mood.Jump && Mood != Mood.Tumble; } }
+    public bool Grounded { get { return Mood != Mood.Held && Mood != Mood.Fall && Mood != Mood.Jump && Mood != Mood.Tumble; } }
 
     public void Tell(string words, double seconds) { Words = Mine(words); WordsLeft = seconds; }
 
@@ -93,6 +93,35 @@ public class Brain
         MockAt(spot, words ?? "");
         if (message == null) { Stay(m, seconds, words); if (left != null) Left = left.Value; return; } // was there already
         then = m; thenFor = seconds; thenLeft = left;
+    }
+
+    public double Shaking; // seconds it still shakes the water off
+
+    // Out of the rain in a panic, no telling where to: to either side, near or far, up and down, or a hop onto something. False when it cannot run right now.
+    public bool Dodge(World w, string words)
+    {
+        var on = Under(w, X, Y);
+        if (!Free || !Grounded || on == null) return false;
+        if (!Dog && rnd.NextDouble() < .3 && PlanHop(w)) { Pouncing = false; Leap(); }
+        else
+        {
+            double left = X - on.Value.X1 - Margin, right = on.Value.X2 - Margin - X, side = rnd.Next(2) * 2 - 1;
+            if ((side < 0 ? left : right) < 250 * Size) side = -side;
+            Set(Mood.Run, 0); laps = rnd.Next(4) == 0 ? 1 : 0; targetX = X + side * Math.Min(side < 0 ? left : right, Rand(260, 1900) * Size);
+        }
+        Tell(words, ReadingTime(words) - 1.5);
+        return true;
+    }
+
+    // One hop on the spot. False when it cannot.
+    public bool Bounce(string words, Mood m, double seconds)
+    {
+        if (Out || !Grounded) return false;
+        Set(Mood.Sit, 0);
+        targetX = X; targetY = Y; Pouncing = false;
+        Leap(true);
+        message = words; then = m; thenFor = seconds; thenLeft = Left;
+        return true;
     }
 
     // No longer has to stay.
@@ -164,7 +193,7 @@ public class Brain
     public void Update(double dt, World w, Point cursor)
     {
         if (Out) return;
-        Age += dt; Since += dt; WordsLeft -= dt;
+        Age += dt; Since += dt; WordsLeft -= dt; Shaking = Math.Max(0, Shaking - dt);
         if (Mood == Mood.Held) return;
         if (Mood == Mood.Fall || Mood == Mood.Jump || Mood == Mood.Tumble) { Fly(dt, w); return; }
 
