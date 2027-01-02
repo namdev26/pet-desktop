@@ -138,6 +138,16 @@ static class Screens
     static void All()
     {
         Page("01-bang-tin", () => window.Open(Tab.Feed), Normal, Small, Full);
+        Page("01-trang-2", () => { window.Open(Tab.Feed); Press(window, "Xem thêm bài"); });
+        Page("01-dang-cau", () => { Fishing.On = true; window.Open(Tab.Feed); }); Fishing.On = false;
+        Page("01-vong-nut", () => { window.Open(Tab.Feed); Press(window, "Linh, online"); }); Page("01-vong-nut-trai", () => { window.Open(Tab.Feed); Press(window, "cupbien, đã về"); });
+        Page("02-xem-anh", () => { window.Open(Tab.Feed); window.ShowPost("p0"); }, Normal, Small, Full); Page("02-giay", () => window.ShowPost("p4"));
+        Page("02-trum-ho", () => { People(8); window.Open(Tab.Home); window.Open(Tab.Feed); Press(window, "Xem thêm bài"); }); Page("02-trum-ho-to", () => window.ShowPost("p6")); People(5, 1);
+        foreach (var k in new[] { 2, 5, 3 }) { string id = "p" + k; Page("02-bai-" + k, () => window.ShowPost(id)); }
+        Page("02-dang-viet", () => { window.ShowPost("p0"); var box = Find<TextBox>(window, "Viết bình luận"); box.Text = "đang viết dở"; var p = Feed.All.First(x => x.Id == "p0"); p.Comments.Add(new Comment { Id = "new", From = "f1", Name = "Quân", Text = "mới tới", At = Guests.Cloud.Now }); window.Sync(); Check(Find<TextBox>(window, "Viết bình luận") == box && box.Text == "đang viết dở", "news do not take away what is being written"); });
+        Page("01-40-bai", () => { People(20); Posts(40); window.Open(Tab.Home); window.Open(Tab.Feed); int n = 1; while (Find<Button>(window, "Xem thêm bài") != null && n < 20) { Press(window, "Xem thêm bài"); n++; } Check(n == 10, "40 posts are on 10 lines, not " + n); });
+        Page("01-20-ban", () => { People(20); window.Open(Tab.Feed); });
+        Page("01-khong-ban", () => { People(0); Posts(0); window.Open(Tab.Feed); }); Page("01-mat-mang", () => { People(5, 0, false); window.Open(Tab.Feed); }); People(5, 1); Posts(8);
         Page("03-chuong", () => { window.Open(Tab.Feed); Press(window, "Thông báo"); });
         Page("04-ban-be", () => window.Open(Tab.Friends));
         Page("08-cau-ca", () => window.Open(Tab.Fish));

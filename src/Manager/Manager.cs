@@ -76,7 +76,7 @@ partial class Manager : Window
         foreach (var p in new[] { new { T = Tab.Feed, N = "Bảng tin", P = (FrameworkElement)new Icon("photos", 66, true) }, new { T = Tab.Friends, N = "Bạn bè", P = (FrameworkElement)both }, new { T = Tab.Fish, N = "Câu cá", P = (FrameworkElement)rod }, new { T = Tab.Closet, N = "Tủ đồ", P = (FrameworkElement)new Icon("shirt", 62, true) }, new { T = Tab.Shop, N = "Cửa hàng", P = (FrameworkElement)new Icon("shop", 64, true) }, new { T = Tab.Home, N = "Nhà mình", P = (FrameworkElement)new Icon("house", 62, true) } })
         { var to = p.T; docks[to] = new Door(p.N, p.P, () => Open(to)); row.Children.Add(docks[to].Button); }
 
-        closet = new Closet(); home = new HomePage(null); house = new HomePage(""); feed = new FeedPage();
+        closet = new Closet(); home = new HomePage(null); house = new HomePage(""); feed = new FeedPage(this);
         views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage().View; views[Tab.Fish] = new View { Body = Scroll(FishPage.Make()) }; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
         views[Tab.Settings] = new SettingsPage().View; views[Tab.Hours] = new View { Body = Scroll(Planner.Make()) };
         foreach (var v in views) v.Value.Dock = v.Key; house.View.Dock = Tab.Friends;
@@ -153,6 +153,20 @@ partial class Manager : Window
     }
     public void CloseLayer() { if (layer.Children.Count == 0) return; layer.Children.Clear(); var gone = closed; closed = null; if (gone != null) gone(); }
 
+    PostView reading;
+    public void Show(Post p) { var v = new PostView(p, CloseLayer); Layer(v.Body, 0, 0, true, () => reading = null); reading = v; }
+
+    // What one can do with a friend, in a ring around its cat. x, y: between its feet
+    public void Ring(Friend f, double zoom, double x, double y)
+    {
+        string id = f.Id, name = f.Name; bool here = !Guests.Unpinned.Contains(id), left = x < 165, right = x > W - 165; var ring = new Canvas { Width = W, Height = H }; int i = 0;
+        var away = new Border { Width = 9000, Height = 9000, Background = Palette.Brush("#4D3A1E14") }; away.MouseLeftButtonDown += delegate { CloseLayer(); }; Canvas.SetLeft(away, -4000); Canvas.SetTop(away, -4000); ring.Children.Add(away);
+        var cat = Ui.Stand(ring, FriendsPage.Stand(new Cast(), f, zoom), zoom, x, y); cat.IsHitTestVisible = false; Ui.Put(ring, Ui.Tag(name + ", " + FriendsPage.State(f), null, 260), Math.Max(90, x), y + 7, .5);
+        Action<string, string, Action> add = (icon, what, act) => { double a = (left ? 95 - 35 * i : right ? 85 + 35 * i : 200 - 44 * i) * Math.PI / 180; i++; Ui.Put(ring, Ui.Pic(icon, 54, what, () => { CloseLayer(); act(); }, true), x + 124 * Math.Cos(a), y - 50 - 124 * Math.Sin(a), .5, .5); };
+        add("paw", "Vuốt mèo của " + name, () => Guests.Send(id, "pet")); add("talk", "Nhắn " + name, () => new Write(id, name).Show()); add("gift", "Tặng cá hoặc đồ cho " + name, () => Give.Open(id, name)); add("poke", "Chọc " + name, () => Guests.Send(id, "poke")); add("house", "Sang nhà " + name, () => Visit(id));
+        add(here ? "hidecat" : "cat0", (here ? "Cất mèo của " : "Cho mèo của ") + name + (here ? " khỏi màn hình" : " ra màn hình"), () => Guests.Pin(new[] { id }, !here)); Layer(ring, 0, 0, false);
+    }
+
     // ---- the bell ----
 
     void Ring()
@@ -192,7 +206,7 @@ partial class Manager : Window
         Ui.Count(docks[Tab.Feed].Red, on ? Feed.Fresh : 0); Ui.Count(docks[Tab.Friends].Red, waiting); Ui.Count(news, News.Fresh + waiting);
         if (myLook != Guests.MyCoat.Look) { myLook = Guests.MyCoat.Look; myHead.Content = new Head(Guests.MyCoat, 68, "#FFE58A", true); }
         Clock(); if (welcome != null) welcome.Fresh = Updater.Ready;
-        views[now].Sync();
+        views[now].Sync(); if (reading != null) { if (Feed.All.Contains(reading.Post)) reading.Sync(); else CloseLayer(); }
     }
     void Clock()
     {
