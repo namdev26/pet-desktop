@@ -42,6 +42,15 @@ public class Office
     public readonly string[] Notes = { "", "", "", "" }; // the user's own words for: start, lunch, afternoon, end
     public readonly List<Reminder> Reminders = new List<Reminder>();
 
+    // What is still to come today, the next one first.
+    public List<KeyValuePair<TimeSpan, string>> Coming(DateTime now)
+    {
+        bool weekend = now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday; var all = new List<KeyValuePair<TimeSpan, string>>();
+        foreach (var r in Reminders.Where(r => r.Text != "" && (r.Everyday || !weekend))) all.Add(new KeyValuePair<TimeSpan, string>(r.At, r.Text));
+        if (On && !weekend) { all.Add(new KeyValuePair<TimeSpan, string>(Lunch, "Ăn trưa")); all.Add(new KeyValuePair<TimeSpan, string>(End, "Đi về")); }
+        return all.Where(p => p.Key >= now.TimeOfDay).OrderBy(p => p.Key).Take(4).ToList();
+    }
+
     // One per line: "note 1 text", or "at 15:00 everyday-or-not last-day text"
     public string SaveNotes()
     {

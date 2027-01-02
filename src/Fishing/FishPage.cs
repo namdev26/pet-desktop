@@ -1,113 +1,109 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
-// The book: what has been caught so far, and shadows of the rest.
+// The pond from the side: my cat on the shore, and below it all that was caught so far. Who was never met is a shadow.
 class FishPage
 {
-    public class Picture : FrameworkElement
+    // One kind, in the water: its colours, or only its shadow.
+    class Swimmer : FrameworkElement
     {
-        public Species Kind; public bool Known;
-        static readonly Brush Shadow = Palette.Brush("#C4B9AC");
-        readonly double zoom;
-        public Picture(double zoom = 1) { this.zoom = zoom; Width = 104 * zoom; Height = 64 * zoom; }
-        protected override void OnRender(DrawingContext dc)
+        readonly Drawing what; readonly Matrix at;
+        public Swimmer(Species s, double width, double height, bool known, bool turned)
         {
-            dc.PushTransform(new MatrixTransform(zoom, 0, 0, zoom, 50 * zoom, 34 * zoom));
-            if (Known) Kind.Draw(dc);
-            else
-            {
-                // only its shadow
-                var shape = new DrawingGroup();
-                using (var inside = shape.Open()) Kind.Draw(inside);
-                var all = shape.Bounds;
-                dc.PushOpacityMask(new DrawingBrush(shape) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = all, ViewportUnits = BrushMappingMode.Absolute, Viewport = all });
-                dc.DrawRectangle(Shadow, null, all);
-                dc.Pop();
-            }
-            dc.Pop();
+            var d = new DrawingGroup(); using (var on = d.Open()) { if (Species.Giants.Contains(s)) GiantArt.Draw(on, s.Shape); else s.Draw(on, turned); }
+            var b = d.Bounds; if (s.Extra == "glow" || s.Extra == "crown") b.Intersect(new Rect(-36, -27, 76, 52)); double z = Math.Min(width / b.Width, height / b.Height); Width = width; Height = z * b.Height; at = new Matrix(turned ? -z : z, 0, 0, z, width / 2 + (turned ? z : -z) * (b.X + b.Width / 2), -z * b.Y);
+            if (!known) { var dark = new DrawingGroup { OpacityMask = new DrawingBrush(d) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = d.Bounds, ViewportUnits = BrushMappingMode.Absolute, Viewport = d.Bounds }, Opacity = .24 }; using (var on = dark.Open()) on.DrawRectangle(Palette.Brush("#082B45"), null, d.Bounds); d = dark; }
+            d.Freeze(); what = d; CacheMode = new BitmapCache(1.5); // it moves, its picture does not
         }
+        protected override void OnRender(DrawingContext dc) { dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); dc.PushTransform(new MatrixTransform(at)); dc.DrawDrawing(what); dc.Pop(); }
     }
-
-    public static UIElement Make() { return new FishPage().page; }
 
     public const string About = "Mèo đại diện của bạn ra một góc ngồi câu trong lúc bạn làm việc bình thường. App chỉ biết có người vừa đụng phím hay chuột, không biết phím nào. Nghỉ tay một lúc thì dễ gặp cá hiếm. Kéo hồ câu đi chỗ khác được.";
 
-    readonly StackPanel page = new StackPanel { Margin = new Thickness(0, 0, 6, 4) };
-    readonly System.Windows.Controls.Primitives.UniformGrid book = Manager.Tiles(126, 2);
-    readonly TextBlock money = Manager.Text("", 20, true), known = Manager.Text("", 20, true), today = Manager.Text("", 20, true), more = Manager.Hint(""); // more: what stands in the way of the next fish
-    readonly ContentControl angler = new ContentControl { Focusable = false, VerticalAlignment = VerticalAlignment.Bottom }; string sat, drawn;
-    readonly CheckBox on; bool busy; int kind; // kind: which part of the book
+    public readonly View View;
+    readonly Canvas body = new Canvas(), water = new Canvas(), shore = new Canvas(); readonly Cast cast = new Cast(); readonly Pager depth; readonly TextBlock tell = Ui.Wrapped("", 17); readonly List<TranslateTransform> swim = new List<TranslateTransform>();
+    string sat, drawn; double t; int turn;
 
-    FishPage()
+    // The deeper, the rarer. Every kind is on one of the two.
+    public static readonly Species[][] Depths = { Species.All.Where(s => s.Rank == Rank.Common || s.Rank == Rank.Good).Concat(Species.Giants.Skip(2)).ToArray(), Species.All.Where(s => s.Rank >= Rank.Rare || s.Rank == Rank.Junk).Concat(Species.Giants.Take(2)).ToArray() };
+    // the middle of each, and its width. The big ones have places of their own
+    static readonly double[][] Places = { new[] { 150, 286, 92.0 }, new[] { 330, 300, 88.0 }, new[] { 512, 282, 90.0 }, new[] { 700, 298, 92.0 }, new[] { 890, 284, 92.0 }, new[] { 236, 378, 88.0 }, new[] { 424, 390, 92.0 }, new[] { 608, 376, 92.0 }, new[] { 800, 392, 96.0 }, new[] { 420, 490, 92.0 }, new[] { 566, 478, 88.0 }, new[] { 930, 400, 80.0 } },
+        Large = { new[] { 160, 510, 190.0 }, new[] { 806, 516, 220.0 } };
+
+    public FishPage()
     {
-        // the lake, with what there is to know on a board
-        var lake = new Grid { Margin = new Thickness(0, 0, 0, 12) }; lake.Children.Add(new Lake(1100, .5)); lake.Children.Add(angler);
-        var turn = (DockPanel)Manager.Switch("Đi câu", "", About, Fishing.On, v => { if (busy) return; if (v && !Account.Open) { Draw(); Program.AskWho(); } else Fishing.Switch(v); }); on = turn.Children.OfType<CheckBox>().First();
-        var turnRound = FriendsPage.Button("Đổi hướng", Brushes.White, Fishing.TurnAround, "Đổi hướng câu"); turnRound.ToolTip = "Hồ ở bên trái hay bên phải mèo"; turnRound.Padding = new Thickness(10, 2, 10, 4); DockPanel.SetDock(turnRound, Dock.Right); turn.Children.Insert(1, turnRound);
-        var numbers = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var n in new[] { new { What = today, Name = "hôm nay" }, new { What = money, Name = "cá khô" }, new { What = known, Name = "đã gặp" } }) { var one = new StackPanel(); one.Children.Add(n.What); var t = Manager.Hint(n.Name); t.HorizontalAlignment = HorizontalAlignment.Center; one.Children.Add(t); numbers.Children.Add(one); }
-        var inside = new StackPanel(); inside.Children.Add(turn); inside.Children.Add(numbers); more.Margin = new Thickness(0, 6, 0, 0); more.HorizontalAlignment = HorizontalAlignment.Center; more.TextAlignment = TextAlignment.Center; inside.Children.Add(more);
-        var board = new Border { Child = inside, Background = Palette.Brush("#FFFDF6"), BorderBrush = Manager.Ink, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(15), Padding = new Thickness(14, 11, 14, 11) }; lake.Children.Add(board);
-        Action<bool> fit = slim =>
-        {
-            lake.Height = slim ? 262 : 182; board.Width = slim ? double.NaN : 312; board.HorizontalAlignment = slim ? HorizontalAlignment.Stretch : HorizontalAlignment.Right; board.VerticalAlignment = VerticalAlignment.Top; board.Margin = slim ? new Thickness(10) : new Thickness(0, 16, 16, 0);
-            angler.HorizontalAlignment = slim ? HorizontalAlignment.Center : HorizontalAlignment.Left; angler.Margin = new Thickness(slim ? 0 : 90, 0, 0, 12);
-        };
-        Manager.Fitted += fit; fit(Manager.Slim);
-        page.Children.Add(lake); var all = new StackPanel();
-        all.Children.Add(Manager.Tabs("book", new[] { "Tất cả", "Khổng lồ", "Hiếm", "Thường", "Linh tinh" }, 0, i => { kind = i; drawn = null; Draw(); })); all.Children.Add(book);
-        page.Children.Add(AccountCard.Guard(all));
-        page.IsVisibleChanged += delegate
-        {
-            light.BeginAnimation(RotateTransform.AngleProperty, page.IsVisible ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(3.5)) { RepeatBehavior = RepeatBehavior.Forever } : null); // costs nothing while nobody looks
-            Draw();
-        };
-        Fishing.Changed += Draw; Account.Changed += Draw; Guests.Changed += Draw;
+        body.Background = Brushes.Transparent; body.Children.Add(shore); body.Children.Add(water); tell.TextAlignment = TextAlignment.Center; tell.MaxWidth = 300;
+        var board = Ui.Panel(tell); board.Padding = new Thickness(14, 4, 14, 6); Ui.Put(body, board, 236, 134, .5, 1);
+        depth = new Pager(body, 1, 6, 988, 400, 46, "cá", Sync); depth.Wheel(body);
+        View = new View { Body = body, Scene = "water", Paint = Paint, Sync = Sync, Tick = Tick, Shown = () => depth.At = 0 };
     }
 
-    static bool Fits(Species s, int kind)
+    // ---- what never moves ----
+
+    static Geometry Wave(Rect all, double y, double high, double length, double phase, bool closed)
     {
-        bool giant = Species.Giants.Contains(s);
-        return kind == 0 || (kind == 1 ? giant : !giant && (kind == 2 ? s.Rank >= Rank.Rare : kind == 3 ? s.Rank == Rank.Common || s.Rank == Rank.Good : s.Rank == Rank.Junk));
+        var g = new StreamGeometry(); using (var on = g.Open()) { on.BeginFigure(new Point(all.X - 9, closed ? 720 : y), closed, closed); for (double x = all.X - 9; x < all.Right + 20; x += 10) on.LineTo(new Point(x, y + high * Math.Sin(x / length * 2 * Math.PI + phase)), true, true); if (closed) on.LineTo(new Point(all.Right + 20, 720), true, true); } g.Freeze(); return g;
+    }
+    static void Paint(DrawingContext dc, Rect all)
+    {
+        double wide = Math.Max(1900, (all.Right - 477) / .328), z = wide / 1700; Backdrop.Shore(dc, all, wide, 477 - .672 * wide, 212 + 44 * z - Manager.H); // the cat always sits on the same spot of the grass
+        var blue = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Art.C("#62C4DF"), 0), new GradientStop(Art.C("#3397BF"), .45), new GradientStop(Art.C("#1C5F8C"), 1) }, new Point(0, 213), new Point(0, 702)) { MappingMode = BrushMappingMode.Absolute };
+        dc.DrawGeometry(blue, null, Wave(all, 226, 6.5, 260, 0, true)); var ray = Palette.Brush("#17FFFFFF"); foreach (var s in new[] { "M330,234 L450,234 L250,702 L60,702Z", "M560,234 L620,234 L540,702 L420,702Z", "M760,234 L880,234 L900,702 L700,702Z" }) dc.DrawGeometry(ray, null, Palette.Shape(s));
+        dc.DrawGeometry(null, Palette.Pen(Palette.Brush("#E4F8FC"), 5), Wave(all, 226, 6.5, 260, 0, false)); dc.DrawGeometry(Palette.Brush("#D9BE86"), null, Wave(all, 592, 10, 430, 1, true)); dc.DrawGeometry(Palette.Brush("#C4A56C"), null, Wave(all, 614, 7, 560, 3, true));
+        Weed(dc, 40, 190, "#2E8C6A"); Weed(dc, 78, 130, "#3FA377"); Weed(dc, 980, 210, "#2E8C6A"); Weed(dc, 940, 120, "#3FA377"); Weed(dc, 1012, 100, "#55B586"); if (all.X < -60) Weed(dc, -70, 150, "#3FA377"); if (all.Right > 1110) Weed(dc, 1096, 160, "#3FA377");
+        var ring = Palette.Pen(Palette.Brush("#CCCFF1FA"), 2.5); foreach (var b in new[] { new Point(600, 330), new Point(612, 306), new Point(296, 440), new Point(304, 418), new Point(880, 462) }) dc.DrawEllipse(null, ring, b, 5, 5);
+    }
+    static void Weed(DrawingContext dc, double x, double h, string colour) { dc.PushTransform(new TranslateTransform(x, 702)); dc.DrawGeometry(Palette.Brush(colour), null, Palette.Shape(string.Format(System.Globalization.CultureInfo.InvariantCulture, "M0,0 C-26,{0} 24,{1} -4,{2} C34,{3} 0,{0} 22,0Z", -h * .3, -h * .55, -h, -h * .6))); dc.Pop(); }
+
+    // ---- what does ----
+
+    void Tick(double dt)
+    {
+        cast.Tick(dt); t += dt; if (++turn % 3 != 0) return;
+        for (int i = 0; i < swim.Count; i++) { swim[i].X = 5 * Math.Sin(t * .7 + i * 1.9); swim[i].Y = 3 * Math.Sin(t * 1.1 + i * 2.7); }
     }
 
-    static readonly string[] Frames = { "#D9CDBD", "#CFE3B4", "#A9D3EE", "#C9A7F0", "#FFC94D" }, Ranks = { "đồ linh tinh", "thường", "ngon", "hiếm", "huyền thoại" };
-
-    // A light that runs around the frame of the precious ones.
-    readonly RotateTransform light = new RotateTransform(0, .5, .5);
-    Brush Glitter(string color)
+    void Sync()
     {
-        var c = Art.C(color);
-        return new LinearGradientBrush(new GradientStopCollection { new GradientStop(c, 0), new GradientStop(c, .4), new GradientStop(Colors.White, .5), new GradientStop(c, .6), new GradientStop(c, 1) }, new Point(0, .5), new Point(1, .5)) { RelativeTransform = light };
+        if (!body.IsVisible) return;
+        var g = Fishing.Game; bool fishes = Fishing.On && Account.Open;
+        tell.Text = !Account.Open ? "Đăng nhập là câu được cá" : AccountCard.Down("Đang mất mạng, có mạng lại thì cá mới cắn nha") ?? (Account.Up && Account.Left <= 0 ? "Hôm nay câu đủ rồi, mai câu tiếp nha" : "Hôm nay " + g.Today + " con" + (Account.Up && Account.Left < 50 ? ", còn câu được " + Account.Left : "") + "\nĐã gặp " + Species.All.Count(s => g.Book.ContainsKey(s.Name)) + "/" + Species.All.Length + " loài");
+        string look = Guests.MyCoat.Look + fishes + Throne.Mine; if (look != sat) { sat = look; cast.Clear(); Ui.Anew(shore, () => Shore(fishes)); }
+
+        var here = depth.Cut(Account.Open ? Depths : new Species[][] { new Species[0] })[0]; look = Account.Open + string.Join("|", here.Select(s => { Angler.Entry e; return s.Name + g.Stock(s.Name) + (g.Book.TryGetValue(s.Name, out e) ? " " + e.Count + " " + e.Best : ""); })); if (look == drawn) return;
+        drawn = look; swim.Clear(); Ui.Anew(water, () => { if (Account.Open) Water(here); else { var way = Ui.Panel(AccountCard.Way(), 14); way.Padding = new Thickness(26, 24, 26, 26); Ui.Put(water, way, 520, 420, .5, .5); } });
     }
 
-    void Draw()
+    void Shore(bool fishes)
     {
-        if (!page.IsVisible) return;
-        var g = Fishing.Game;
-        busy = true; on.IsChecked = Fishing.On && Account.Open; busy = false; // stopped at the pond
-        today.Text = g.Today.ToString(); money.Text = g.Dried.ToString(); known.Text = Species.All.Count(s => g.Book.ContainsKey(s.Name)) + "/" + Species.All.Length;
-        more.Text = AccountCard.Down("Đang mất mạng, có mạng lại thì cá mới cắn nha") ?? (!Account.Up || Account.Left >= 50 ? "" : Account.Left > 0 ? "Hôm nay còn câu được " + Account.Left + " con nữa" : "Hôm nay câu đủ rồi, mai câu tiếp nha");
-        more.Visibility = Manager.See(more.Text != "");
-        string look = Guests.MyCoat.Look + Fishing.On; if (look != sat) { sat = look; angler.Content = new Cast().Add(Guests.MyCoat, .8, Mood.Sit, Fishing.On ? Prop.Rod : Prop.None); }
-        look = kind + string.Join("|", Species.Giants.Concat(Species.All).Select(s => { Angler.Entry e; return g.Stock(s.Name) + (g.Book.TryGetValue(s.Name, out e) ? " " + e.Count + " " + e.Best : ""); })); if (look == drawn) return;
-        drawn = look; book.Children.Clear();
-        foreach (var s in Species.Giants.Concat(Species.All).Where(s => Fits(s, kind)))
+        Ui.Stand(shore, cast.Add(Guests.MyCoat, 1, Mood.Sit, fishes ? Prop.Rod : Prop.None, Throne.Mine), 1, 477, 208).IsHitTestVisible = false;
+        if (fishes)
         {
-            bool giant = Species.Giants.Contains(s);
-            Angler.Entry e; bool met = g.Book.TryGetValue(s.Name, out e); int have = g.Stock(s.Name);
+            shore.Children.Add(new System.Windows.Shapes.Path { Data = Palette.Shape("M564,110 Q704,114 772,226 V300"), Stroke = Brushes.White, StrokeThickness = 1.8, IsHitTestVisible = false });
+            shore.Children.Add(new System.Windows.Shapes.Path { Data = Palette.Shape("M765,227 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0Z"), Fill = Palette.Brush("#E0463F"), Stroke = Ui.Line, StrokeThickness = 2.4, IsHitTestVisible = false });
+        }
+        var go = Ui.Pic(fishes ? "pause" : "play", 54, fishes ? "Nghỉ câu" : "Đi câu", () => { if (!Account.Open) Program.AskWho(); else Fishing.Switch(!Fishing.On); }, true); go.ToolTip = (fishes ? "Nghỉ câu. " : "Đi câu. ") + About; Ui.Put(shore, go, 200, 146);
+        Ui.Put(shore, Ui.Thing(new Icon("flip", 44, true), "Đổi hướng câu", Fishing.TurnAround, "Hồ ở bên trái hay bên phải mèo"), 274, 152);
+    }
+
+    static readonly string[] Ranks = { "đồ linh tinh", "thường", "ngon", "hiếm", "huyền thoại" };
+    void Water(Species[] here)
+    {
+        int small = 0, large = here.Any(s => s.Shape == "octopus") ? 0 : here.Count(s => Species.Giants.Contains(s)) - 1;
+        for (int i = 0; i < here.Length; i++)
+        {
+            var s = here[i]; bool giant = Species.Giants.Contains(s), turned = giant ? s.Shape == "whale" : i % 3 == 1; var p = giant ? Large[large--] : Places[small++]; Angler.Entry e; bool met = Fishing.Game.Book.TryGetValue(s.Name, out e); int have = Fishing.Game.Stock(s.Name);
             bool seen = met || have > 0; // a present shows as well, but only what was caught counts as met
-            var inside = new StackPanel();
-            inside.Children.Add(new Picture { Kind = s, Known = seen });
-            var name = Manager.Text(seen ? s.Name : "Chưa gặp", 12.5, true); if (!seen) name.Foreground = Manager.Quiet; name.TextWrapping = TextWrapping.Wrap; name.TextAlignment = TextAlignment.Center;
-            inside.Children.Add(name);
-            var line = Manager.Hint(met ? "×" + have + (s.Rank == Rank.Junk ? "" : "  " + Species.Kilos(e.Best)) : seen ? "×" + have + "  được cho" : giant ? "cả nhóm cùng kéo" : Ranks[(int)s.Rank]); line.FontSize = 12; line.HorizontalAlignment = HorizontalAlignment.Center;
-            inside.Children.Add(line);
-            book.Children.Add(new Border { Child = inside, Background = seen ? Brushes.White : Manager.Cream, BorderBrush = seen && s.Rank >= Rank.Rare ? Glitter(Frames[(int)s.Rank]) : Palette.Brush(Frames[(int)s.Rank]), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(4, 2, 4, 8), Margin = new Thickness(4, 0, 4, 8), ToolTip = giant ? (seen ? s.Say + ". " : "") + "Bật Online và Đi câu, cứ 5-10 phút có một con cắn câu ở hồ của một người. Một mình cũng kéo được, bạn bè bấm bàn chân mèo thì kéo phụ." : seen ? s.Say + "  (" + Ranks[(int)s.Rank] + ", " + s.Worth + " cá khô). " + (met ? "Đã câu " + e.Count + " con." : "Được cho, chưa tự câu.") : null });
+            string what = !seen ? "Chưa gặp, " + Ranks[(int)s.Rank] : s.Name + ", " + Ranks[(int)s.Rank] + "\n" + (met ? "Đã câu " + e.Count + " con" + (s.Rank == Rank.Junk ? "" : ", to nhất " + Species.Kilos(e.Best)) : "Được cho, chưa tự câu") + "\n" + s.Say + (giant ? "" : ", " + s.Worth + " cá khô");
+            if (giant) what += "\nCả nhóm cùng kéo. Bật Online và Đi câu, cứ 5-10 phút có một con cắn câu. Một mình cũng kéo được, bạn bè bấm bàn chân mèo thì kéo phụ";
+            var inside = new StackPanel(); inside.Children.Add(new Swimmer(s, giant ? p[2] : p[2] * Math.Min(1.15, Math.Max(.75, s.Long)), giant ? 130 : 62, seen, turned) { HorizontalAlignment = HorizontalAlignment.Center }); if (seen) inside.Children.Add(new Ui.Num("×" + have, 18) { Margin = new Thickness(0, 2, 0, 0) });
+            var tip = new ToolTip { Content = what }; Button b = null; b = Ui.Thing(inside, what.Replace('\n', ','), () => { tip.PlacementTarget = b; tip.IsOpen = true; }); b.ToolTip = tip; b.MouseLeave += delegate { tip.IsOpen = false; }; b.LostKeyboardFocus += delegate { tip.IsOpen = false; };
+            var move = new TranslateTransform(); b.RenderTransform = move; swim.Add(move); Ui.Put(water, b, p[0], p[1], .5, .5);
         }
     }
 }

@@ -76,8 +76,8 @@ partial class Manager : Window
         foreach (var p in new[] { new { T = Tab.Feed, N = "Bảng tin", P = (FrameworkElement)new Icon("photos", 66, true) }, new { T = Tab.Friends, N = "Bạn bè", P = (FrameworkElement)both }, new { T = Tab.Fish, N = "Câu cá", P = (FrameworkElement)rod }, new { T = Tab.Closet, N = "Tủ đồ", P = (FrameworkElement)new Icon("shirt", 62, true) }, new { T = Tab.Shop, N = "Cửa hàng", P = (FrameworkElement)new Icon("shop", 64, true) }, new { T = Tab.Home, N = "Nhà mình", P = (FrameworkElement)new Icon("house", 62, true) } })
         { var to = p.T; docks[to] = new Door(p.N, p.P, () => Open(to)); row.Children.Add(docks[to].Button); }
 
-        closet = new Closet(); home = new HomePage(null); house = new HousePage(this); feed = new FeedPage(this);
-        views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage(this).View; views[Tab.Fish] = new View { Body = Scroll(FishPage.Make()) }; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
+        closet = new Closet(); home = new HomePage(this); house = new HousePage(this); feed = new FeedPage(this);
+        views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage(this).View; views[Tab.Fish] = new FishPage().View; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
         views[Tab.Settings] = new SettingsPage().View; views[Tab.Hours] = new View { Body = Scroll(Planner.Make()) };
         foreach (var v in views) v.Value.Dock = v.Key; house.View.Dock = Tab.Friends;
 
@@ -211,7 +211,7 @@ partial class Manager : Window
     void Clock()
     {
         string t = Office.Show(DateTime.Now.TimeOfDay); if (t == time.Text) return; time.Text = t;
-        var next = Tools.Next(Scenes.Office, DateTime.Now); clock.ToolTip = next.Count == 0 ? "Hôm nay hết việc phải nhắc" : string.Join("\n", next.Select(p => Office.Show(p.Key) + "  " + p.Value));
+        var next = Scenes.Office.Coming(DateTime.Now); clock.ToolTip = next.Count == 0 ? "Hôm nay hết việc phải nhắc" : string.Join("\n", next.Select(p => Office.Show(p.Key) + "  " + p.Value));
     }
 
     public void Tick(double dt)

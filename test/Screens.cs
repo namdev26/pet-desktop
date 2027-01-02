@@ -165,7 +165,8 @@ static class Screens
         Sheet("06-lap-hoi", () => new GuildCard.Founding(null)); Sheet("06-sua-hoi", () => { People(8, 0, true, 4); return new GuildCard.Founding(Guests.Cloud.Guild); }); Sheet("06-ho", () => new GuildCard.Crying(Guests.Cloud.Guild)); People(5, 1);
         Sheet("07-nhan", () => new Write("f0", "Linh")); Sheet("07-nhan-anh", () => new Write("f0", "Linh"), w => ((Write)w).Put(Snap.Read(Photo(1)))); Sheet("07-nhan-het", () => new Write(null, "tất cả bạn bè"));
         Sheet("07-tang-ca", () => new Give("f2", "Hà")); Sheet("07-tang-do", () => new Give("f2", "Hà"), w => Press(w, "Tặng đồ")); Sheet("07-tang-ban-cu", () => new Give("f0", "Linh")); Sheet("07-anh", () => new Photo("x", "Linh", "Hôm nay gặp bạch tuộc", Photo(0)));
-        Page("08-cau-ca", () => window.Open(Tab.Fish));
+        Page("08-cau-ca", () => { Fishing.On = true; window.Open(Tab.Fish); }, Normal, Small, Full); Page("08-sau-hon", () => { window.Open(Tab.Fish); Press(window, "Xem thêm cá"); Check(FishPage.Depths.SelectMany(d => d).Distinct().Count() == Species.All.Length + Species.Giants.Length, "every kind swims somewhere"); }); Fishing.On = false;
+        Page("08-het-luot", () => { typeof(Account).GetProperty("Left").SetValue(null, 0, null); window.Open(Tab.Fish); }); typeof(Account).GetProperty("Left").SetValue(null, 12, null); Page("08-chua-gap", () => { Fishing.Game.Book.Clear(); window.Open(Tab.Fish); }); typeof(Account).GetProperty("Left").SetValue(null, 88, null); Bag();
         var g = Fishing.Game; Check(Closet.Shelf().Count == 7 && Closet.Shelf().Skip(1).All(g.Owned.Contains) && ShopPage.Shelf().All(w => !g.Owned.Contains(w.Kind)) && ShopPage.Shelf().Count + 6 == Wardrobe.All.Length, "what I have is in the closet, all the rest in the shop"); Check(!ShopPage.Shelf().SkipWhile(w => g.Enough(w)).Any(w => g.Enough(w)), "what I can pay comes first");
         var cam = Program.Coats[1]; cam.Clothes = Outfit.Chef; cam.Changed();
         Page("09-tu-do", () => window.Edit(cam, true), Normal, Small, Full);
@@ -178,8 +179,10 @@ static class Screens
         Page("13-cua-hang-trang-2", () => { window.Open(Tab.Shop); Press(window, "Xem thêm đồ"); });
         Page("09-du-do", () => { foreach (var w in Wardrobe.All) g.Owned.Add(w.Kind); window.Edit(cam, true); }); Page("13-het-hang", () => window.Open(Tab.Shop));
         Page("09-30-meo", () => { Cats(30); window.Edit(Program.Coats[22], true); }); Cats(4); Bag();
-        Page("13-chua-dang-nhap", () => { Set(null, typeof(Account), "session", null); Guests.Alone = true; window.Open(Tab.Shop); }); Page("09-chua-dang-nhap", () => window.Open(Tab.Closet)); Set(null, typeof(Account), "session", "x"); Guests.Alone = false;
-        Page("14-nha-minh", () => window.Open(Tab.Home));
+        Page("13-chua-dang-nhap", () => { Set(null, typeof(Account), "session", null); Guests.Alone = true; window.Open(Tab.Shop); }); Page("09-chua-dang-nhap", () => window.Open(Tab.Closet)); Page("08-chua-dang-nhap", () => window.Open(Tab.Fish)); Set(null, typeof(Account), "session", "x"); Guests.Alone = false;
+        Page("14-nha-minh", () => window.Open(Tab.Home), Normal, Small, Full); Page("14-chon-meo", () => { window.Open(Tab.Home); Press(window, "Cam"); }); Page("14-co-hoi", () => { People(8, 0, true, 4); window.Open(Tab.Home); }); People(5, 1);
+        Page("14-1-meo", () => { Cats(1); window.Open(Tab.Home); }); Page("14-30-meo", () => { Cats(30); window.Open(Tab.Home); int n = 1; while (Find<Button>(window, "Xem thêm mèo") != null && n < 20) { Press(window, "Xem thêm mèo"); n++; } Check(n == 8 && Find<Button>(window, "Thêm mèo mới") == null, "30 cats are on 8 pages and there is no room for more"); }); Cats(4);
+        Sheet("15-chup-anh", () => new Studio(Guests.MyCoat)); Sheet("15-xoa-phong", () => new Studio(Program.Coats[1]), w => { Press(w, "Xoá phông"); Press(w, "Cận mặt"); }); Sheet("15-mot-minh", () => { People(0); return new Studio(Program.Coats[1]); }); People(5, 1);
         Page("16-cai-dat", () => window.Open(Tab.Settings));
         Page("17-gio-giac", () => window.Open(Tab.Hours));
         Page("20-offline", () => { Guests.Online = false; window.Open(Tab.Feed); Check(Find<Button>(window, "Bảng tin") == null && Find<Button>(window, "Bạn bè") == null, "offline there is nobody to go to"); }); Guests.Online = true;
