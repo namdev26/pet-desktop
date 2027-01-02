@@ -4,61 +4,47 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-// Everything that is set once and then left alone.
+// Everything that is set once and then left alone: how large the cats are, what they may do, and the account.
 class SettingsPage
 {
     public readonly View View;
-    readonly TextBlock version = Manager.Hint(""); readonly Button look; readonly Border friends;
+    readonly Canvas body = new Canvas(), cat = new Canvas(); readonly Cast cast = new Cast(); readonly Grid hidden; readonly TextBlock version; readonly Border fresh = Ui.Badge(); readonly Slider slide; readonly ContentControl small = new ContentControl { Focusable = false }, large = new ContentControl { Focusable = false }; string stood;
 
-    public SettingsPage()
+    public SettingsPage(Manager window)
     {
-        var left = new StackPanel(); var right = new StackPanel();
+        body.Children.Add(cat);
+        slide = new Slider { Width = 222, Minimum = Herd.Smallest, Maximum = Herd.Biggest, TickFrequency = 5, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true, SmallChange = 5, LargeChange = 5, Value = Math.Round(Brain.Size * 100) }; AutomationProperties.SetName(slide, "Cỡ mèo"); slide.ToolTip = "Cỡ mèo " + slide.Value + "%";
+        slide.ValueChanged += delegate { slide.ToolTip = "Cỡ mèo " + slide.Value + "%"; Program.SetSize((int)slide.Value); };
+        var board = Ui.Panel(Ui.Row(10, small, slide, large), 14); ((FrameworkElement)board.Child).HorizontalAlignment = HorizontalAlignment.Center; board.Width = 350; board.Height = 58; Ui.Put(body, board, 225, 540, .5);
 
-        var size = new DockPanel { Margin = new Thickness(0, 2, 0, 10) }; var label = Manager.Text("Cỡ mèo", 15, true); label.Margin = new Thickness(0, 0, 10, 0);
-        var percent = Manager.Text("", 14, true); percent.Width = 48; percent.TextAlignment = TextAlignment.Right; DockPanel.SetDock(percent, Dock.Right);
-        var slide = new Slider { Minimum = Herd.Smallest, Maximum = Herd.Biggest, TickFrequency = 5, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true, SmallChange = 5, LargeChange = 5, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(slide, "Cỡ mèo"); slide.Value = Math.Round(Brain.Size * 100); percent.Text = slide.Value + "%";
-        slide.ValueChanged += delegate { percent.Text = slide.Value + "%"; Program.SetSize((int)slide.Value); };
-        foreach (var e in new UIElement[] { label, percent, slide }) size.Children.Add(e);
-        Add(left, "Mèo trên màn hình", size, Manager.Switch("Tiếng mèo", "", "Meo khi bạn bè nhắn, gừ gừ khi được vuốt. Đang họp thì mèo im.", !Guests.Mute, on => { Guests.Mute = !on; Guests.Save(); if (on) Voice.Meow(); }));
+        var rows = new StackPanel { Margin = new Thickness(26, 8, 26, 0), Height = 352 };
+        rows.Children.Add(One("sound", "Tiếng mèo", "", "Meo khi bạn bè nhắn, gừ gừ khi được vuốt. Đang họp thì mèo im.", !Guests.Mute, on => { Guests.Mute = !on; Guests.Save(); if (on) Voice.Meow(); }));
+        rows.Children.Add(One("keys", "Trêu khi gõ chữ", "", "Gõ trong Telegram, Zalo, Messenger, ChatGPT... là mèo tới chọc. Mèo chỉ biết bạn đang gõ, không biết gõ gì.", Program.Chat.Teasing, on => Program.SetChat(on, Program.Chat.Reading)));
+        rows.Children.Add(One("echo", "Nhại câu chat", "Đọc ô bạn đang gõ, chỉ trong máy này", "Mèo đọc ô bạn đang gõ (trừ ô mật khẩu) và tin mới trong lịch sử Claude Code để đáp đúng chuyện, nhại lại, báo khi Claude làm xong. Không lưu, không gửi đi đâu. Nên tắt khi chia sẻ màn hình.", Program.Chat.Reading, on => Program.SetChat(Program.Chat.Teasing, on)));
+        rows.Children.Add(hidden = One("mask", "Ẩn trạng thái", "", "Bạn bè chỉ thấy online hoặc offline, không biết bạn đang họp, đi ăn hay đi vắng.", Guests.Quiet, q => { Guests.Quiet = q; Guests.Save(); }));
 
-        Add(left, "Khi bạn gõ chữ",
-            Manager.Switch("Trêu khi nhắn tin", "", "Gõ trong Telegram, Zalo, Messenger, ChatGPT... là mèo tới chọc. Mèo chỉ biết bạn đang gõ, không biết gõ gì.", Program.Chat.Teasing, on => Program.SetChat(on, Program.Chat.Reading)),
-            Manager.Switch("Nhại câu chat", "Đọc ô bạn đang gõ, chỉ trong máy này", "Mèo đọc ô bạn đang gõ (trừ ô mật khẩu) và tin mới trong lịch sử Claude Code để đáp đúng chuyện, nhại lại, báo khi Claude làm xong. Không lưu, không gửi đi đâu. Nên tắt khi chia sẻ màn hình.", Program.Chat.Reading, on => Program.SetChat(Program.Chat.Teasing, on)));
-
-        var hours = new DockPanel(); var open = FriendsPage.Button("Mở", Brushes.White, () => Program.OpenPage(Tab.Hours), "Mở giờ giấc và lời nhắc"); DockPanel.SetDock(open, Dock.Right); hours.Children.Add(open);
-        var what = Manager.Text("Giờ làm và lời nhắc", 15, true); what.HorizontalAlignment = HorizontalAlignment.Left; hours.Children.Add(what);
-        Add(left, "Giờ giấc", hours);
-
-        friends = Add(right, "Riêng tư", Manager.Switch("Ẩn trạng thái", "Bạn bè chỉ thấy online hoặc offline", "Không cho biết bạn đang họp, đi ăn hay đi vắng.", Guests.Quiet, q => { Guests.Quiet = q; Guests.Save(); }));
-        if (Account.Ready) right.Children.Add(AccountCard.Guard(AccountCard.State()));
-
-        var app = new DockPanel { Margin = new Thickness(0, 0, 0, 10) }; look = FriendsPage.Button("", Brushes.White, Manager.Renew, "Cập nhật app"); DockPanel.SetDock(look, Dock.Right); app.Children.Add(look); version.VerticalAlignment = VerticalAlignment.Center; app.Children.Add(version);
-        var quit = FriendsPage.Button("Tắt hẳn", Brushes.White, Program.Quit, "Tắt hẳn app"); quit.HorizontalAlignment = HorizontalAlignment.Left; quit.Margin = new Thickness(0); quit.ToolTip = "Đóng cửa sổ thì mèo vẫn chơi. Bấm đây là mèo về hết";
-        Add(right, "App", app, quit);
-
-        View = new View { Title = "Cài đặt", Body = Both(left, right), Sync = Sync };
+        var low = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Height = 132 }; low.Children.Add(Go("clock", "Giờ giấc", "Giờ làm và lời nhắc", () => window.Open(Tab.Hours)));
+        if (Account.Ready) low.Children.Add(Go("user", "Tài khoản", "Tài khoản", () => window.Layer(AccountCard.Board(window.CloseLayer), 300, 190, true)));
+        var renew = Go("new", "Cập nhật", "Cập nhật app", Manager.Renew); version = (TextBlock)((Panel)renew.Content).Children[1]; fresh.Margin = new Thickness(0, -4, 12, 0); ((TextBlock)fresh.Child).Text = "!"; var both = new Grid { HorizontalAlignment = HorizontalAlignment.Center }; both.Children.Add(renew); both.Children.Add(fresh); low.Children.Add(both);
+        low.Children.Add(Go("off", "Tắt hẳn", "Đóng cửa sổ thì mèo vẫn chơi. Bấm đây là mèo về hết", Program.Quit));
+        var all = new StackPanel(); all.Children.Add(rows); all.Children.Add(Ui.Dotted()); all.Children.Add(low); var panel = Ui.Panel(all); panel.Width = 570; panel.Height = 506; Ui.Put(body, panel, 450, 92);
+        View = new View { Body = body, Scene = "settings", Paint = (dc, a) => { Backdrop.Room(dc, a); Backdrop.Rug(dc, 225, 528, 190, 38, "#9CCBC4"); }, Sync = Sync, Tick = cast.Tick };
     }
 
-    static Border Add(Panel into, string title, params UIElement[] rows)
+    static Grid One(string icon, string name, string hint, string tip, bool on, Action<bool> changed)
     {
-        var inside = new StackPanel(); inside.Children.Add(Manager.Heading(title)); ((TextBlock)inside.Children[0]).Foreground = Manager.Quiet; ((TextBlock)inside.Children[0]).FontSize = 13.5;
-        foreach (var r in rows) { var f = (FrameworkElement)r; if (f.Margin == new Thickness(0)) f.Margin = new Thickness(0, 3, 0, 5); inside.Children.Add(r); }
-        var g = Manager.Group(inside, 12); into.Children.Add(g); return g;
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(72, 0, 0, 0) }; var title = Ui.Text(name, 21); title.HorizontalAlignment = HorizontalAlignment.Left; words.Children.Add(title); if (hint != "") { var h = Ui.Text(hint, 15, Ui.Quiet); h.HorizontalAlignment = HorizontalAlignment.Left; words.Children.Add(h); }
+        var row = new Grid { Height = 88, Background = Brushes.Transparent, ToolTip = tip }; row.Children.Add(new Icon(icon, 56) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center }); row.Children.Add(words); var turn = Ui.Switch(name, tip, on, changed); turn.HorizontalAlignment = HorizontalAlignment.Right; row.Children.Add(turn); return row;
     }
-
-    // two columns of the same width, or one
-    static UIElement Both(StackPanel left, StackPanel right)
+    static Button Go(string icon, string label, string tip, Action act)
     {
-        var g = new Grid { Margin = new Thickness(0, 0, 6, 4) }; g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.Children.Add(left); g.Children.Add(right);
-        Action<bool> fit = slim => { Grid.SetColumn(right, slim ? 0 : 1); Grid.SetRow(right, slim ? 1 : 0); Grid.SetColumnSpan(left, slim ? 2 : 1); Grid.SetColumnSpan(right, slim ? 2 : 1); right.Margin = new Thickness(slim ? 0 : 6, 0, 0, 0); left.Margin = new Thickness(0, 0, slim ? 0 : 6, 0); };
-        Manager.Fitted += fit; fit(Manager.Slim); return Manager.Scroll(g);
+        var inside = new StackPanel(); inside.Children.Add(new Icon(icon, 60) { HorizontalAlignment = HorizontalAlignment.Center }); var t = Ui.Text(label, 18); t.Margin = new Thickness(0, 5, 0, 0); inside.Children.Add(t); var b = Ui.Thing(inside, label, act, tip); b.VerticalAlignment = VerticalAlignment.Center; b.HorizontalAlignment = HorizontalAlignment.Center; return b;
     }
 
     void Sync()
     {
-        friends.Visibility = Manager.See(Guests.Online);
-        ((TextBlock)look.Content).Text = Updater.State; look.Background = Updater.Ready ? Manager.Yellow : Brushes.White;
-        version.Text = Updater.Ready ? "Có bản mới" : "Bản mới tự báo khi có";
+        if (!body.IsVisible) return;
+        hidden.IsEnabled = Guests.Online; hidden.Opacity = Guests.Online ? 1 : .4; version.Text = Updater.State; fresh.Visibility = Ui.See(Updater.Ready);
+        if (stood == Guests.MyCoat.Look) return; stood = Guests.MyCoat.Look; cast.Clear(); cat.Children.Clear(); Ui.Stand(cat, cast.Add(Guests.MyCoat, 1.85, Mood.Sit, Prop.None), 1.85, 225, 526).IsHitTestVisible = false; small.Content = new Head(Guests.MyCoat, 30); large.Content = new Head(Guests.MyCoat, 46);
     }
 }

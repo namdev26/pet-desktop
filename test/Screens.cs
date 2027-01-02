@@ -183,8 +183,19 @@ static class Screens
         Page("14-nha-minh", () => window.Open(Tab.Home), Normal, Small, Full); Page("14-chon-meo", () => { window.Open(Tab.Home); Press(window, "Cam"); }); Page("14-co-hoi", () => { People(8, 0, true, 4); window.Open(Tab.Home); }); People(5, 1);
         Page("14-1-meo", () => { Cats(1); window.Open(Tab.Home); }); Page("14-30-meo", () => { Cats(30); window.Open(Tab.Home); int n = 1; while (Find<Button>(window, "Xem thêm mèo") != null && n < 20) { Press(window, "Xem thêm mèo"); n++; } Check(n == 8 && Find<Button>(window, "Thêm mèo mới") == null, "30 cats are on 8 pages and there is no room for more"); }); Cats(4);
         Sheet("15-chup-anh", () => new Studio(Guests.MyCoat)); Sheet("15-xoa-phong", () => new Studio(Program.Coats[1]), w => { Press(w, "Xoá phông"); Press(w, "Cận mặt"); }); Sheet("15-mot-minh", () => { People(0); return new Studio(Program.Coats[1]); }); People(5, 1);
-        Page("16-cai-dat", () => window.Open(Tab.Settings));
-        Page("17-gio-giac", () => window.Open(Tab.Hours));
+        Page("16-cai-dat", () => window.Open(Tab.Settings), Normal, Small, Full); Page("16-co-ban-moi", () => { Updater.Ready = true; Updater.State = "Có bản mới"; People(0); window.Open(Tab.Settings); }); Updater.Ready = false; Updater.State = "Cập nhật"; People(5, 1);
+        Page("16-tai-khoan", () => { typeof(Account).GetProperty("Sessions").SetValue(null, 3, null); window.Open(Tab.Settings); Press(window, "Tài khoản"); Check(Find<Button>(window, "Đăng xuất máy khác") != null, "the other computers can be signed out"); });
+        Page("16-xoa-tai-khoan", () => { typeof(Account).GetProperty("Sessions").SetValue(null, 1, null); window.Open(Tab.Settings); Press(window, "Tài khoản"); Press(window, "Xoá tài khoản"); Check(Find<Button>(window, "Xoá thật?") != null && Account.SignedIn, "asks before the account is gone"); });
+        Page("17-gio-giac", () => window.Open(Tab.Hours), Normal, Small, Full);
+        Page("17-gio-sai", () =>
+        {
+            window.Open(Tab.Hours); var at = Find<TextBox>(window, "Vào làm"); var was = Scenes.Office.Start; at.Text = "8h3"; Check(at.Background == Ui.Wrong && Scenes.Office.Start == was, "a wrong time is red and the old one stays"); at.Text = "19:00"; Check(at.Background == Ui.Wrong && Scenes.Office.Start == was, "also one that comes after the others"); at.Text = "9h15"; Check(at.Background != Ui.Wrong && Scenes.Office.Start == new TimeSpan(9, 15, 0), "a right one is taken"); at.Text = "25:00";
+            foreach (var what in new[] { "Uống nước đi", "Gọi khách hàng lúc ba giờ chiều nay, nhớ mang theo hợp đồng", "Tưới cây", "Đón con" }) { Find<TextBox>(window, "Lời nhắc mới").Text = what; Press(window, "Thêm lời nhắc"); } Press(window, "Nhắc cả cuối tuần");
+            Check(Scenes.Office.Reminders.Count == 4 && Scenes.Office.Reminders[3].Text == "Đón con" && Scenes.Office.Reminders[0].Everyday, "four reminders, the first one also at the weekend"); Press(window, "Xoá lời nhắc"); Check(Scenes.Office.Reminders.Count == 3, "one less");
+        });
+        Page("17-tat", () => { window.Open(Tab.Hours); var on = Find<CheckBox>(window, "Chế độ văn phòng"); on.IsChecked = false; Check(!Scenes.Office.On, "the office is closed"); }); Scenes.Office.On = true;
+        foreach (var s in new[] { "", "-dang-cho", "-loi", "-ban-moi" }) { string state = s; Page("18-dang-nhap" + s, () => { Set(null, typeof(Account), "session", null); Guests.Alone = false; typeof(Account).GetProperty("Busy").SetValue(null, state == "-dang-cho", null); typeof(Account).GetProperty("Problem").SetValue(null, state == "-loi" ? "Máy chưa cho đăng nhập, khởi động lại máy rồi thử lại nha" : null, null); Updater.Ready = state == "-ban-moi"; Account.Changed(); }, state == "" ? new[] { Normal, Small, Full } : new[] { Normal }); }
+        Set(null, typeof(Account), "session", "x"); typeof(Account).GetProperty("Busy").SetValue(null, false, null); typeof(Account).GetProperty("Problem").SetValue(null, null, null); Updater.Ready = false; Account.Changed(); Guests.Online = true;
         Page("20-offline", () => { Guests.Online = false; window.Open(Tab.Feed); Check(Find<Button>(window, "Bảng tin") == null && Find<Button>(window, "Bạn bè") == null, "offline there is nobody to go to"); }); Guests.Online = true;
     }
 }

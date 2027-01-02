@@ -669,9 +669,11 @@ static class Test
             {
                 var w = new Welcome { Waiting = state == 1, Problem = state == 2 ? "Máy chưa cho đăng nhập, khởi động lại máy rồi thử lại nha" : null };
                 w.Measure(size); w.Arrange(new Rect(size)); w.Tick(.1); w.UpdateLayout();
-                var column = w.Children.OfType<System.Windows.Controls.StackPanel>().Single();
-                var box = column.TransformToAncestor(w).TransformBounds(new Rect(column.RenderSize));
-                Check(new Rect(size).Contains(box), "the buttons are inside a window of " + size + ": " + box);
+                foreach (var name in state == 1 ? new[] { "Huỷ đăng nhập" } : new[] { "Đăng nhập bằng Google", "Chơi offline" })
+                {
+                    var b = Screens.Find<System.Windows.Controls.Button>(w, name); Check(b != null, "there is a button " + name); if (b == null) continue;
+                    var box = b.TransformToAncestor(w).TransformBounds(new Rect(b.RenderSize)); Check(new Rect(size).Contains(box), name + " is inside a window of " + size + ": " + box);
+                }
                 new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32).Render(w);
             }
     }

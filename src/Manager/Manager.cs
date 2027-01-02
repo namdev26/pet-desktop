@@ -78,7 +78,7 @@ partial class Manager : Window
 
         closet = new Closet(); home = new HomePage(this); house = new HousePage(this); feed = new FeedPage(this);
         views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage(this).View; views[Tab.Fish] = new FishPage().View; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
-        views[Tab.Settings] = new SettingsPage().View; views[Tab.Hours] = new View { Body = Scroll(Planner.Make()) };
+        views[Tab.Settings] = new SettingsPage(this).View; views[Tab.Hours] = new Planner().View;
         foreach (var v in views) v.Value.Dock = v.Key; house.View.Dock = Tab.Friends;
 
         stage.Children.Add(page); stage.Children.Add(bar); stage.Children.Add(over); stage.Children.Add(layer);

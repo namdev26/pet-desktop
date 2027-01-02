@@ -57,5 +57,5 @@ Mỗi chặng: viết kiểm tra trước trong `test/Screens.cs`, chạy thấy
 - [x] **3. Bảng tin, xem ảnh, chuông.** Kiểm tra: 40 bài chia trang 4; bài có chữ dài 120 ký tự không tràn; `Show(id)` mở đúng bài; đang gõ bình luận thì `Sync` không xoá chữ.
 - [x] **4. Bạn bè, nhà bạn, Hội, Nhắn, Tặng.** Kiểm tra: 0, 5, 20 bạn; lời mời; mất mạng; hội 10 người.
 - [x] **5. Câu cá, Nhà mình, Chụp ảnh.** Kiểm tra: đủ mọi loài qua các tầng; 1 và 30 mèo; đèn nhấp nháy tắt khi không xem.
-- [ ] **6. Cài đặt, Giờ giấc, Tài khoản, Đăng nhập.** Kiểm tra: giờ sai thì ô đỏ và giờ cũ giữ nguyên; ba trạng thái đăng nhập; xoá tài khoản hỏi hai lần.
+- [x] **6. Cài đặt, Giờ giấc, Tài khoản, Đăng nhập.** Kiểm tra: giờ sai thì ô đỏ và giờ cũ giữ nguyên; ba trạng thái đăng nhập; xoá tài khoản hỏi hai lần.
 - [ ] **7. Dọn.** Bỏ `Old.cs`, `Tools.cs`, `Slim`, `Fit`; `build.cmd test` qua; soát độc lập cả nhánh; gửi đủ ảnh. Không push, không phát hành.

@@ -89,8 +89,8 @@ static class Ui
   <Style TargetType='TextBox'>
     <Setter Property='Background' Value='White'/><Setter Property='Foreground' Value='#4A2A20'/><Setter Property='CaretBrush' Value='#4A2A20'/><Setter Property='FontSize' Value='17'/><Setter Property='Height' Value='46'/><Setter Property='VerticalContentAlignment' Value='Center'/><Setter Property='Padding' Value='11,0,11,2'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'>
-      <Border x:Name='b' CornerRadius='10' Background='{TemplateBinding Background}' BorderBrush='#7B4030' BorderThickness='2.6' Padding='{TemplateBinding Padding}'>
-        <Grid><TextBlock x:Name='hint' Text='{TemplateBinding Tag}' Foreground='#A58B78' Margin='3,0,0,0' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' TextTrimming='CharacterEllipsis' Visibility='Collapsed' IsHitTestVisible='False'/><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/></Grid></Border>
+      <Border x:Name='b' CornerRadius='10' Background='{TemplateBinding Background}' BorderBrush='#7B4030' BorderThickness='2.6'>
+        <Grid><TextBlock x:Name='hint' Text='{TemplateBinding Tag}' Foreground='#A58B78' Margin='{TemplateBinding Padding}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' TextTrimming='CharacterEllipsis' Visibility='Collapsed' IsHitTestVisible='False'/><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/></Grid></Border>
       <ControlTemplate.Triggers>
         <Trigger Property='Text' Value=''><Setter TargetName='hint' Property='Visibility' Value='Visible'/></Trigger>
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#D9932B'/></Trigger>

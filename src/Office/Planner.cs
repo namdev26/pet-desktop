@@ -3,138 +3,100 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
-// The page with the user's own reminders, the hours of the working day and what the cats say then.
+// The page with the hours of the working day, what the cats say then, and the user's own reminders.
 class Planner
 {
-    static readonly Brush Bad = Palette.Brush("#FFD9D6");
-    readonly TextBox[] times = new TextBox[4];
-    readonly TextBox payday;
-    readonly StackPanel list = new StackPanel();
-
-    public static UIElement Make() { return new Planner().page; }
-    readonly StackPanel page = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-
-    Planner()
+    // The time it is, large on the wall.
+    class Dial : FrameworkElement
     {
-        var office = Scenes.Office; Manager.Fitted += slim => room.Visibility = Manager.See(!slim);
-
-        var mine = new StackPanel();
-        var head = Manager.Text("Lời nhắc", 15, true); head.HorizontalAlignment = HorizontalAlignment.Left; head.Margin = new Thickness(0, 0, 0, 6);
-        mine.Children.Add(head);
-        foreach (var r in office.Reminders) list.Children.Add(MakeRow(r));
-        mine.Children.Add(list);
-        var add = Manager.Press(Manager.Text("+ Thêm", 14, true), Manager.Yellow, "Thêm lời nhắc", () =>
+        static readonly Pen Edge = Palette.Pen(Ui.Line, Ui.Thick);
+        public Dial() { Width = Height = 306; IsHitTestVisible = false; }
+        protected override void OnRender(DrawingContext dc)
         {
-            var t = DateTime.Now.AddMinutes(30);
-            var r = new Reminder { At = new TimeSpan(t.Hour, t.Minute / 5 * 5, 0), Text = "" };
-            office.Reminders.Add(r);
-            var row = MakeRow(r);
-            list.Children.Add(row);
-            row.Loaded += delegate { ((Panel)row).Children.OfType<TextBox>().Last().Focus(); };
-        });
-        add.Padding = new Thickness(16, 7, 16, 7); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 8, 0, 0);
-        mine.Children.Add(add);
-        page.Children.Add(Manager.Group(mine));
-
-        var hours = new StackPanel { Margin = new Thickness(0, 12, 0, 0), IsEnabled = office.On, Opacity = office.On ? 1 : .45 };
-        var day = new StackPanel();
-        day.Children.Add(Manager.Switch("Chế độ văn phòng", "", "Canh giờ ăn trưa, giờ về, ngày lương, nhắc đứng dậy mỗi tiếng, trốn khi bạn họp. Mèo có xem tên cửa sổ đang mở và mic, camera có đang bật không.", office.On, on =>
-        {
-            office.On = on; Program.SaveOffice();
-            hours.IsEnabled = on; hours.Opacity = on ? 1 : .45;
-        }));
-        day.Children.Add(hours);
-
-        string[] names = { "Vào làm", "Ăn trưa", "Vào chiều", "Đi về" };
-        string[] now = { Office.Show(office.Start), Office.Show(office.Lunch), Office.Show(office.Afternoon), Office.Show(office.End) };
-        payday = Box(office.Payday.ToString(), 64, "Ngày lương", 2, "");
-        for (int i = 0; i < 4; i++)
-        {
-            int k = i;
-            times[i] = Box(now[i], 64, names[i], 5, "");
-            times[i].TextChanged += delegate { SaveHours(); };
-            var note = Box(office.Notes[i], double.NaN, "Câu mèo nói lúc " + names[i], 120, "mèo tự nói");
-            note.TextChanged += delegate { office.Notes[k] = note.Text.Trim(); Program.SaveNotes(); };
-            hours.Children.Add(Row(note, Label(names[i]), times[i], Wide(Small("Thử", "Thử " + names[i], () =>
-            {
-                if (k == 1 || k == 3) Scenes.Rehearse(k == 1 ? Scene.Lunch : Scene.Home); // these say the note themselves
-                else if (note.Text.Trim() != "") Scenes.Remind(note.Text.Trim());
-                else Scenes.Rehearse(k == 0 ? Scene.Monday : Scene.Yawns);
-            }))));
+            dc.PushTransform(new TranslateTransform(153, 153)); var o = new Point(); dc.DrawEllipse(Palette.Brush("#E8837F"), Edge, o, 151, 151); dc.DrawEllipse(Brushes.White, Edge, o, 132, 132);
+            var now = DateTime.Now; for (int i = 0; i < 12; i++) Hand(dc, i * 30, 106, 118, 5); Hand(dc, now.Hour % 12 * 30 + now.Minute * .5, 0, 66, 10); Hand(dc, now.Minute * 6, 0, 96, 7); dc.DrawEllipse(Palette.Brush("#E5534F"), Edge, o, 9, 9); dc.Pop();
         }
-        payday.TextChanged += delegate { SaveHours(); };
-        hours.Children.Add(Row(new TextBlock(), Label("Ngày lương"), payday));
-        page.Children.Add(Manager.Group(day));
+        static void Hand(DrawingContext dc, double degrees, double from, double to, double wide) { var way = new Vector(Math.Sin(degrees * Math.PI / 180), -Math.Cos(degrees * Math.PI / 180)); dc.DrawLine(Palette.Pen(Ui.Line, wide), new Point() + way * from, new Point() + way * to); }
     }
 
+    public readonly View View;
+    readonly Canvas body = new Canvas(), cat = new Canvas(); readonly Cast cast = new Cast(); readonly Dial dial = new Dial(); readonly TextBox[] times = new TextBox[5]; readonly StackPanel list = new StackPanel(); readonly ScrollViewer scroll; string stood; int minute = -1;
+    static readonly string[] Names = { "Vào làm", "Ăn trưa", "Vào chiều", "Đi về", "Ngày lương" }, Icons = { "sun", "food", "moon", "house", "pay" };
+
+    public Planner()
+    {
+        var office = Scenes.Office; Ui.Put(body, dial, 59, 93); body.Children.Add(cat);
+        var all = new StackPanel { Margin = new Thickness(18, 2, 18, 0) }; var hours = new StackPanel { IsEnabled = office.On, Opacity = office.On ? 1 : .45 };
+        var head = new DockPanel { Height = 54, ToolTip = "Canh giờ ăn trưa, giờ về, ngày lương, nhắc đứng dậy mỗi tiếng, trốn khi bạn họp. Mèo có xem tên cửa sổ đang mở và mic, camera có đang bật không.", Background = Brushes.Transparent };
+        var turn = Ui.Switch("Chế độ văn phòng", (string)head.ToolTip, office.On, on => { office.On = on; Program.SaveOffice(); hours.IsEnabled = on; hours.Opacity = on ? 1 : .45; }); DockPanel.SetDock(turn, Dock.Right); head.Children.Add(turn); var title = Ui.Row(12, new Icon("work", 42), Ui.Text("Chế độ văn phòng", 21)); title.HorizontalAlignment = HorizontalAlignment.Left; head.Children.Add(title); all.Children.Add(head);
+
+        string[] now = { Office.Show(office.Start), Office.Show(office.Lunch), Office.Show(office.Afternoon), Office.Show(office.End), office.Payday.ToString() };
+        for (int i = 0; i < 5; i++)
+        {
+            int k = i; var label = Ui.Text(Names[i], 17); label.Width = 84; label.TextAlignment = TextAlignment.Left; times[i] = Time(now[i], i < 4 ? Names[i] : "Ngày lương", i < 4 ? 5 : 2); TextBox note = null; Button hear = null;
+            if (i < 4)
+            {
+                note = Words(office.Notes[i], "mèo tự nói", "Câu mèo nói lúc " + Names[i]); note.TextChanged += delegate { office.Notes[k] = note.Text.Trim(); Program.SaveNotes(); };
+                hear = Ui.Pic("play", 34, "Thử " + Names[i], () =>
+                {
+                    if (k == 1 || k == 3) Scenes.Rehearse(k == 1 ? Scene.Lunch : Scene.Home); // these say the note themselves
+                    else if (note.Text.Trim() != "") Scenes.Remind(note.Text.Trim());
+                    else Scenes.Rehearse(k == 0 ? Scene.Monday : Scene.Yawns);
+                });
+            }
+            hours.Children.Add(Row(note, Ui.Row(10, new Icon(Icons[i], 36), label, times[i]), hear));
+        }
+        foreach (var b in times) b.TextChanged += delegate { SaveHours(); };
+        all.Children.Add(hours); var line = Ui.Dotted(); line.Margin = new Thickness(0, 5, 0, 5); all.Children.Add(line);
+
+        foreach (var r in office.Reminders) list.Children.Add(MakeRow(r));
+        scroll = new ScrollViewer { Content = list, MaxHeight = 138, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; all.Children.Add(scroll);
+        var fresh = Words("", "Nhắc gì nè?", "Lời nhắc mới"); Action add = () =>
+        {
+            string what = fresh.Text.Trim(); if (what == "") { fresh.Focus(); return; }
+            var t = DateTime.Now.AddMinutes(30); var r = new Reminder { At = new TimeSpan(t.Hour, t.Minute / 5 * 5, 0), Text = what }; office.Reminders.Add(r); Program.SaveNotes(); fresh.Text = "";
+            var row = MakeRow(r); list.Children.Add(row); scroll.UpdateLayout(); scroll.ScrollToEnd(); var time = ((Panel)row.Children[0]).Children.OfType<TextBox>().First(); time.Focus(); time.SelectAll(); // when is what is still open
+        };
+        fresh.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; add(); } }; all.Children.Add(Row(fresh, Ui.Pic("plus", 38, "Thêm lời nhắc", add), null));
+        var panel = Ui.Panel(all); panel.Width = 590; panel.Height = 510; Ui.Put(body, panel, 430, 88);
+        View = new View { Body = body, Scene = "home plain", Paint = (dc, a) => Backdrop.Room(dc, a), Sync = Sync, Tick = dt => { cast.Tick(dt); if (minute != DateTime.Now.Minute) { minute = DateTime.Now.Minute; dial.InvalidateVisual(); } } };
+    }
+
+    void Sync()
+    {
+        if (!body.IsVisible || stood == Guests.MyCoat.Look) return; stood = Guests.MyCoat.Look;
+        var me = Guests.MyCoat.Copy(); me.Clothes = Outfit.Office; me.Changed(); cast.Clear(); cat.Children.Clear(); Ui.Stand(cat, cast.Add(me, 1.45, Mood.Sit, Prop.None), 1.45, 212, 594).IsHitTestVisible = false;
+    }
+
+    // red until the hours make sense, the old ones stay
     void SaveHours()
     {
-        bool good = Scenes.Office.SetHours(times[0].Text, times[1].Text, times[2].Text, times[3].Text, payday.Text);
-        foreach (var b in times.Concat(new[] { payday })) b.Background = good ? Brushes.White : Bad; // red until the hours make sense, the old ones stay
+        bool good = Scenes.Office.SetHours(times[0].Text, times[1].Text, times[2].Text, times[3].Text, times[4].Text); TimeSpan t; int day;
+        var bad = times.Select((b, i) => i < 4 ? !Office.Time(b.Text, out t) : !int.TryParse(b.Text, out day) || day < 1 || day > 31).ToArray(); bool order = !good && !bad.Any(b => b); // each by itself is right, but one comes before the other
+        for (int i = 0; i < 5; i++) times[i].Background = bad[i] || order && i < 4 ? Ui.Wrong : Sand;
         if (good) Program.SaveOffice();
     }
 
-    FrameworkElement MakeRow(Reminder r)
+    DockPanel MakeRow(Reminder r)
     {
-        var time = Box(Office.Show(r.At), 64, "Giờ nhắc", 5, "");
-        var text = Box(r.Text, double.NaN, "Nội dung nhắc", 120, "nhắc gì nè?");
-        var days = Manager.Text("T7, CN", 13, false); Wide(days);
-        var weekend = new CheckBox { Content = days, ToolTip = "Nhắc cả thứ Bảy, Chủ nhật", IsChecked = r.Everyday, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-        AutomationProperties.SetName(weekend, "Nhắc cả cuối tuần");
-        time.TextChanged += delegate
-        {
-            TimeSpan t;
-            bool good = Office.Time(time.Text, out t);
-            time.Background = good ? Brushes.White : Bad;
-            if (!good) return;
-            r.Move(t, DateTime.Now);
-            Program.SaveNotes();
-        };
+        var time = Time(Office.Show(r.At), "Giờ nhắc", 5); var text = Words(r.Text, "nhắc gì nè?", "Nội dung nhắc"); DockPanel row = null;
+        time.TextChanged += delegate { TimeSpan t; bool good = Office.Time(time.Text, out t); time.Background = good ? Sand : Ui.Wrong; if (!good) return; r.Move(t, DateTime.Now); Program.SaveNotes(); };
         text.TextChanged += delegate { r.Text = text.Text.Trim(); Program.SaveNotes(); };
-        weekend.Checked += delegate { r.Everyday = true; Program.SaveNotes(); };
-        weekend.Unchecked += delegate { r.Everyday = false; Program.SaveNotes(); };
-        FrameworkElement row = null;
-        var drop = Small("Xoá", "Xoá lời nhắc", () => { Scenes.Office.Reminders.Remove(r); list.Children.Remove(row); Program.SaveNotes(); });
-        return row = Row(text, time, null, drop, Try(() => text.Text.Trim()), weekend);
+        Button days = null; Action show = () => { days.Background = r.Everyday ? Ui.Lit : Brushes.White; days.BorderBrush = r.Everyday ? Ui.Line : Ui.Faint; ((TextBlock)days.Content).Foreground = r.Everyday ? Ui.Ink : Ui.Quiet; AutomationProperties.SetItemStatus(days, r.Everyday ? "đang bật" : "đang tắt"); days.ToolTip = r.Everyday ? "Nhắc cả thứ Bảy, Chủ nhật" : "Chỉ nhắc ngày thường, bấm để nhắc cả thứ Bảy, Chủ nhật"; };
+        days = Ui.Tile(Ui.Text("T7 CN", 14), false, "Nhắc cả cuối tuần", () => { r.Everyday = !r.Everyday; Program.SaveNotes(); show(); }, true); days.Width = 58; days.Height = 36; show();
+        return row = Row(text, Ui.Row(10, new Icon("bell", 36), time), Ui.Row(10, days, Ui.Pic("play", 34, "Thử xem mèo nói", () => { string s = text.Text.Trim(); if (s != "") Scenes.Remind(s); }), Ui.Pic("bin", 32, "Xoá lời nhắc", () => { Scenes.Office.Reminders.Remove(r); list.Children.Remove(row); Program.SaveNotes(); })));
     }
 
-    // The first one gets all the room that is left. Those up to a null, or up to the third, stand left of it, the others right.
-    static FrameworkElement Row(FrameworkElement wide, params FrameworkElement[] parts)
+    static readonly Brush Sand = Palette.Brush("#FFF6DC");
+    // wide gets all the room that is left
+    static DockPanel Row(FrameworkElement wide, FrameworkElement left, FrameworkElement right)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-        int gap = Array.IndexOf(parts, null);
-        if (gap < 0) gap = 2;
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (parts[i] == null) continue;
-            DockPanel.SetDock(parts[i], i < gap ? Dock.Left : Dock.Right);
-            row.Children.Add(parts[i]);
-        }
-        wide.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(wide);
-        return row;
+        var row = new DockPanel { Height = 46, LastChildFill = wide != null }; DockPanel.SetDock(left, Dock.Left); row.Children.Add(left); if (right != null) { right.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(right, Dock.Right); row.Children.Add(right); }
+        if (wide != null) { wide.Margin = new Thickness(10, 0, right == null ? 0 : 10, 0); row.Children.Add(wide); } return row;
     }
-    static TextBlock Label(string s) { var t = Manager.Text(s, 14, false); t.Width = 82; return t; }
-
-    // empty: what a grey hint in the empty box says
-    static TextBox Box(string value, double width, string name, int longest, string empty)
-    {
-        bool time = width < 100;
-        var b = new TextBox { Text = value, Width = width, MaxLength = longest, Margin = new Thickness(0, 0, time ? 10 : 0, 0), TextAlignment = time ? TextAlignment.Center : TextAlignment.Left };
-        AutomationProperties.SetName(b, name);
-        if (empty != "") Manager.Ghost(b, empty);
-        return b;
-    }
-    static Button Small(string label, string name, Action act)
-    {
-        var b = Manager.Press(Manager.Text(label, 13, true), Brushes.White, name, act);
-        b.Padding = new Thickness(11, 5, 11, 5); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
-        return b;
-    }
-    static Button Try(Func<string> words) { return Wide(Small("Thử", "Thử xem mèo nói", () => { if (words() != "") Scenes.Remind(words()); })); }
-    // a narrow window needs the room for the words
-    static T Wide<T>(T b) where T : FrameworkElement { b.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding { Source = room, Path = new PropertyPath("Visibility") }); return b; }
-    static readonly Border room = new Border();
+    static TextBox Time(string value, string name, int most) { var b = Ui.Field("", most, name); b.Text = value; b.Width = 80; b.Height = 38; b.FontSize = 20; b.Padding = new Thickness(2, 0, 2, 2); b.TextAlignment = TextAlignment.Center; b.Background = Sand; return b; }
+    static TextBox Words(string value, string hint, string name) { var b = Ui.Field(hint, 120, name); b.Text = value; b.Height = 38; return b; }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -8,22 +9,7 @@ using System.Windows.Shapes;
 // The account on the pages: the way in, in front of everything that needs one, and how it stands, at the end of the friends.
 static class AccountCard
 {
-    // Who plays alone finds here what an account is good for, and the way to it. Without a server it stays as it is.
-    public static UIElement Guard(UIElement rest)
-    {
-        if (!Account.Ready) return rest;
-        var row = new DockPanel();
-        var enter = FriendsPage.Button("Đăng nhập", Manager.Yellow, Program.AskWho); DockPanel.SetDock(enter, Dock.Right); row.Children.Add(enter);
-        var why = Manager.Text("Đăng nhập để giữ cá, đồ và bạn bè, máy nào cũng chơi tiếp được", 15, true); why.TextWrapping = TextWrapping.Wrap; why.HorizontalAlignment = HorizontalAlignment.Left; row.Children.Add(why);
-        var card = Manager.Group(row);
-        var page = new StackPanel(); page.Children.Add(card); page.Children.Add(rest);
-
-        Action show = () => { card.Visibility = See(!Account.SignedIn); rest.Visibility = See(Account.SignedIn); };
-        Account.Changed += show; show();
-        return page;
-    }
-
-    // the same in the middle of a board
+    // Who plays alone finds here what an account is good for, and the way to it.
     public static FrameworkElement Way()
     {
         var all = new StackPanel { Width = 380 }; var why = Ui.Wrapped("Đăng nhập để giữ cá, đồ và bạn bè, máy nào cũng chơi tiếp được", 20); why.TextAlignment = TextAlignment.Center; why.Margin = new Thickness(0, 0, 0, 20); all.Children.Add(why);
@@ -38,46 +24,31 @@ static class AccountCard
         return Account.Id == null ? "Đang nối mạng, nối xong là thấy lại cá và đồ nha" : wait; // nothing is known yet after a start, that looks like an empty bag
     }
 
-    public static UIElement State()
+    // gone: puts the board away
+    public static FrameworkElement Board(Action gone)
     {
-        var head = Manager.Text("Tài khoản", 15, true); head.HorizontalAlignment = HorizontalAlignment.Left;
-        var dot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 2, 6, 0) }; var state = Manager.Hint("");
-        var line = new StackPanel { Orientation = Orientation.Horizontal }; line.Children.Add(dot); line.Children.Add(state);
-        var note = Manager.Hint(""); note.Margin = new Thickness(0, 8, 0, 0);
-        string said = null; bool sure = false, asking = false; // said: the answer to the last button. asking: there is none yet
-        Action show = null;
-        Func<Action, Action<string>> answer = worked => { asking = true; said = null; return wrong => { asking = false; said = wrong; if (wrong == null) worked(); show(); note.UpdateLayout(); note.BringIntoView(); }; };
+        var all = new StackPanel { Width = 384 }; var board = Ui.Panel(all, 14); board.Padding = new Thickness(26, 20, 26, 22);
+        if (!Account.SignedIn) { all.Children.Add(Way()); return board; }
+        var dot = new Ellipse { Width = 13, Height = 13 }; var state = Ui.Text("", 17); state.TextTrimming = TextTrimming.None; var line = Ui.Row(8, dot, state); line.HorizontalAlignment = HorizontalAlignment.Center; line.Margin = new Thickness(0, 6, 0, 16);
+        var note = Ui.Wrapped("", 16); note.TextAlignment = TextAlignment.Center; note.HorizontalAlignment = HorizontalAlignment.Center; note.Margin = new Thickness(0, 12, 0, 0); note.Height = 46; AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Polite);
+        string said = null; bool sure = false, asking = false; Action show = null; // said: the answer to the last button. asking: there is none yet
+        Func<Action, Action<string>> answer = worked => { asking = true; said = null; return wrong => { asking = false; said = wrong; if (wrong == null) worked(); show(); }; };
 
-        var leave = FriendsPage.Button("Đăng xuất", Brushes.White, Account.SignOut);
-        var others = FriendsPage.Button("Đăng xuất máy khác", Brushes.White, () => { Account.SignOutOthers(answer(() => said = "Các máy khác đã đăng xuất")); show(); });
-        var erase = FriendsPage.Button("Xoá tài khoản", Brushes.White, () =>
-        {
-            if (!sure) sure = true; else { sure = false; Account.Erase(answer(() => { })); }
-            show(); note.UpdateLayout(); note.BringIntoView();
-        });
-        Action calm = () => { if (!sure) return; sure = false; show(); };
-        erase.LostKeyboardFocus += delegate { calm(); };
-        erase.KeyDown += (s, e) => { if (e.Key == Key.Escape) calm(); };
-        var row = new WrapPanel { Margin = new Thickness(-8, 4, 0, 0) };
-        foreach (var b in new[] { leave, others, erase }) { b.Margin = new Thickness(8, 8, 0, 0); row.Children.Add(b); }
-        var all = new StackPanel(); all.Children.Add(head); all.Children.Add(line); all.Children.Add(row); all.Children.Add(note);
-        var card = Manager.Group(all);
-        card.IsVisibleChanged += delegate { sure = false; said = null; show(); };
+        var leave = Ui.Go("Đăng xuất", "Đăng xuất", Account.SignOut, 19); var others = Ui.Go("Đăng xuất máy khác", "Đăng xuất máy khác", () => { Account.SignOutOthers(answer(() => said = "Các máy khác đã đăng xuất")); show(); }, 19);
+        var erase = Ui.Go("Xoá tài khoản", "Xoá tài khoản", () => { if (!sure) sure = true; else { sure = false; Account.Erase(answer(() => { })); } show(); }, 19);
+        Action calm = () => { if (!sure) return; sure = false; show(); }; erase.LostKeyboardFocus += delegate { calm(); }; erase.KeyDown += (s, e) => { if (e.Key == Key.Escape && sure) { e.Handled = true; calm(); } };
+        foreach (var e in new UIElement[] { new Icon("user", 66) { HorizontalAlignment = HorizontalAlignment.Center }, line, leave, others, erase, note }) all.Children.Add(e);
+        foreach (var b in new[] { leave, others, erase }) { b.Width = 250; b.Margin = new Thickness(0, 0, 0, 8); }
 
         show = () =>
         {
-            dot.Fill = Palette.Brush(Account.Up ? "#6BBF7B" : "#E8B84A");
-            state.Text = !Account.Up ? Account.Problem ?? "Đang nối mạng..." : Account.Sessions > 1 ? "Đã nối, " + Account.Sessions + " máy đang đăng nhập" : "Đã nối, chỉ có máy này đăng nhập";
-            others.Visibility = See(Account.Sessions > 1);
-            others.IsEnabled = erase.IsEnabled = Account.Up && !asking; leave.IsEnabled = !asking;
-            ((TextBlock)erase.Content).Text = sure ? "Xoá thật?" : "Xoá tài khoản"; erase.BorderBrush = sure ? Alarm : Palette.Brush("#E0CDB2");
-            note.Text = sure ? "Cá, đồ và bạn bè mất luôn, không lấy lại được đâu. Vẫn muốn xoá thì bấm lần nữa nha." : said ?? (Account.Up ? Account.Problem : null) ?? "";
-            note.Foreground = sure ? Alarm : Manager.Quiet; note.Visibility = See(note.Text != "");
+            if (!Account.SignedIn) { gone(); return; }
+            dot.Fill = Palette.Brush(Account.Up ? "#3FAE5A" : "#E8B84A"); state.Text = !Account.Up ? Account.Trying ? "Đang nối mạng..." : "Chưa nối được" : Account.Sessions > 1 ? Account.Sessions + " máy đang đăng nhập" : "Chỉ có máy này đăng nhập";
+            others.Visibility = Ui.See(Account.Sessions > 1); others.IsEnabled = erase.IsEnabled = Account.Up && !asking; leave.IsEnabled = !asking;
+            Ui.Say(erase, sure ? "Xoá thật?" : "Xoá tài khoản"); AutomationProperties.SetName(erase, sure ? "Xoá thật?" : "Xoá tài khoản"); erase.Background = sure ? Ui.Red : Brushes.White; ((TextBlock)erase.Content).Foreground = sure ? Brushes.White : Ui.Bad;
+            note.Text = sure ? "Cá, đồ và bạn bè mất luôn, không lấy lại được. Vẫn muốn xoá thì bấm lần nữa" : said ?? Account.Problem ?? ""; note.Foreground = sure ? Ui.Bad : Ui.Quiet;
         };
-        Account.Changed += show; show();
-        return card;
+        board.Loaded += delegate { Account.Changed += show; show(); }; board.Unloaded += delegate { Account.Changed -= show; }; show();
+        return board;
     }
-
-    static readonly Brush Alarm = Palette.Brush("#B8443C");
-    static Visibility See(bool v) { return v ? Visibility.Visible : Visibility.Collapsed; }
 }
