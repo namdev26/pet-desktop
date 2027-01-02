@@ -18,7 +18,7 @@ class FishPage
             var d = new DrawingGroup(); using (var on = d.Open()) { if (Species.Giants.Contains(s)) GiantArt.Draw(on, s.Shape); else s.Draw(on, turned); }
             var b = d.Bounds; if (s.Extra == "glow" || s.Extra == "crown") b.Intersect(new Rect(-36, -27, 76, 52)); double z = Math.Min(width / b.Width, height / b.Height); Width = width; Height = z * b.Height; at = new Matrix(turned ? -z : z, 0, 0, z, width / 2 + (turned ? z : -z) * (b.X + b.Width / 2), -z * b.Y);
             if (!known) { var dark = new DrawingGroup { OpacityMask = new DrawingBrush(d) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = d.Bounds, ViewportUnits = BrushMappingMode.Absolute, Viewport = d.Bounds }, Opacity = .24 }; using (var on = dark.Open()) on.DrawRectangle(Palette.Brush("#082B45"), null, d.Bounds); d = dark; }
-            d.Freeze(); what = d; CacheMode = new BitmapCache(1.5); // it moves, its picture does not
+            d.Freeze(); what = d; CacheMode = Ui.Once; // it moves, its picture does not
         }
         protected override void OnRender(DrawingContext dc) { dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); dc.PushTransform(new MatrixTransform(at)); dc.DrawDrawing(what); dc.Pop(); }
     }
@@ -64,7 +64,7 @@ class FishPage
 
     void Tick(double dt)
     {
-        cast.Tick(dt); t += dt; if (++turn % 3 != 0) return;
+        cast.Tick(dt); t += dt; if (++turn % Cast.Every != 0) return;
         for (int i = 0; i < swim.Count; i++) { swim[i].X = 5 * Math.Sin(t * .7 + i * 1.9); swim[i].Y = 3 * Math.Sin(t * 1.1 + i * 2.7); }
     }
 

@@ -32,11 +32,13 @@ class Head : FrameworkElement
     }
 }
 
-// The cats of one page. The one under the mouse moves all the time, the others only stir now and then.
+// The cats of one page.
 class Cast
 {
     class Actor { public Portrait Cat; public FrameworkElement Under; public Mood Mood; public double Waited; }
     readonly List<Actor> all = new List<Actor>();
+    public static int Every = 1; // a new picture of each at every so many-th tick, of which there are 30 to 45 a second. The one under the mouse gets one every time
+    public static int Pace(double pixels, double strain) { return Math.Max(1, (int)Math.Round(strain * Math.Max(1, pixels / 3e6))); } // all of it is drawn without the graphics card: fewer in a huge window and on a slow computer
     int turn;
 
     public Portrait Add(Coat coat, double zoom, Mood mood = Mood.Sit, Prop prop = Prop.None, bool king = false, FrameworkElement under = null)
@@ -63,7 +65,7 @@ class Cast
         {
             var a = all[i]; if (!a.Cat.IsVisible) continue;
             a.Waited += dt; bool over = a.Under.IsMouseOver;
-            if (!over && (turn + i) % 6 != 0) continue;
+            if (!over && (turn + i) % Every != 0) continue;
             double passed = Math.Min(.2, a.Waited); a.Waited = 0;
             Move(a, passed, over && a.Mood != Mood.Sleep ? Mood.Happy : a.Mood);
             a.Cat.InvalidateVisual();

@@ -26,7 +26,7 @@ class Sheet : Window
         if (double.IsNaN(width)) { line.Width = 0; inside.SizeChanged += delegate { line.Width = inside.ActualWidth + 36; }; } // it would take all there is
         PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && !(Keyboard.FocusedElement is Button)) { e.Handled = true; Close(); } }; KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); }; // a button that asks takes its question back first
         SizeChanged += (s, e) => { if (!IsLoaded) return; var a = SystemParameters.WorkArea; Top = Math.Max(a.Top - Air, Top - (e.NewSize.Height - e.PreviousSize.Height) / 2); Left -= (e.NewSize.Width - e.PreviousSize.Width) / 2; }; // it grows out of its middle
-        Loaded += delegate { if (ShowActivated) Activate(); };
+        Loaded += delegate { if (ShowActivated) Activate(); Ui.Glide((DependencyObject)Content, OpacityProperty, 0, 1, 130); };
     }
     protected object Inside { set { inside.Content = value; } }
 }

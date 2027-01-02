@@ -27,6 +27,7 @@ class Manager : Window
     readonly Dictionary<Tab, View> views = new Dictionary<Tab, View>(); readonly Dictionary<Tab, Door> docks = new Dictionary<Tab, Door>();
     readonly Backdrop behind = new Backdrop(); readonly Canvas stage = new Canvas { Width = W, Height = H, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
     readonly Canvas page = new Canvas(), over = new Canvas(), bar = new Canvas(), layer = new Canvas(); // over: along the top. layer: what lies on top of everything
+    bool turning; // the page is still coming in
     readonly Grid all = new Grid(); Welcome welcome; // welcome: there only while it is needed
     readonly ContentControl myHead = new ContentControl { Focusable = false }; string myLook;
     readonly System.Windows.Shapes.Ellipse light = new System.Windows.Shapes.Ellipse { Width = 20, Height = 20, Stroke = Brushes.White, StrokeThickness = 3, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1), IsHitTestVisible = false };
@@ -38,14 +39,22 @@ class Manager : Window
     class Door
     {
         public readonly Button Button; public readonly Border Red = Ui.Badge(); readonly Border back = new Border { Background = Ui.Yellow, BorderBrush = Ui.Line, BorderThickness = new Thickness(Ui.Thick, Ui.Thick, Ui.Thick, 0), CornerRadius = new CornerRadius(16, 16, 0, 0), Child = new Border { BorderBrush = Ui.Lit, BorderThickness = new Thickness(0, 5, 0, 0), CornerRadius = new CornerRadius(12, 12, 0, 0) } };
-        readonly FrameworkElement picture;
+        readonly FrameworkElement picture; bool? on;
         public Door(string name, FrameworkElement picture, Action go)
         {
             this.picture = picture; picture.HorizontalAlignment = HorizontalAlignment.Center; picture.VerticalAlignment = VerticalAlignment.Center; picture.RenderTransformOrigin = new Point(.5, .5);
             var all = new Grid { Width = 112, Height = 98 }; all.Children.Add(back); all.Children.Add(picture); Red.Margin = new Thickness(0, 14, 8, 0); all.Children.Add(Red);
             Button = Ui.Thing(all, name, go); Button.Margin = new Thickness(7, 0, 7, 0);
         }
-        public bool On { set { back.Visibility = value ? Visibility.Visible : Visibility.Hidden; picture.Margin = new Thickness(0, value ? 4 : 18, 0, 0); picture.RenderTransform = value ? new ScaleTransform(1.14, 1.14) : Transform.Identity; AutomationProperties.SetItemStatus(Button, value ? "đang mở" : ""); } }
+        public bool On
+        {
+            set
+            {
+                if (on == value) return; on = value; back.Visibility = value ? Visibility.Visible : Visibility.Hidden; picture.Margin = new Thickness(0, value ? 4 : 18, 0, 0); AutomationProperties.SetItemStatus(Button, value ? "đang mở" : "");
+                var size = new ScaleTransform(); picture.RenderTransform = size; if (!value) return; var rise = new TranslateTransform(); back.RenderTransform = rise;
+                Ui.Glide(rise, TranslateTransform.YProperty, 40, 0, 200); Ui.Glide(size, ScaleTransform.ScaleXProperty, .95, 1.14, 300, true); Ui.Glide(size, ScaleTransform.ScaleYProperty, .95, 1.14, 300, true);
+            }
+        }
     }
 
     public Manager()
@@ -125,13 +134,26 @@ class Manager : Window
     public void Open(Tab tab)
     {
         if (!Guests.Online && (tab == Tab.Feed || tab == Tab.Friends || tab == Tab.House)) tab = Tab.Home; // nobody is there
-        var v = views[tab]; bool other = tab != now; now = tab; CloseLayer();
+        var v = views[tab]; bool other = tab != now, turns = other && !Ui.Still && page.IsVisible; int side = tab > now ? 1 : -1; now = tab; CloseLayer();
         if (other)
         {
-            page.Children.Clear(); behind.Show(v.Scene, v.Paint); page.Children.Add(v.Body); v.Shown();
+            page.Children.Clear(); behind.Show(v.Scene, v.Paint); page.Children.Add(v.Body); v.Shown(); if (turns) Turn(side);
         }
         foreach (var d in docks) d.Value.On = d.Key == v.Dock; chosen.Visibility = Ui.See(tab == Tab.Settings);
         Sync();
+    }
+    // The new page comes in from its side. It starts when everything on it is ready, or the work on that would swallow the first half.
+    // What is behind it changes at once: to fade that, all of a large window would be mixed anew for every step, and there would be no more than ten a second.
+    void Turn(int side)
+    {
+        var slide = new TranslateTransform(); turning = true; page.RenderTransform = slide; page.BeginAnimation(OpacityProperty, null); page.Opacity = 0;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (page.RenderTransform != slide) return; // already on to the next
+            var cats = Ui.Inside(page).OfType<Portrait>().ToList(); foreach (var c in cats) c.CacheMode = Ui.Once; // they hold still meanwhile
+            Ui.Glide(page, OpacityProperty, 0, 1, 180);
+            Ui.Glide(slide, TranslateTransform.XProperty, 70 * side, 0, 280, false, () => { foreach (var c in cats) c.CacheMode = null; if (page.RenderTransform == slide) turning = false; });
+        }));
     }
     // The page where a cat gets its looks, its clothes and its name.
     public void Edit(Coat coat, bool clothes = false) { closet.Choose(coat, clothes); Open(Tab.Closet); }
@@ -141,11 +163,11 @@ class Manager : Window
     // ---- what lies on top of a page ----
 
     // shade: dark around it, so that nothing else is in the way. A click beside it puts it away.
-    public void Layer(FrameworkElement what, double x, double y, bool shade, Action gone = null)
+    public void Layer(FrameworkElement what, double x, double y, bool shade, Action gone = null, Point? from = null)
     {
         CloseLayer(); closed = gone;
         var away = new Border { Width = 9000, Height = 9000, Background = shade ? Palette.Brush("#803A1E14") : Brushes.Transparent }; away.MouseLeftButtonDown += delegate { CloseLayer(); };
-        Canvas.SetLeft(away, -4000); Canvas.SetTop(away, -4000); layer.Children.Add(away); Ui.Put(layer, what, x, y);
+        Canvas.SetLeft(away, -4000); Canvas.SetTop(away, -4000); layer.Children.Add(away); Ui.Put(layer, what, x, y); Ui.Pop(what, from ?? new Point(.5, .5));
         KeyboardNavigation.SetTabNavigation(what, KeyboardNavigationMode.Cycle); what.Focusable = true; what.FocusVisualStyle = null; what.Loaded += delegate { if (!what.IsKeyboardFocusWithin) what.Focus(); };
     }
     public void CloseLayer() { if (layer.Children.Count == 0) return; layer.Children.Clear(); var gone = closed; closed = null; if (gone != null) gone(); }
@@ -161,7 +183,7 @@ class Manager : Window
         var cat = Ui.Stand(ring, FriendsPage.Stand(new Cast(), f, zoom), zoom, x, y); cat.IsHitTestVisible = false; Ui.Put(ring, Ui.Tag(name + ", " + FriendsPage.State(f), null, 260), Math.Max(90, x), y + 7, .5);
         Action<string, string, Action> add = (icon, what, act) => { double a = (left ? 95 - 35 * i : right ? 85 + 35 * i : 200 - 44 * i) * Math.PI / 180; i++; Ui.Put(ring, Ui.Pic(icon, 54, what, () => { CloseLayer(); act(); }, true), x + 124 * Math.Cos(a), y - 50 - 124 * Math.Sin(a), .5, .5); };
         add("paw", "Vuốt mèo của " + name, () => Guests.Send(id, "pet")); add("talk", "Nhắn " + name, () => new Write(id, name).Show()); add("gift", "Tặng cá hoặc đồ cho " + name, () => Give.Open(id, name)); add("poke", "Chọc " + name, () => Guests.Send(id, "poke")); add("house", "Sang nhà " + name, () => Visit(id));
-        add(here ? "hidecat" : "cat0", (here ? "Cất mèo của " : "Cho mèo của ") + name + (here ? " khỏi màn hình" : " ra màn hình"), () => Guests.Pin(new[] { id }, !here)); Layer(ring, 0, 0, false);
+        add(here ? "hidecat" : "cat0", (here ? "Cất mèo của " : "Cho mèo của ") + name + (here ? " khỏi màn hình" : " ra màn hình"), () => Guests.Pin(new[] { id }, !here)); Layer(ring, 0, 0, false, null, new Point(x / W, (y - 50) / H));
     }
 
     // ---- the bell ----
@@ -175,7 +197,7 @@ class Manager : Window
         if (list.Children.Count == 0) { var none = Ui.Text("Chưa có gì mới", 18, Ui.Quiet); none.Margin = new Thickness(0, 26, 0, 28); list.Children.Add(none); } else ((Grid)list.Children[list.Children.Count - 1]).Children.RemoveAt(1);
         var board = Ui.Panel(new ScrollViewer { Content = list, MaxHeight = 462, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, 14); board.Width = 404;
         var whole = new Canvas { Width = 404 }; whole.Children.Add(board); whole.Children.Add(new System.Windows.Shapes.Path { Data = Palette.Shape("M2,21 L15,4 L28,21"), Fill = Brushes.White, Stroke = Ui.Line, StrokeThickness = Ui.Thick, StrokeLineJoin = PenLineJoin.Round }); Canvas.SetLeft(whole.Children[1], 318); Canvas.SetTop(whole.Children[1], -17);
-        Layer(whole, 606, 88 + Canvas.GetTop(over), false); News.Fresh = 0; Sync();
+        Layer(whole, 606, 88 + Canvas.GetTop(over), false, null, new Point(.82, 0)); News.Fresh = 0; Sync();
     }
     UIElement Choice(Action yes, Action no, string who) { return Ui.Row(8, Ui.Pic("check", 42, "Đồng ý " + who, () => { CloseLayer(); yes(); }), Ui.Twice(new Icon("no", 42), "Bỏ?", "Bỏ " + who, () => { CloseLayer(); no(); })); }
     static Grid Letter(FrameworkElement who, string text, UIElement end, Action open)
@@ -215,7 +237,7 @@ class Manager : Window
     {
         Showing = IsVisible && WindowState != WindowState.Minimized;
         if (!Showing || !IsActive) return; // the portraits hold still while you work elsewhere
-        if (welcome != null) { welcome.Tick(dt); return; }
-        Clock(); views[now].Tick(dt);
+        Cast.Every = Cast.Pace(ActualWidth * ActualHeight * Program.Scale * Program.Scale, Program.Strain); if (welcome != null) { welcome.Tick(dt); return; }
+        Clock(); if (!turning) views[now].Tick(dt);
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -7,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 // The colours, the writing and the small parts that every page and window is made of.
 static class Ui
@@ -41,11 +43,14 @@ static class Ui
     <Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Background' Value='Transparent'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
       <Grid Background='{TemplateBinding Background}'>
+        <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='CommonStates'><VisualStateGroup.Transitions><VisualTransition GeneratedDuration='0:0:0.12'><VisualTransition.GeneratedEasingFunction><QuadraticEase EasingMode='EaseOut'/></VisualTransition.GeneratedEasingFunction></VisualTransition></VisualStateGroup.Transitions>
+          <VisualState x:Name='Normal'></VisualState>
+          <VisualState x:Name='MouseOver'><Storyboard><DoubleAnimation Storyboard.TargetName='c' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleX)' To='1.07' Duration='0'/><DoubleAnimation Storyboard.TargetName='c' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleY)' To='1.07' Duration='0'/></Storyboard></VisualState>
+          <VisualState x:Name='Pressed'><Storyboard><DoubleAnimation Storyboard.TargetName='c' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleX)' To='.92' Duration='0'/><DoubleAnimation Storyboard.TargetName='c' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleY)' To='.92' Duration='0'/></Storyboard></VisualState>
+          <VisualState x:Name='Disabled'></VisualState></VisualStateGroup></VisualStateManager.VisualStateGroups>
         <Rectangle x:Name='ring' Margin='-5' RadiusX='12' RadiusY='12' Stroke='Transparent' StrokeThickness='3' StrokeDashArray='3,2'/>
-        <ContentPresenter x:Name='c' RenderTransformOrigin='.5,.6' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/></Grid>
+        <ContentPresenter x:Name='c' RenderTransformOrigin='.5,.6' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'><ContentPresenter.RenderTransform><ScaleTransform/></ContentPresenter.RenderTransform></ContentPresenter></Grid>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='c' Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='1.06' ScaleY='1.06'/></Setter.Value></Setter></Trigger>
-        <Trigger Property='IsPressed' Value='True'><Setter TargetName='c' Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='.95' ScaleY='.95'/></Setter.Value></Setter></Trigger>
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='ring' Property='Stroke' Value='#7B4030'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='c' Property='Opacity' Value='.4'/></Trigger>
       </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
@@ -67,10 +72,14 @@ static class Ui
     <Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Background' Value='Transparent'/><Setter Property='BorderBrush' Value='Transparent'/><Setter Property='BorderThickness' Value='2.6'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
       <Border x:Name='b' CornerRadius='10' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' Padding='{TemplateBinding Padding}'>
-        <Border x:Name='lit' CornerRadius='8'><ContentPresenter x:Name='c' RenderTransformOrigin='.5,1' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/></Border></Border>
+        <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='CommonStates'><VisualStateGroup.Transitions><VisualTransition GeneratedDuration='0:0:0.12'><VisualTransition.GeneratedEasingFunction><QuadraticEase EasingMode='EaseOut'/></VisualTransition.GeneratedEasingFunction></VisualTransition></VisualStateGroup.Transitions>
+          <VisualState x:Name='Normal'></VisualState>
+          <VisualState x:Name='MouseOver'></VisualState>
+          <VisualState x:Name='Pressed'><Storyboard><DoubleAnimation Storyboard.TargetName='c' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleX)' To='1.03' Duration='0'/><DoubleAnimation Storyboard.TargetName='c' Storyboard.TargetProperty='(UIElement.RenderTransform).(ScaleTransform.ScaleY)' To='.95' Duration='0'/></Storyboard></VisualState>
+          <VisualState x:Name='Disabled'></VisualState></VisualStateGroup></VisualStateManager.VisualStateGroups>
+        <Border x:Name='lit' CornerRadius='8'><ContentPresenter x:Name='c' RenderTransformOrigin='.5,1' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'><ContentPresenter.RenderTransform><ScaleTransform/></ContentPresenter.RenderTransform></ContentPresenter></Border></Border>
       <ControlTemplate.Triggers>
         <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='lit' Property='Background' Value='#50FFE58A'/></Trigger>
-        <Trigger Property='IsPressed' Value='True'><Setter TargetName='c' Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='1.03' ScaleY='.96'/></Setter.Value></Setter></Trigger>
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#7B4030'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='c' Property='Opacity' Value='.4'/></Trigger>
       </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
@@ -79,9 +88,12 @@ static class Ui
     <Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
       <Border x:Name='track' Width='58' Height='32' CornerRadius='16' Background='#D9CDBF' BorderThickness='3' BorderBrush='#7B4030'>
-        <Ellipse x:Name='knob' Width='24' Height='24' Fill='White' Stroke='#7B4030' StrokeThickness='3' HorizontalAlignment='Left' Margin='1,0,1,0'/></Border>
+        <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='CheckStates'><VisualStateGroup.Transitions><VisualTransition GeneratedDuration='0:0:0.12'><VisualTransition.GeneratedEasingFunction><QuadraticEase EasingMode='EaseOut'/></VisualTransition.GeneratedEasingFunction></VisualTransition></VisualStateGroup.Transitions>
+          <VisualState x:Name='Unchecked'></VisualState>
+          <VisualState x:Name='Checked'><Storyboard><DoubleAnimation Storyboard.TargetName='knob' Storyboard.TargetProperty='(UIElement.RenderTransform).(TranslateTransform.X)' To='26' Duration='0'/></Storyboard></VisualState></VisualStateGroup></VisualStateManager.VisualStateGroups>
+        <Ellipse x:Name='knob' Width='24' Height='24' Fill='White' Stroke='#7B4030' StrokeThickness='3' HorizontalAlignment='Left' Margin='1,0,1,0'><Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform></Ellipse></Border>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsChecked' Value='True'><Setter TargetName='track' Property='Background' Value='#6DB85C'/><Setter TargetName='knob' Property='HorizontalAlignment' Value='Right'/></Trigger>
+        <Trigger Property='IsChecked' Value='True'><Setter TargetName='track' Property='Background' Value='#6DB85C'/></Trigger>
         <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='knob' Property='Fill' Value='#FFE58A'/></Trigger>
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='knob' Property='Fill' Value='#FFCF4A'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='track' Property='Opacity' Value='.4'/></Trigger>
@@ -144,7 +156,7 @@ static class Ui
     public class Num : FrameworkElement
     {
         readonly double size; string text; Geometry shape; public Brush Fill = Ink;
-        public Num(string text, double size) { this.size = size; Text = text; VerticalAlignment = VerticalAlignment.Center; HorizontalAlignment = HorizontalAlignment.Center; IsHitTestVisible = false; }
+        public Num(string text, double size) { this.size = size; Text = text; VerticalAlignment = VerticalAlignment.Center; HorizontalAlignment = HorizontalAlignment.Center; IsHitTestVisible = false; CacheMode = Once; }
         public string Text
         {
             get { return text; }
@@ -168,6 +180,28 @@ static class Ui
     // a red number on the corner of something
     public static Border Badge() { return new Border { Child = new TextBlock { FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, Margin = new Thickness(5, 1, 5, 2) }, Background = Red, BorderBrush = Brushes.White, BorderThickness = new Thickness(2.5), CornerRadius = new CornerRadius(12.5), MinWidth = 25, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed }; }
     public static void Count(Border badge, int n) { ((TextBlock)badge.Child).Text = n > 9 ? "9+" : n.ToString(); badge.Visibility = See(n > 0); }
+
+    // ---- motion ----
+
+    // For what is slow to draw and never changes, as all with a white edge: drawn once, then only its picture is put down.
+    // Half as large again as on the page of a small window, to do for a large one too. Frozen: changing the size of one that is in use, as when the window grows, brings WPF down (no exception, the app is gone)
+    public static readonly BitmapCache Once = Kept();
+    static BitmapCache Kept() { var c = new BitmapCache(1.5 * Program.Scale) { SnapsToDevicePixels = true }; c.Freeze(); return c; }
+    public static bool Still = !SystemParameters.ClientAreaAnimation; // for who has switched movement off in Windows, and for pictures of the pages
+    static readonly IEasingFunction Soft = new CubicEase(), Springy = new BackEase { Amplitude = .45 };
+    public static void Glide(DependencyObject what, DependencyProperty p, double from, double to, int ms, bool springs = false, Action done = null)
+    {
+        what.SetValue(p, to); if (Still) { if (done != null) done(); return; }
+        var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = springs ? Springy : Soft, FillBehavior = FillBehavior.Stop }; if (done != null) a.Completed += delegate { done(); };
+        ((IAnimatable)what).BeginAnimation(p, a);
+    }
+    public static IEnumerable<DependencyObject> Inside(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); yield return c; foreach (var more in Inside(c)) yield return more; } }
+    // from: the point it grows out of, 0 to 1
+    public static void Pop(FrameworkElement what, Point from)
+    {
+        var size = new ScaleTransform(); what.RenderTransformOrigin = from; what.RenderTransform = size;
+        Glide(size, ScaleTransform.ScaleXProperty, .9, 1, 230, true); Glide(size, ScaleTransform.ScaleYProperty, .9, 1, 230, true); Glide(what, UIElement.OpacityProperty, 0, 1, 110);
+    }
 
     // ---- boards ----
 

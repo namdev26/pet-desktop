@@ -95,7 +95,7 @@ class Icon : FrameworkElement
     }
 
     readonly Drawing what; readonly double zoom;
-    public Icon(string name, double size, bool edge = false, Brush fill = null) { what = Of(name, fill); zoom = size / 64; if (edge) what = Edged(what, 1.8 / zoom); Width = Height = size; }
+    public Icon(string name, double size, bool edge = false, Brush fill = null) { what = Of(name, fill); zoom = size / 64; if (edge) { what = Edged(what, 1.8 / zoom); CacheMode = Ui.Once; } Width = Height = size; }
     protected override void OnRender(DrawingContext dc) { dc.PushTransform(new ScaleTransform(zoom, zoom)); dc.DrawDrawing(what); dc.Pop(); }
 }
 
@@ -106,7 +106,7 @@ class Drawn : FrameworkElement
     public Drawn(Action<DrawingContext> draw, double width, double height, bool edge = false, double turn = 0)
     {
         var d = new DrawingGroup(); using (var on = d.Open()) draw(on);
-        what = d; if (edge) what = Icon.Edged(d, 1.8 * Math.Max(d.Bounds.Width / width, d.Bounds.Height / height)); this.turn = turn;
+        what = d; if (edge) { what = Icon.Edged(d, 1.8 * Math.Max(d.Bounds.Width / width, d.Bounds.Height / height)); CacheMode = Ui.Once; } this.turn = turn;
         Width = width; Height = height;
     }
     protected override void OnRender(DrawingContext dc)

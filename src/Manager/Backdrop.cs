@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-// What lies behind a page and never moves: painted once for the size of the window, and kept as a picture.
+// What lies behind a page and never moves: each painted once for the size of the window, and kept as a picture.
 class Backdrop : FrameworkElement
 {
-    Action<DrawingContext, Rect> paint = delegate { }; string scene; BitmapSource kept; string drawn; Size cut;
+    Action<DrawingContext, Rect> paint = delegate { }; string scene; Size cut; readonly Dictionary<string, BitmapSource> all = new Dictionary<string, BitmapSource>();
     public Backdrop() { IsHitTestVisible = false; RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor); } // it fits the pixels
 
     // scene: the same name for the same picture
@@ -15,11 +16,13 @@ class Backdrop : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight; if (w < 1 || h < 1) return;
-        if (kept == null || drawn != scene || cut != RenderSize)
+        if (cut != RenderSize) { all.Clear(); cut = RenderSize; } BitmapSource kept;
+        if (!all.TryGetValue(scene ?? "", out kept))
         {
             var from = PresentationSource.FromVisual(this); double px = from == null ? 1 : from.CompositionTarget.TransformToDevice.M11, k = Manager.Fit(RenderSize), x = (w - Manager.W * k) / 2, y = h - Manager.H * k;
             var v = new DrawingVisual(); using (var on = v.RenderOpen()) { on.PushTransform(new MatrixTransform(k, 0, 0, k, x, y)); paint(on, new Rect(-x / k, -y / k, w / k, h / k)); on.Pop(); }
-            var b = new RenderTargetBitmap((int)Math.Ceiling(w * px), (int)Math.Ceiling(h * px), 96 * px, 96 * px, PixelFormats.Pbgra32); b.Render(v); b.Freeze(); kept = b; drawn = scene; cut = RenderSize;
+            var b = new RenderTargetBitmap((int)Math.Ceiling(w * px), (int)Math.Ceiling(h * px), 96 * px, 96 * px, PixelFormats.Pbgra32); b.Render(v); b.Freeze(); kept = b;
+            if ((all.Count + 1.0) * b.PixelWidth * b.PixelHeight > 12e6) all.Clear(); all[scene ?? ""] = b; // 48 MB at most
         }
         dc.DrawImage(kept, new Rect(0, 0, kept.Width, kept.Height));
     }

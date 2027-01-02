@@ -19,6 +19,7 @@ static class Screens
 
     static void Set(object on, Type type, string field, object value) { type.GetField(field, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).SetValue(on, value); }
     static void Check(bool ok, string what) { if (!ok) wrong.Add(what); }
+    static object Get(object o, string field) { return o.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o); }
     public static void Settle() { var frame = new DispatcherFrame(); Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false)); Dispatcher.PushFrame(frame); }
 
     static readonly string[] Names = { "Linh", "Quân", "Hà", "cupbien", "Minh Anh", "Nguyễn Hoàng Bảo Ngọc", "Tú", "WWWWWWWWWWWWWWWW", "Vy", "Khoa", "Đức", "Trang", "Sơn", "Phương Thảo", "Bi", "Long", "Hạnh", "Nam", "Oanh", "Yến" };
@@ -137,7 +138,7 @@ static class Screens
         new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }.DispatcherUnhandledException += (o, e) => { Check(false, e.Exception.ToString()); e.Handled = true; };
         Scenes.Office = Office.Parse(""); Cats(4); Bag(); People(5, 1); Posts(8); Bell();
         Set(null, typeof(Account), "session", "x"); typeof(Account).GetProperty("Up").SetValue(null, true, null); typeof(Account).GetProperty("Left").SetValue(null, 88, null); Guests.Online = true;
-        window = new Manager { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false, ShowInTaskbar = false }; window.Show(); Settle();
+        Ui.Still = true; window = new Manager { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false, ShowInTaskbar = false }; window.Show(); Settle();
         var root = (FrameworkElement)window.Content; extra = new Size(window.ActualWidth - root.ActualWidth, window.ActualHeight - root.ActualHeight);
         All();
         window.Hide(); foreach (var w in wrong) Console.WriteLine("FAIL: " + w); if (wrong.Count == 0) Console.WriteLine("OK"); Environment.Exit(wrong.Count == 0 ? 0 : 1);
@@ -145,7 +146,17 @@ static class Screens
 
     static void All()
     {
+        Check(Cast.Pace(1056 * 741, 1) == 1 && Cast.Pace(1920 * 1080, 1) == 1 && Cast.Pace(3840 * 2160, 1) == 3 && Cast.Pace(1056 * 741, 2) == 2, "thirty pictures a second, fewer where they cost too much");
         Page("01-bang-tin", () => window.Open(Tab.Feed), Normal, Small, Full);
+        Page("01-chuyen-trang", () =>
+        {
+            // the window grows and shrinks while the pages move: that brought WPF down once, without an exception
+            Ui.Still = false; var r = new Random(1); for (int i = 0; i < 80; i++) { window.Open((Tab)r.Next(8)); window.Width = 800 + r.Next(900); window.Height = 600 + r.Next(400); System.Threading.Thread.Sleep(15); Settle(); }
+            window.Width = Normal.Width + extra.Width; window.Height = Normal.Height + extra.Height;
+            window.Open(Tab.Feed); Settle(); window.Open(Tab.Fish); window.Open(Tab.Closet); Settle(); window.Open(Tab.Home); var page = (Canvas)Get(window, "page"); Check((bool)Get(window, "turning") && page.Opacity == 0, "the new page waits until it is ready");
+            var till = DateTime.Now.AddSeconds(1); while (DateTime.Now < till) { System.Threading.Thread.Sleep(5); Settle(); } Ui.Still = true;
+            Check(!(bool)Get(window, "turning") && page.Opacity == 1 && page.RenderTransform.Value.IsIdentity && Inside(page).OfType<Portrait>().All(c => c.CacheMode == null) && page.Children.Count == 1, "then it stands where it belongs, also when one was quick");
+        });
         Page("01-trang-2", () => { window.Open(Tab.Feed); Press(window, "Xem thêm bài"); });
         Page("01-dang-cau", () => { Fishing.On = true; window.Open(Tab.Feed); }); Fishing.On = false;
         Page("01-vong-nut", () => { window.Open(Tab.Feed); Press(window, "Linh, online"); }); Page("01-vong-nut-trai", () => { window.Open(Tab.Feed); Press(window, "cupbien, đã về"); });
