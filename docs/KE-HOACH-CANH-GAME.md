@@ -52,10 +52,10 @@
 
 Mỗi chặng: viết kiểm tra trước trong `test/Screens.cs`, chạy thấy hỏng, làm, chạy lại tới khi `OK`, xem từng ảnh cạnh hình mẫu, commit trên `giao-dien-game`, gửi ảnh.
 
-- [ ] **1. Khung chung.** Kiểm tra: thanh dưới sát đáy và nền kín ở 780 × 560, 1040 × 732, 1920 × 1040; offline không có Bảng tin và Bạn bè; mọi nút có tên. Trang cũ tạm nằm trong khung trắng.
-- [ ] **2. Tủ đồ, Cửa hàng.** Kiểm tra: `Closet.Shelf` chỉ có đồ đã có, `ShopPage.Shelf` chỉ có đồ chưa có, cộng lại đủ 24; 8 món một trang; lần bấm đầu chỉ hỏi "Đổi thật?".
-- [ ] **3. Bảng tin, xem ảnh, chuông.** Kiểm tra: 40 bài chia trang 4; bài có chữ dài 120 ký tự không tràn; `Show(id)` mở đúng bài; đang gõ bình luận thì `Sync` không xoá chữ.
-- [ ] **4. Bạn bè, nhà bạn, Hội, Nhắn, Tặng.** Kiểm tra: 0, 5, 20 bạn; lời mời; mất mạng; hội 10 người.
+- [x] **1. Khung chung.** Kiểm tra: thanh dưới sát đáy và nền kín ở 780 × 560, 1040 × 732, 1920 × 1040; offline không có Bảng tin và Bạn bè; mọi nút có tên. Trang cũ tạm nằm trong khung trắng.
+- [x] **2. Tủ đồ, Cửa hàng.** Kiểm tra: `Closet.Shelf` chỉ có đồ đã có, `ShopPage.Shelf` chỉ có đồ chưa có, cộng lại đủ 24; 8 món một trang; lần bấm đầu chỉ hỏi "Đổi thật?".
+- [x] **3. Bảng tin, xem ảnh, chuông.** Kiểm tra: 40 bài chia trang 4; bài có chữ dài 120 ký tự không tràn; `Show(id)` mở đúng bài; đang gõ bình luận thì `Sync` không xoá chữ.
+- [x] **4. Bạn bè, nhà bạn, Hội, Nhắn, Tặng.** Kiểm tra: 0, 5, 20 bạn; lời mời; mất mạng; hội 10 người.
 - [ ] **5. Câu cá, Nhà mình, Chụp ảnh.** Kiểm tra: đủ mọi loài qua các tầng; 1 và 30 mèo; đèn nhấp nháy tắt khi không xem.
 - [ ] **6. Cài đặt, Giờ giấc, Tài khoản, Đăng nhập.** Kiểm tra: giờ sai thì ô đỏ và giờ cũ giữ nguyên; ba trạng thái đăng nhập; xoá tài khoản hỏi hai lần.
 - [ ] **7. Dọn.** Bỏ `Old.cs`, `Tools.cs`, `Slim`, `Fit`; `build.cmd test` qua; soát độc lập cả nhánh; gửi đủ ảnh. Không push, không phát hành.

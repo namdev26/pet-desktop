@@ -32,7 +32,7 @@ partial class Manager : Window
     readonly ContentControl myHead = new ContentControl { Focusable = false }; string myLook;
     readonly System.Windows.Shapes.Ellipse light = new System.Windows.Shapes.Ellipse { Width = 20, Height = 20, Stroke = Brushes.White, StrokeThickness = 3, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1), IsHitTestVisible = false };
     readonly Ui.Num time = new Ui.Num("00:00", 23), dried = new Ui.Num("0", 23); readonly Button mode, clock, bag, hide, bell, gear; readonly Border news = Ui.Badge(), fresh = Ui.Badge(), chosen;
-    readonly Closet closet; readonly HomePage home, house; readonly FeedPage feed;
+    readonly Closet closet; readonly HomePage home; readonly HousePage house; readonly FeedPage feed;
     Tab now = (Tab)(-1); Action closed;
 
     // A place to go: its picture, and the yellow tab behind it while one is there.
@@ -76,8 +76,8 @@ partial class Manager : Window
         foreach (var p in new[] { new { T = Tab.Feed, N = "Bảng tin", P = (FrameworkElement)new Icon("photos", 66, true) }, new { T = Tab.Friends, N = "Bạn bè", P = (FrameworkElement)both }, new { T = Tab.Fish, N = "Câu cá", P = (FrameworkElement)rod }, new { T = Tab.Closet, N = "Tủ đồ", P = (FrameworkElement)new Icon("shirt", 62, true) }, new { T = Tab.Shop, N = "Cửa hàng", P = (FrameworkElement)new Icon("shop", 64, true) }, new { T = Tab.Home, N = "Nhà mình", P = (FrameworkElement)new Icon("house", 62, true) } })
         { var to = p.T; docks[to] = new Door(p.N, p.P, () => Open(to)); row.Children.Add(docks[to].Button); }
 
-        closet = new Closet(); home = new HomePage(null); house = new HomePage(""); feed = new FeedPage(this);
-        views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage().View; views[Tab.Fish] = new View { Body = Scroll(FishPage.Make()) }; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
+        closet = new Closet(); home = new HomePage(null); house = new HousePage(this); feed = new FeedPage(this);
+        views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage(this).View; views[Tab.Fish] = new View { Body = Scroll(FishPage.Make()) }; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
         views[Tab.Settings] = new SettingsPage().View; views[Tab.Hours] = new View { Body = Scroll(Planner.Make()) };
         foreach (var v in views) v.Value.Dock = v.Key; house.View.Dock = Tab.Friends;
 
@@ -87,7 +87,7 @@ partial class Manager : Window
 
         KeyDown += (s, e) => { if (e.Key == Key.Escape && layer.Children.Count > 0) { e.Handled = true; CloseLayer(); } };
         Closing += (s, e) => { e.Cancel = true; Hide(); };
-        Activated += delegate { Sync(); };
+        Activated += delegate { Sync(); }; var often = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; often.Tick += delegate { if (Showing && IsVisible) Sync(); }; often.Start(); // friends also go silent without a word
         Open(Guests.Online ? Tab.Feed : Tab.Home);
         News.Changed += Sync; Feed.Changed += Sync; Guests.Changed += Sync; Fishing.Changed += Sync; Account.Changed += Greet; Greet();
     }

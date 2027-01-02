@@ -122,6 +122,14 @@ static class Screens
         }
     }
     static Size extra;
+    // one of the small windows
+    static void Sheet(string name, Func<Window> make, Action<Window> then = null)
+    {
+        if (only != null && !name.StartsWith(only)) return; Window w = null;
+        try { w = make(); w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -9000; w.Top = 0; w.ShowActivated = false; w.ShowInTaskbar = false; w.Show(); Settle(); if (then != null) { then(w); Settle(); } Look((FrameworkElement)w.Content, name); }
+        catch (Exception e) { Check(false, name + ": " + e); }
+        if (w != null) w.Close();
+    }
 
     public static void Run(string into, string part)
     {
@@ -149,7 +157,14 @@ static class Screens
         Page("01-20-ban", () => { People(20); window.Open(Tab.Feed); });
         Page("01-khong-ban", () => { People(0); Posts(0); window.Open(Tab.Feed); }); Page("01-mat-mang", () => { People(5, 0, false); window.Open(Tab.Feed); }); People(5, 1); Posts(8);
         Page("03-chuong", () => { window.Open(Tab.Feed); Press(window, "Thông báo"); });
-        Page("04-ban-be", () => window.Open(Tab.Friends));
+        Page("04-ban-be", () => window.Open(Tab.Friends), Normal, Small, Full); Page("04-vong-nut", () => { window.Open(Tab.Friends); Press(window, "Linh, online"); });
+        Page("04-20-ban", () => { People(20); window.Open(Tab.Friends); int n = 1; while (Find<Button>(window, "Xem thêm bạn bè") != null && n < 20) { Press(window, "Xem thêm bạn bè"); n++; } Check(n == 4, "20 friends are on 4 pages, not " + n); });
+        Page("04-khong-ban", () => { People(0); window.Open(Tab.Friends); }); Page("04-mat-mang", () => { People(5, 3, false); window.Open(Tab.Friends); }); Page("04-hoi", () => { People(6, 0, true, 4); window.Open(Tab.Friends); }); Page("04-hoi-moi", () => { People(6, 0, true, 0, 2); window.Open(Tab.Friends); }); People(5, 1);
+        Page("05-nha-ban", () => window.Visit("f0"), Normal, Small, Full); Page("05-nha-ban-hop", () => window.Visit("f1")); Page("05-nha-ban-di-vang", () => window.Visit("f4")); Page("05-khong-con", () => window.Visit("zz")); Page("05-ten-dai", () => { People(8); window.Visit("f7"); }); People(5, 1);
+        Sheet("06-hoi", () => { People(8, 0, true, 4); return new GuildCard(); }); Sheet("06-hoi-10", () => { People(20, 0, true, 10); return new GuildCard(); }); Sheet("06-hoi-nhieu-ban", () => { People(20, 0, true, 2); return new GuildCard(); }); Sheet("06-hoi-moi", () => { People(5, 0, true, 0, 2); return new GuildCard(); }); Sheet("06-hoi-trong", () => { People(5); return new GuildCard(); });
+        Sheet("06-lap-hoi", () => new GuildCard.Founding(null)); Sheet("06-sua-hoi", () => { People(8, 0, true, 4); return new GuildCard.Founding(Guests.Cloud.Guild); }); Sheet("06-ho", () => new GuildCard.Crying(Guests.Cloud.Guild)); People(5, 1);
+        Sheet("07-nhan", () => new Write("f0", "Linh")); Sheet("07-nhan-anh", () => new Write("f0", "Linh"), w => ((Write)w).Put(Snap.Read(Photo(1)))); Sheet("07-nhan-het", () => new Write(null, "tất cả bạn bè"));
+        Sheet("07-tang-ca", () => new Give("f2", "Hà")); Sheet("07-tang-do", () => new Give("f2", "Hà"), w => Press(w, "Tặng đồ")); Sheet("07-tang-ban-cu", () => new Give("f0", "Linh")); Sheet("07-anh", () => new Photo("x", "Linh", "Hôm nay gặp bạch tuộc", Photo(0)));
         Page("08-cau-ca", () => window.Open(Tab.Fish));
         var g = Fishing.Game; Check(Closet.Shelf().Count == 7 && Closet.Shelf().Skip(1).All(g.Owned.Contains) && ShopPage.Shelf().All(w => !g.Owned.Contains(w.Kind)) && ShopPage.Shelf().Count + 6 == Wardrobe.All.Length, "what I have is in the closet, all the rest in the shop"); Check(!ShopPage.Shelf().SkipWhile(w => g.Enough(w)).Any(w => g.Enough(w)), "what I can pay comes first");
         var cam = Program.Coats[1]; cam.Clothes = Outfit.Chef; cam.Changed();

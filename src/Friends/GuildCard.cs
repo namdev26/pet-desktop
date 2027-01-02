@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
-// The guild on the page of the friends: found one, get in, see who is in it, and what its leader can do.
-class GuildCard
+// The guild, behind the flag on the meadow: get into one or found one, see who is in it, and what its leader can do.
+class GuildCard : Sheet
 {
     public class Banner : FrameworkElement
     {
@@ -16,222 +18,149 @@ class GuildCard
         protected override void OnRender(DrawingContext dc) { dc.PushTransform(new MatrixTransform(zoom, 0, 0, zoom, 3 * zoom, 59 * zoom)); flag.Draw(dc); dc.Pop(); }
     }
 
-    public readonly StackPanel Panel = new StackPanel();
-    readonly TextBlock note = Manager.Hint("");
+    static GuildCard open;
+    public static void Open() { if (open == null) { open = new GuildCard(); open.Closed += delegate { open = null; }; open.Show(); } else open.Activate(); }
+
+    readonly StackPanel all = new StackPanel(); readonly TextBlock note = Ui.Wrapped("", 16, Ui.Bad); string drawn;
     readonly HashSet<string> busy = new HashSet<string>(); // a request is on its way, the button waits for the answer
 
-    // what is on it, to draw it anew only when that changes
-    public string Look
+    public GuildCard() : base("Hội", "Hội", 460)
     {
-        get
-        {
-            var c = Guests.Cloud; var g = c.Guild;
-            return c.HasGuilds + "|" + c.NoGuilds + (g == null ? "" : g.Look + g.Leader + g.Leaderless(c.Now) + g.CriesLeft(Guild.Day(DateTime.Now)) + string.Join(",", g.Mates.Select(m => m.Id + m.Name)))
-                + "|" + string.Join(",", c.Invitations().Select(i => i.Look + i.From)) + "|" + string.Join(",", c.Friends().Select(f => c.FlagOf(f.Id) == null)) + string.Join(",", Guests.Invited) + "|" + string.Join(",", busy) + note.Text;
-        }
+        note.TextTrimming = TextTrimming.None; note.Margin = new Thickness(2, 10, 0, 0); var both = new StackPanel(); both.Children.Add(all); both.Children.Add(note); Inside = both;
+        Action again = Draw; Guests.Changed += again; Closed += delegate { Guests.Changed -= again; }; Draw();
     }
 
     // After an answer of the server.
-    void Say(string wrong) { note.Text = wrong ?? ""; Guests.Changed(); }
-    Action<string> Answer(string what, Action worked = null)
+    Action<string> Answer(string what)
     {
         busy.Add(what); note.Text = "";
-        return wrong => Panel.Dispatcher.BeginInvoke(new Action(() => { busy.Remove(what); if (wrong == null && worked != null) worked(); Say(wrong); }));
+        return wrong => Dispatcher.BeginInvoke(new Action(() => { busy.Remove(what); note.Text = wrong ?? ""; if (wrong != null && !IsVisible) Scenes.Remind(wrong); Guests.Changed(); }));
     }
 
-    static Button Small(string label, Brush back, string name, Action act)
+    void Draw()
     {
-        var b = Manager.Press(Manager.Text(label, 13.5, true), back, name, act);
-        b.Padding = new Thickness(12, 5, 12, 7); b.Margin = new Thickness(6, 6, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
-        return b;
-    }
-    // the column is narrow: what can be done stands below
-    static WrapPanel Below() { return new WrapPanel { Margin = new Thickness(-6, 4, 0, 0) }; }
-    // asks once more in its own words
-    static Button Twice(string label, string sure, string name, Action act)
-    {
-        Button b = null; bool asked = false;
-        b = Small(label, Brushes.White, name, () => { if (!asked) { asked = true; ((TextBlock)b.Content).Text = sure; return; } act(); });
-        return b;
+        var c = Guests.Cloud; var g = c.Guild; note.Visibility = Ui.See(note.Text != "");
+        if (!Guests.Online || !c.HasGuilds) { Close(); return; } // gone offline meanwhile
+        // drawn anew only when something on it changes
+        string look = c.NoGuilds + (g == null ? "" : g.Look + g.Leader + g.Leaderless(c.Now) + g.CriesLeft(Guild.Day(DateTime.Now)) + string.Join(",", g.Mates.Select(m => m.Id + m.Name)))
+            + "|" + string.Join(",", c.Invitations().Select(i => i.Look + i.From)) + "|" + string.Join(",", c.Friends().Select(f => f.Id + f.Name + FriendsPage.CoatOf(f).Look + (c.FlagOf(f.Id) == null) + Guests.Alive(f))) + string.Join(",", Guests.Invited) + "|" + string.Join(",", busy) + Guests.MyCoat.Look;
+        if (look == drawn) return; drawn = look; Ui.Anew(all, () => { if (g == null) Without(c); else Within(c, g); });
     }
 
-    public void Draw()
+    static StackPanel Words(string title, double size, UIElement under)
     {
-        Panel.Children.Clear();
-        var c = Guests.Cloud; var g = c.Guild;
-        if (!c.HasGuilds) return; // not known yet, or the server knows nothing of guilds
-        var all = new StackPanel();
-        if (g == null) Without(all); else Within(all, g);
-        if (note.Parent != null) ((Panel)note.Parent).Children.Remove(note);
-        if (note.Text != "") { note.Margin = new Thickness(2, 8, 0, 0); all.Children.Add(note); }
-        Panel.Children.Add(Manager.Group(all));
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 8, 0) }; var head = Ui.Text(title, size); head.HorizontalAlignment = HorizontalAlignment.Left; words.Children.Add(head); words.Children.Add(under); return words;
     }
+    static FrameworkElement Line() { var d = Ui.Dotted(); d.Margin = new Thickness(0, 16, 0, 14); return d; }
 
-    void Without(StackPanel all)
+    void Without(Cloud c)
     {
-        var c = Guests.Cloud;
         foreach (var i in c.Invitations())
         {
-            var one = i; var from = c.Friends().FirstOrDefault(f => f.Id == i.From);
-            var row = new DockPanel();
-            row.Children.Add(new Banner(i, .8));
-            var right = Below(); right.Margin = new Thickness(-6, 4, 0, 14);
-            var join = Small("Vào hội", Manager.Yellow, "Vào hội " + i.Name, () => { c.Join(one.Id, Answer("join")); Guests.Changed(); }); join.IsEnabled = !busy.Contains("join");
-            right.Children.Add(join); right.Children.Add(Small("Bỏ", Brushes.White, "Bỏ lời mời của hội " + i.Name, () => c.Refuse(one.Id)));
-            DockPanel.SetDock(right, Dock.Bottom); row.Children.Insert(0, right);
-            row.Children.Add(Words(i.Name, (from == null ? "" : from.Name + " ") + "mời bạn vào hội"));
-            all.Children.Add(row);
+            string id = i.Id; var from = c.Friends().FirstOrDefault(f => f.Id == i.From); var row = new DockPanel { Margin = new Thickness(0, 4, 0, 8) }; row.Children.Add(new Banner(i, 1.2));
+            var join = Ui.Pic("check", 46, "Vào hội " + i.Name, () => { c.Join(id, Answer("join")); Guests.Changed(); }); join.IsEnabled = !busy.Contains("join"); var two = Ui.Row(10, join, Ui.Pic("no", 46, "Bỏ lời mời của hội " + i.Name, () => c.Refuse(id))); DockPanel.SetDock(two, Dock.Right); row.Children.Add(two);
+            var who = Ui.Text((from == null ? "" : from.Name + " ") + "mời bạn vào", 16, Ui.Quiet); who.HorizontalAlignment = HorizontalAlignment.Left; row.Children.Add(Words(i.Name, 23, who)); all.Children.Add(row);
         }
-        var top = new DockPanel();
-        var start = Small("Lập hội", all.Children.Count > 0 ? Brushes.White : Manager.Yellow, "Lập hội", () => new GuildWindow(null).Show());
-        start.Margin = new Thickness(0, 10, 0, 0); start.HorizontalAlignment = HorizontalAlignment.Left; DockPanel.SetDock(start, Dock.Bottom); top.Children.Add(start);
-        top.Children.Add(Words("Hội", "Rủ bạn bè về chung một màu cờ"));
-        all.Children.Add(top);
+        if (all.Children.Count > 0) all.Children.Add(Line());
+        var empty = Ui.Text("Rủ bạn bè về chung một màu cờ", 18, Ui.Quiet); empty.Margin = new Thickness(0, 8, 0, 14); all.Children.Add(empty);
+        var go = Ui.Go("Lập hội", "Lập hội", () => new Founding(null) { Owner = this }.Show()); go.Margin = new Thickness(0, 0, 0, 6); all.Children.Add(go);
     }
 
-    static StackPanel Words(string title, string hint)
+    void Within(Cloud c, Guild g)
     {
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        var head = Manager.Text(title, 17, true); head.HorizontalAlignment = HorizontalAlignment.Left; head.TextTrimming = TextTrimming.CharacterEllipsis;
-        words.Children.Add(head); words.Children.Add(Manager.Hint(hint));
-        return words;
-    }
+        bool lead = g.Leader == c.Id; var friends = c.Friends(); Func<Mate, string> called = m => { var f = friends.FirstOrDefault(x => x.Id == m.Id); return m.Id == c.Id ? Polaroid.NameOf(Feed.Me, "") : f != null ? f.Name : m.Name; };
+        var top = new DockPanel(); top.Children.Add(new Banner(g, 1.95));
+        if (lead) { var pen = Ui.Pic("pen", 42, "Sửa tên và cờ hội", () => new Founding(g) { Owner = this }.Show()); DockPanel.SetDock(pen, Dock.Right); top.Children.Add(pen); }
+        var count = Ui.Row(6, new Icon("user", 24), Ui.Text(g.Mates.Count + "/" + Guild.Most, 19, Ui.Quiet)); count.HorizontalAlignment = HorizontalAlignment.Left; top.Children.Add(Words(g.Name, 30, count)); all.Children.Add(top);
 
-    void Within(StackPanel all, Guild g)
-    {
-        var c = Guests.Cloud; bool lead = g.Leader == c.Id;
-        var friends = c.Friends();
-        Func<Mate, string> called = m => { var f = friends.FirstOrDefault(x => x.Id == m.Id); return m.Id == c.Id ? "Bạn" : f != null ? f.Name : m.Name; };
-        var leader = g.Mates.FirstOrDefault(m => m.Id == g.Leader);
-
-        var top = new DockPanel();
-        top.Children.Add(new Banner(g, 1.15));
-        var right = Below();
-        if (lead)
-        {
-            int left = g.CriesLeft(Guild.Day(DateTime.Now));
-            var cry = Small("Hô khẩu hiệu", Manager.Yellow, "Hô khẩu hiệu", () => new CryWindow(g).Show());
-            cry.IsEnabled = left > 0; cry.ToolTip = left > 0 ? "Mèo cả hội cùng hét. Hôm nay còn " + left + " lần" : "Hôm nay hô đủ rồi, mai nha"; ToolTipService.SetShowOnDisabled(cry, true);
-            right.Children.Add(cry); right.Children.Add(Small("Sửa", Brushes.White, "Sửa tên và cờ hội", () => new GuildWindow(g).Show()));
-        }
-        else if (g.Leaderless(c.Now))
-        {
-            var take = Small("Nhận làm chủ hội", Manager.Yellow, "Nhận làm chủ hội", () => { c.TakeOver(Answer("take")); Guests.Changed(); }); take.IsEnabled = !busy.Contains("take");
-            take.ToolTip = "Chủ hội vắng hơn 2 tuần rồi"; right.Children.Add(take);
-        }
-        var go = Twice("Rời hội", g.Mates.Count == 1 ? "Giải tán?" : "Rời thật?", "Rời hội", () => c.Leave(Answer("leave"))); go.IsEnabled = !busy.Contains("leave");
-        if (g.Mates.Count == 1) go.ToolTip = "Còn mình bạn, rời là hội tan, cá không trả lại";
-        right.Children.Add(go);
-        DockPanel.SetDock(right, Dock.Bottom); top.Children.Insert(0, right);
-        top.Children.Add(Words(g.Name, g.Mates.Count + "/" + Guild.Most + " người" + (lead ? ", bạn là chủ hội" : leader == null ? "" : ", chủ hội " + called(leader))));
-        all.Children.Add(top);
-
-        var row = new WrapPanel { Margin = new Thickness(-3, 10, -3, 0) };
+        bool tight = g.Mates.Count > 8; var mates = new UniformGrid { Columns = tight ? 5 : 4, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left }; double size = tight ? 60 : 74;
         foreach (var m in g.Mates)
         {
-            var mate = m; int n; var f = friends.FirstOrDefault(x => x.Id == m.Id);
-            var coat = m.Id == c.Id ? Guests.MyCoat : f != null ? Coat.Load(f.Cat, out n) : null;
-            var tile = new Grid { Width = 70, Margin = new Thickness(3) };
-            var inside = new StackPanel();
-            inside.Children.Add(new Portrait(.27) { Coat = coat ?? new Coat(m.Name, Fur.Plain, "#E9E2D8"), On = m.Id == c.Id || f != null && Guests.Alive(f), Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
-            var name = Manager.Text((m.Id == g.Leader ? "👑 " : "") + called(m), 12.5, true); name.TextTrimming = TextTrimming.CharacterEllipsis; name.MaxWidth = 64; inside.Children.Add(name);
-            tile.Children.Add(new Border { Child = inside, Background = Palette.Brush(g.Paper), CornerRadius = new CornerRadius(12), Padding = new Thickness(4, 4, 4, 7) });
-            if (lead && m.Id != c.Id)
+            string id = m.Id, name = called(m); var f = friends.FirstOrDefault(x => x.Id == id); var coat = id == c.Id ? Guests.MyCoat : f != null ? FriendsPage.CoatOf(f) : new Coat(m.Name, Fur.Plain, "#E9E2D8");
+            var one = new Grid { Width = tight ? 84 : 105, Height = size + 52, ToolTip = name + (id == g.Leader ? ", chủ hội" : ""), Background = Brushes.Transparent }; one.Children.Add(new Head(coat, size, Polaroid.Back(id == c.Id ? Feed.Me : id)) { Opacity = id == c.Id || f != null && Guests.Alive(f) ? 1 : .55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 16, 0, 0) });
+            if (id == g.Leader) one.Children.Add(new Icon("crown", 34) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, 0, 0) });
+            var tag = Ui.Tag(name, null, tight ? 58 : 78); tag.VerticalAlignment = VerticalAlignment.Bottom; tag.Margin = new Thickness(0, 0, 0, 6); one.Children.Add(tag);
+            if (lead && id != c.Id)
             {
-                var drop = Twice("✕", "Mời ra?", "Mời " + called(m) + " ra khỏi hội", () => c.PutOutMate(mate.Id, Answer("out" + mate.Id)));
-                drop.ToolTip = "Mời ra khỏi hội"; drop.Padding = new Thickness(6, 1, 6, 2); drop.Margin = new Thickness(3); drop.HorizontalAlignment = HorizontalAlignment.Right; drop.VerticalAlignment = VerticalAlignment.Top; drop.IsEnabled = !busy.Contains("out" + m.Id);
-                tile.Children.Add(drop);
+                var drop = Ui.Twice(new Icon("no", 26), "Mời ra?", "Mời " + name + " ra khỏi hội", () => c.PutOutMate(id, Answer("out" + id))); drop.ToolTip = "Mời ra khỏi hội"; drop.HorizontalAlignment = HorizontalAlignment.Right; drop.VerticalAlignment = VerticalAlignment.Top; drop.Margin = new Thickness(0, 12, 4, 0); drop.IsEnabled = !busy.Contains("out" + id); one.Children.Add(drop);
+                Action see = () => drop.Opacity = one.IsMouseOver || drop.IsKeyboardFocused ? 1 : 0; see(); one.MouseEnter += delegate { see(); }; one.MouseLeave += delegate { see(); }; drop.GotKeyboardFocus += delegate { see(); }; drop.LostKeyboardFocus += delegate { see(); };
             }
-            row.Children.Add(tile);
+            mates.Children.Add(one);
         }
-        all.Children.Add(row);
+        all.Children.Add(mates);
 
-        var free = friends.Where(f => c.FlagOf(f.Id) == null).ToList();
-        if (!lead || g.Full || free.Count == 0) return;
-        var ask = Manager.Hint("Mời thêm"); ask.Margin = new Thickness(0, 12, 0, 4); all.Children.Add(ask);
-        var more = new WrapPanel { Margin = new Thickness(-3, 0, -3, 0) };
-        foreach (var f in free)
+        var free = friends.Where(f => c.FlagOf(f.Id) == null && !g.Has(f.Id)).ToList();
+        if (lead && !g.Full && free.Count > 0)
         {
-            var one = f; int n; bool asked = Guests.Invited.Contains(f.Id);
-            var inside = new StackPanel { Orientation = Orientation.Horizontal };
-            inside.Children.Add(new Portrait(.2) { Coat = Coat.Load(f.Cat, out n) ?? new Coat(f.Name, Fur.Plain, "#FFFFFF"), On = Guests.Alive(f), Rig = new Rig(2) });
-            inside.Children.Add(Manager.Text(asked ? f.Name + " ✓" : f.Name, 13, true));
-            var b = Manager.Press(inside, asked ? Manager.Lit : Brushes.White, (asked ? "Đã mời " : "Mời ") + f.Name, () => Guests.Invite(one.Id, one.Name));
-            b.ToolTip = asked ? "Đã mời, chờ đồng ý" : "Mời vào hội"; b.IsEnabled = !asked; ToolTipService.SetShowOnDisabled(b, true); b.Padding = new Thickness(4, 1, 12, 1); b.Margin = new Thickness(3);
-            more.Children.Add(b);
+            var more = new WrapPanel();
+            foreach (var f in free)
+            {
+                string id = f.Id, name = f.Name; bool asked = Guests.Invited.Contains(id); var face = new Grid(); face.Children.Add(new Head(FriendsPage.CoatOf(f), 54, Polaroid.Back(id)) { Opacity = asked ? .5 : 1 }); if (asked) face.Children.Add(new Icon("check", 26) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom });
+                var b = Ui.Thing(face, (asked ? "Đã mời " : "Mời ") + name, () => Guests.Invite(id, name), asked ? "Đã mời " + name + ", chờ đồng ý" : "Mời " + name + " vào hội"); b.IsEnabled = !asked; ToolTipService.SetShowOnDisabled(b, true); b.Margin = new Thickness(5); more.Children.Add(b);
+            }
+            var ask = new DockPanel(); ask.Children.Add(new Icon("plus", 42) { ToolTip = "Mời thêm", Margin = new Thickness(0, 0, 8, 0) }); ask.Children.Add(new ScrollViewer { Content = more, MaxHeight = 132, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }); all.Children.Add(Line()); all.Children.Add(ask);
         }
-        all.Children.Add(more);
+
+        var low = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 18, 0, 0) };
+        if (lead)
+        {
+            int left = g.CriesLeft(Guild.Day(DateTime.Now)); var cry = Ui.Go("horn", "Hô khẩu hiệu", "Hô khẩu hiệu", () => new Crying(g) { Owner = this }.Show());
+            cry.IsEnabled = left > 0; cry.ToolTip = left > 0 ? "Mèo cả hội cùng hét. Hôm nay còn " + left + " lần" : "Hôm nay hô đủ rồi, mai nha"; ToolTipService.SetShowOnDisabled(cry, true); low.Children.Add(cry);
+        }
+        else if (g.Leaderless(c.Now)) { var take = Ui.Go("crown", "Nhận làm chủ hội", "Nhận làm chủ hội", () => { c.TakeOver(Answer("take")); Guests.Changed(); }); take.IsEnabled = !busy.Contains("take"); take.ToolTip = "Chủ hội vắng hơn 2 tuần rồi"; low.Children.Add(take); }
+        bool last = g.Mates.Count == 1; var go = Ui.Twice(new Icon("leave", 46), last ? "Giải tán?" : "Rời thật?", "Rời hội", () => { c.Leave(Answer("leave")); Guests.Changed(); }); go.IsEnabled = !busy.Contains("leave"); go.ToolTip = last ? "Còn mình bạn, rời là hội tan, cá không trả lại" : "Rời hội"; DockPanel.SetDock(go, Dock.Right); low.Children.Add(go); all.Children.Add(low);
     }
 
     // Name and flag, for a new guild or for mine.
-    class GuildWindow : Window
+    public class Founding : Sheet
     {
-        readonly Flag flag; readonly Guild old;
-        readonly StackPanel all = new StackPanel { Margin = new Thickness(18), Width = 372 };
-        readonly ContentControl show = new ContentControl { Focusable = false, HorizontalAlignment = HorizontalAlignment.Center };
-        readonly WrapPanel colours = new WrapPanel { Margin = new Thickness(-3, 0, -3, 10) }, marks = new WrapPanel { Margin = new Thickness(-3, 0, -3, 6) };
-        readonly TextBox name; readonly Button go; readonly TextBlock note = Manager.Hint("");
-        bool sending;
+        readonly Flag flag; readonly Guild old; readonly Grid show = new Grid { Width = 86, Height = 112 }; readonly WrapPanel colours = new WrapPanel { Margin = new Thickness(-4, 14, -4, 12) }, marks = new WrapPanel { Margin = new Thickness(-4, 0, -4, 0) };
+        readonly Button go; readonly TextBlock note = Ui.Wrapped("", 16, Ui.Quiet); bool sending;
 
-        public GuildWindow(Guild g)
+        public Founding(Guild g) : base(g == null ? "Lập hội" : "Sửa hội", g == null ? "Lập hội" : "Sửa hội", 460)
         {
             old = g; flag = g == null ? new Flag { Name = "", Color = 0, Mark = 0 } : new Flag { Id = g.Id, Name = g.Name, Color = g.Color, Mark = g.Mark };
-            Title = g == null ? "Lập hội" : "Sửa hội"; FontFamily = new FontFamily("Segoe UI"); Background = Manager.Cream;
-            Resources.MergedDictionaries.Add(Manager.Look);
-            SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            name = new TextBox { MaxLength = Guild.NameLength, FontSize = 16, Text = flag.Name, Margin = new Thickness(0, 10, 0, 14) };
-            System.Windows.Automation.AutomationProperties.SetName(name, "Tên hội");
-            go = Manager.Press(Manager.Text(g == null ? "Lập hội" : "Lưu", 14, true), Manager.Yellow, g == null ? "Lập hội" : "Lưu", Go);
-            go.Padding = new Thickness(26, 8, 26, 8); go.HorizontalAlignment = HorizontalAlignment.Center;
-            all.Children.Add(show); all.Children.Add(Label("Tên hội")); all.Children.Add(name); all.Children.Add(Label("Màu")); all.Children.Add(colours); all.Children.Add(Label("Hình trên cờ")); all.Children.Add(marks);
-            if (g == null)
-            {
-                var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 12) };
-                Closet.Price(Guild.Price, price); all.Children.Add(price);
-            }
-            all.Children.Add(go); note.HorizontalAlignment = HorizontalAlignment.Center; note.Margin = new Thickness(0, 8, 0, 0); all.Children.Add(note);
-            Content = all;
-            name.TextChanged += delegate { flag.Name = Guild.Clean(name.Text, Guild.NameLength); Ready(); };
-            KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); if (e.Key == Key.Enter && go.IsEnabled) Go(); };
-            Loaded += delegate { Activate(); name.Focus(); };
-            Build();
+            var name = Ui.Field("Tên hội", Guild.NameLength, "Tên hội"); name.Text = flag.Name; name.FontSize = 21; name.Height = 54; name.Margin = new Thickness(16, 0, 0, 0);
+            go = Ui.Go(g == null ? "Lập hội" : "Lưu", g == null ? "Lập hội" : "Lưu", Go);
+            var top = new DockPanel(); top.Children.Add(show); top.Children.Add(name); var low = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 14, 0, 0) }; DockPanel.SetDock(go, Dock.Right); low.Children.Add(go);
+            if (g == null) { var price = new StackPanel { Orientation = Orientation.Horizontal }; Closet.Price(Guild.Price, price); low.Children.Add(price); }
+            note.TextTrimming = TextTrimming.None; note.Margin = new Thickness(2, 10, 0, 0); var all = new StackPanel(); foreach (var e in new UIElement[] { top, colours, marks, low, note }) all.Children.Add(e); Inside = all;
+            name.TextChanged += delegate { flag.Name = Guild.Clean(name.Text, Guild.NameLength); Ready(); }; name.KeyDown += (s, e) => { if (e.Key == Key.Enter && go.IsEnabled) Go(); };
+            Loaded += delegate { name.Focus(); }; Build();
         }
-        static TextBlock Label(string s) { var t = Manager.Text(s, 14, true); t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(0, 0, 0, 4); return t; }
 
         void Build()
         {
-            show.Content = new Banner(flag, 2);
-            colours.Children.Clear(); marks.Children.Clear();
-            for (int i = 0; i < Flag.Strong.Length; i++)
+            show.Children.Clear(); show.Children.Add(new Banner(flag, 1.75));
+            Ui.Anew(colours, () =>
             {
-                int c = i;
-                var b = Manager.Press(new System.Windows.Shapes.Ellipse { Width = 26, Height = 26, Fill = Palette.Brush(Flag.Strong[i]) }, Brushes.White, "Màu " + Flag.ColorNames[i], () => { flag.Color = c; Build(); });
-                b.ToolTip = Flag.ColorNames[i]; b.Padding = new Thickness(4); b.Margin = new Thickness(3); Mark(b, i == flag.Color); colours.Children.Add(b);
-            }
-            for (int i = 0; i < Flag.Marks.Length; i++)
+                for (int i = 0; i < Flag.Strong.Length; i++)
+                {
+                    int c = i; var dot = new Grid { Width = 42, Height = 42 }; if (i == flag.Color) { dot.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Ui.Yellow, Margin = new Thickness(-5) }); dot.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Brushes.White, Margin = new Thickness(-2) }); }
+                    dot.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Palette.Brush(Flag.Strong[i]), Stroke = Ui.Line, StrokeThickness = 3 }); var b = Ui.Thing(dot, "Màu " + Flag.ColorNames[i], () => { flag.Color = c; Build(); }); AutomationProperties.SetItemStatus(b, i == flag.Color ? "đang chọn" : ""); b.Margin = new Thickness(5.5, 5, 5.5, 5); colours.Children.Add(b);
+                }
+            });
+            Ui.Anew(marks, () =>
             {
-                int m = i;
-                var b = Manager.Press(new FishPage.Picture(.46) { Kind = Species.Find(Flag.Marks[i]), Known = true }, Brushes.White, "Hình " + Flag.Marks[i], () => { flag.Mark = m; Build(); });
-                b.ToolTip = Flag.Marks[i]; b.Padding = new Thickness(2); b.Margin = new Thickness(3); Mark(b, i == flag.Mark); marks.Children.Add(b);
-            }
+                for (int i = 0; i < Flag.Marks.Length; i++) { int m = i; var b = Ui.Tile(new Banner(new Flag { Color = flag.Color, Mark = i, Name = "" }, .98), i == flag.Mark, "Hình " + Flag.Marks[i], () => { flag.Mark = m; Build(); }, true); b.ToolTip = Flag.Marks[i]; b.Width = 97; b.Height = 74; b.Margin = new Thickness(4); marks.Children.Add(b); }
+            });
             Ready();
         }
-        static void Mark(Button b, bool chosen) { if (chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2.5); b.Background = Manager.Lit; } }
         void Ready()
         {
-            bool paid = old != null || Fishing.Game.Enough(Guild.Price), up = old != null || !Account.Ready || Account.Up;
-            go.IsEnabled = !sending && flag.Name != "" && paid && up;
-            if (!sending) note.Text = !up ? "Đang mất mạng, chờ chút nha" : paid ? "" : "Chưa đủ cá, đi câu thêm nha";
+            bool paid = old != null || Fishing.Game.Enough(Guild.Price), up = old != null || !Account.Ready || Account.Up; go.IsEnabled = !sending && flag.Name != "" && paid && up;
+            if (!sending) Say(!up ? "Đang mất mạng, chờ chút nha" : paid ? "" : "Chưa đủ cá, đi câu thêm nha");
         }
+        void Say(string what) { note.Text = what; note.Visibility = Ui.See(what != ""); }
 
         void Go()
         {
             if (old == null && (!Fishing.Game.Enough(Guild.Price) || Account.Ready && !Account.Up)) { Ready(); return; }
-            sending = true; note.Text = "Đang gửi..."; Ready();
+            sending = true; Say("Đang gửi..."); Ready();
             Action<string> done = wrong => Dispatcher.BeginInvoke(new Action(() =>
             {
                 sending = false;
-                if (wrong != null) { Ready(); note.Text = wrong; return; }
+                if (wrong != null) { Ready(); Say(wrong); return; }
                 if (old == null && Account.Ready)
                 {
                     // shortcut: when the line breaks right here the guild is free, the founding moves to the server in step 2
@@ -244,29 +173,21 @@ class GuildCard
         }
     }
 
-    class CryWindow : Window
+    public class Crying : Sheet
     {
-        public CryWindow(Guild g)
+        public Crying(Guild g) : base("Hô khẩu hiệu", "Hô khẩu hiệu", 420, true)
         {
-            Title = "Hô khẩu hiệu"; FontFamily = new FontFamily("Segoe UI"); Background = Manager.Cream;
-            Resources.MergedDictionaries.Add(Manager.Look);
-            SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
-            var box = new TextBox { Width = 330, MaxLength = Guild.CryLength, FontSize = 15, Text = Guild.Clean(g.Name + " muôn năm!", Guild.CryLength) };
-            System.Windows.Automation.AutomationProperties.SetName(box, "Khẩu hiệu");
-            var note = Manager.Hint("Hôm nay còn " + g.CriesLeft(Guild.Day(DateTime.Now)) + " lần"); note.Margin = new Thickness(2, 8, 0, 0);
-            Button go = null;
+            var box = Ui.Field("Hô gì nè?", Guild.CryLength, "Khẩu hiệu"); box.Text = Guild.Clean(g.Name + " muôn năm!", Guild.CryLength);
+            var note = Ui.Wrapped("Hôm nay còn " + g.CriesLeft(Guild.Day(DateTime.Now)) + " lần", 16, Ui.Quiet); note.TextTrimming = TextTrimming.None; note.Margin = new Thickness(2, 0, 12, 0); Button go = null;
             Action cry = () =>
             {
                 string words = Guild.Clean(box.Text, Guild.CryLength); if (words == "" || !go.IsEnabled) return;
                 go.IsEnabled = false;
                 Guests.Cloud.CryOut(words, Guild.Day(DateTime.Now), wrong => Dispatcher.BeginInvoke(new Action(() => { if (wrong == null) { Close(); return; } note.Text = wrong; go.IsEnabled = true; })));
             };
-            go = Manager.Press(Manager.Text("Hô!", 14, true), Manager.Yellow, "Hô", cry); go.Padding = new Thickness(18, 6, 18, 6); go.Margin = new Thickness(8, 0, 0, 0);
-            box.KeyDown += (s, e) => { if (e.Key == Key.Enter) cry(); if (e.Key == Key.Escape) Close(); };
-            var row = new StackPanel { Orientation = Orientation.Horizontal }; row.Children.Add(box); row.Children.Add(go);
-            var all = new StackPanel { Margin = new Thickness(16) }; all.Children.Add(row); all.Children.Add(note);
-            Content = all;
-            Loaded += delegate { Activate(); box.Focus(); box.SelectAll(); };
+            go = Ui.Go("horn", "Hô!", "Hô", cry, 21); box.KeyDown += (s, e) => { if (e.Key == Key.Enter) cry(); };
+            var row = new DockPanel { Margin = new Thickness(0, 14, 0, 0) }; DockPanel.SetDock(go, Dock.Right); row.Children.Add(go); row.Children.Add(note); var all = new StackPanel(); all.Children.Add(box); all.Children.Add(row); Inside = all;
+            Loaded += delegate { box.Focus(); box.SelectAll(); };
         }
     }
 }

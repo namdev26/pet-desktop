@@ -3,20 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 
 // Fish for a friend, out of my own bucket, or clothes paid with them.
-class Give : Window
+class Give : Sheet
 {
     readonly string id, name;
-    readonly WrapPanel fish = new WrapPanel { Width = 480 };
-    readonly TextBlock many = Manager.Text("", 17, true), note = Manager.Hint(""), hurdle = Manager.Text("", 14, true);
-    readonly Button go;
-    readonly DockPanel row = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 12, 0, 0) };
-    readonly StackPanel tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-    readonly List<UIElement> counting = new List<UIElement>(); // only for fish
-    Species chosen; int n = 1;
+    readonly WrapPanel shelf = new WrapPanel(); readonly ScrollViewer scroll; readonly StackPanel tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+    readonly TextBlock many = Ui.Text("", 26), note = Ui.Text("", 16, Ui.Quiet), hurdle = Ui.Wrapped("", 20); readonly Button go; readonly DockPanel row = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 12, 0, 0) }; readonly StackPanel counting;
+    Species chosen; int n = 1; string drawn;
     bool clothes, sure, sending; Wardrobe suit; // sure: asked once already, the fish are gone after that. sending: there is no answer yet
 
     public static void Open(string id, string name) { new Give(id, name).Show(); }
@@ -24,97 +19,62 @@ class Give : Window
     // Why no fish can go there right now, or null.
     string Hurdle()
     {
-        if (!Guests.Cloud.Connected || Account.Ready && !Account.Up) return "Đang mất mạng, chờ chút nha.";
-        if (clothes ? !Guests.CanDress(id) : !Guests.CanTake(id)) return name + " còn bản cũ, chưa nhận " + (clothes ? "đồ" : "cá") + " được. Nhắn họ bấm Cập nhật nha.";
+        if (!Guests.Cloud.Connected || Account.Ready && !Account.Up) return "Đang mất mạng, chờ chút nha";
+        if (clothes ? !Guests.CanDress(id) : !Guests.CanTake(id)) return name + " còn bản cũ, chưa nhận " + (clothes ? "đồ" : "cá") + " được. Nhắn họ bấm Cập nhật nha";
         if (clothes) return null;
-        if (Species.All.All(s => Fishing.Game.Stock(s.Name) == 0)) return "Kho chưa có cá. Vào Câu cá, bật Đi câu trước nha.";
+        if (Species.All.All(s => Fishing.Game.Stock(s.Name) == 0)) return "Kho chưa có cá. Đi câu trước nha";
         return null;
     }
 
-    Give(string id, string name)
+    public Give(string id, string name) : base("Tặng quà " + name, "Tặng " + name, 520, true)
     {
         this.id = id; this.name = name;
-        Title = "Tặng quà " + name; FontFamily = new FontFamily("Segoe UI"); Background = Manager.Cream;
-        Resources.MergedDictionaries.Add(Manager.Look);
-        SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
-        var all = new StackPanel { Margin = new Thickness(16) };
-        all.Children.Add(new ScrollViewer { Content = fish, MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
-        hurdle.TextWrapping = TextWrapping.Wrap; hurdle.MaxWidth = 440; hurdle.HorizontalAlignment = HorizontalAlignment.Left; all.Children.Insert(0, hurdle); all.Children.Insert(0, tabs);
         many.Width = 46; many.TextAlignment = TextAlignment.Center;
-        counting.AddRange(new UIElement[] { Small("−", "Bớt một con", () => n--), many, Small("+", "Thêm một con", () => n++), Small("Hết", "Cho hết", () => n = Angler.Largest) }); foreach (var c in counting) row.Children.Add(c);
-        go = Manager.Press(Manager.Text("Tặng", 14, true), Manager.Yellow, "Tặng", Hand); go.Padding = new Thickness(22, 7, 22, 7);
-        DockPanel.SetDock(go, Dock.Right); row.Children.Add(go);
-        note.Margin = new Thickness(12, 0, 0, 0); note.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(note);
-        all.Children.Add(row);
-        Content = all;
-        KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
-        Loaded += delegate { Activate(); };
+        var rest = Ui.Go("Hết", "Cho hết", () => { n = Angler.Largest; Draw(); }, 17); rest.Background = Brushes.White; rest.Padding = new Thickness(12, 2, 12, 4);
+        counting = Ui.Row(8, Ui.Pic("less", 42, "Bớt một con", () => { n--; Draw(); }), many, Ui.Pic("more", 42, "Thêm một con", () => { n++; Draw(); }), rest); row.Children.Add(counting);
+        go = Ui.Go("Tặng", "Tặng", Hand); go.Padding = new Thickness(34, 5, 34, 7); DockPanel.SetDock(go, Dock.Right); row.Children.Add(go);
+        hurdle.TextTrimming = TextTrimming.None; hurdle.Margin = new Thickness(4, 30, 4, 40); note.HorizontalAlignment = HorizontalAlignment.Left; note.Height = 22; note.Margin = new Thickness(2, 8, 0, -8);
+        scroll = new ScrollViewer { Content = shelf, Height = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        var all = new StackPanel(); all.Children.Add(tabs); all.Children.Add(hurdle); all.Children.Add(scroll); all.Children.Add(row); all.Children.Add(note); Inside = all;
         Action again = Draw;
         Fishing.Changed += again; Guests.Changed += again; Closed += delegate { Fishing.Changed -= again; Guests.Changed -= again; };
         Draw();
     }
 
-    Button Small(string label, string what, Action act)
-    {
-        var b = Manager.Press(Manager.Text(label, 14, true), Brushes.White, what, () => { act(); Draw(); });
-        b.MinWidth = 38; b.Height = 34; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 4, 0);
-        return b;
-    }
-
     void Draw()
     {
-        var g = Fishing.Game;
-        tabs.Children.Clear();
-        foreach (bool side in new[] { false, true })
-        {
-            bool to = side;
-            var b = Manager.Press(Manager.Text(side ? "Đồ" : "Cá", 14, true), side == clothes ? Manager.Lit : Brushes.White, side ? "Tặng đồ" : "Tặng cá", () => { clothes = to; sure = false; note.Text = ""; Draw(); });
-            b.Padding = new Thickness(20, 6, 20, 6); b.Margin = new Thickness(0, 0, 6, 0); if (side == clothes) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
-            tabs.Children.Add(b);
-        }
-        foreach (var c in counting) c.Visibility = clothes ? Visibility.Collapsed : Visibility.Visible;
-        if (suit != null && !(g.Enough(suit) && Guests.Knows(id, suit.Kind))) suit = null;
+        var g = Fishing.Game; Func<Wardrobe, bool> can = w => g.Enough(w) && Guests.Knows(id, w.Kind);
+        if (suit != null && !can(suit)) suit = null;
         if (suit == null) sure = false;
-        ((TextBlock)go.Content).Text = sure ? "Tặng thật?" : "Tặng";
-        fish.Width = clothes ? 594 : 480;
+        Ui.Say(go, sure ? "Tặng thật?" : "Tặng"); counting.Visibility = Ui.See(!clothes);
         var have = Species.All.Where(s => g.Stock(s.Name) > 0).ToList();
         if (!have.Contains(chosen)) { chosen = have.FirstOrDefault(); n = 1; }
         n = chosen == null ? 0 : Math.Max(1, Math.Min(Math.Min(Angler.Largest, g.Stock(chosen.Name)), n));
         many.Text = n.ToString(); go.IsEnabled = !sending && (clothes ? suit != null : n > 0);
-        string why = Hurdle();
-        hurdle.Text = why ?? ""; hurdle.Visibility = why == null ? Visibility.Collapsed : Visibility.Visible;
-        row.Visibility = fish.Visibility = why == null ? Visibility.Visible : Visibility.Collapsed;
-        if (why != null) return;
-        fish.Children.Clear();
-        if (clothes) { foreach (var w in Wardrobe.All.OrderBy(w => g.Enough(w) && Guests.Knows(id, w.Kind) ? 0 : 1)) fish.Children.Add(Suit(w)); return; }
-        foreach (var s in have)
-        {
-            var one = s;
-            var inside = new StackPanel { Width = 98 };
-            inside.Children.Add(new FishPage.Picture(.8) { Kind = s, Known = true, HorizontalAlignment = HorizontalAlignment.Center });
-            var title = Manager.Text(s.Name, 12, true); title.TextWrapping = TextWrapping.Wrap; title.TextAlignment = TextAlignment.Center; title.Height = 32; inside.Children.Add(title);
-            inside.Children.Add(Manager.Text("còn " + g.Stock(s.Name), 12, false));
-            var b = Manager.Press(inside, s == chosen ? Manager.Lit : Brushes.White, s.Name, () => { if (chosen != one) n = 1; chosen = one; Draw(); });
-            b.Padding = new Thickness(4, 2, 4, 6); b.Margin = new Thickness(4);
-            if (s == chosen) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
-            fish.Children.Add(b);
-        }
+        string why = Hurdle(); hurdle.Text = why ?? ""; hurdle.Visibility = Ui.See(why != null); row.Visibility = scroll.Visibility = Ui.See(why == null);
+        // only what looks different is made anew, or a button would vanish under the mouse
+        string look = clothes + why + (clothes ? (suit == null ? "" : suit.Name) + string.Join("", Wardrobe.All.Select(w => can(w) ? 1 : 0)) + Guests.MyCoat.Look : chosen == null ? "" : chosen.Name) + string.Join(",", have.Select(s => s.Name + g.Stock(s.Name)));
+        if (look == drawn) return; drawn = look;
+        Ui.Anew(tabs, () => { tabs.Children.Add(Side(false, Drawn.Toy(Kind.Fish, 56, 34), "Tặng cá")); tabs.Children.Add(Side(true, new Icon("shirt", 42), "Tặng đồ")); });
+        if (why == null) Ui.Anew(shelf, () => { if (clothes) foreach (var w in Wardrobe.All.OrderBy(w => can(w) ? 0 : 1)) shelf.Children.Add(Suit(w)); else foreach (var s in have) shelf.Children.Add(Fish(s)); });
     }
-
+    Button Side(bool to, FrameworkElement picture, string what)
+    {
+        var b = Ui.Tile(picture, to == clothes, what, () => { if (clothes == to) return; clothes = to; sure = false; note.Text = ""; scroll.ScrollToTop(); Draw(); }); b.Width = 92; b.Height = 50; b.Margin = new Thickness(0, 0, 8, 0); if (to == clothes) b.BorderBrush = Ui.Line; return b;
+    }
+    UIElement Fish(Species s)
+    {
+        var inside = new StackPanel(); inside.Children.Add(Drawn.Fish(s, 84, 46)); inside.Children.Add(Ui.Text("×" + Fishing.Game.Stock(s.Name), 17));
+        var b = Ui.Tile(inside, s == chosen, s.Name, () => { if (chosen != s) n = 1; chosen = s; Draw(); }, true); b.Width = 106; b.Height = 98; b.Margin = new Thickness(0, 0, 8, 8); return b;
+    }
     // The friend's own cat tries it on.
     UIElement Suit(Wardrobe w)
     {
-        var sample = (Guests.CoatOf(id) ?? Guests.MyCoat).Copy(); sample.Clothes = w.Kind; sample.Changed();
-        bool known = Guests.Knows(id, w.Kind), enough = known && Fishing.Game.Enough(w);
-        var inside = new StackPanel { Width = 176 };
-        inside.Children.Add(new Portrait(.56) { Coat = sample, On = true, Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center });
-        inside.Children.Add(Manager.Text(w.Name, 14, true));
-        var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-        Closet.Price(w.Price, price); inside.Children.Add(price);
-        var b = Manager.Press(inside, w == suit ? Manager.Lit : Brushes.White, w.Name, () => { suit = w; sure = false; note.Text = ""; Draw(); });
-        b.IsEnabled = enough; if (!known) { b.ToolTip = name + " cần bấm Cập nhật mới nhận được bộ này"; ToolTipService.SetShowOnDisabled(b, true); } b.Padding = new Thickness(3, 2, 3, 8); b.Margin = new Thickness(4);
-        if (w == suit) { b.BorderBrush = Manager.Ink; b.BorderThickness = new Thickness(2); }
-        return b;
+        var sample = (Guests.CoatOf(id) ?? Guests.MyCoat).Copy(); sample.Clothes = w.Kind; sample.Changed(); bool known = Guests.Knows(id, w.Kind);
+        var price = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, LayoutTransform = new ScaleTransform(Math.Min(.84, 2.5 / w.Price.Length), Math.Min(.84, 2.5 / w.Price.Length)) }; Closet.Price(w.Price, price);
+        var inside = new StackPanel(); inside.Children.Add(Ui.Sample(sample, .84, false)); inside.Children.Add(price);
+        var b = Ui.Tile(inside, w == suit, w.Name, () => { suit = w; sure = false; note.Text = ""; Draw(); }, true); b.Width = 145; b.Height = 190; b.Margin = new Thickness(0, 0, 8, 8);
+        b.IsEnabled = known && Fishing.Game.Enough(w); b.ToolTip = known ? w.Name : name + " cần bấm Cập nhật mới nhận được bộ này"; ToolTipService.SetShowOnDisabled(b, true); return b;
     }
 
     void Hand()

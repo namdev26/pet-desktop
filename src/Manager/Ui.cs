@@ -239,7 +239,7 @@ static class Ui
         Canvas.SetLeft(cat, x - Art.W / 2 * zoom); Canvas.SetTop(cat, y - (Art.Floor - 22) * zoom); into.Children.Add(cat); return cat;
     }
     // Builds a part of the page anew. Who is there with the keyboard stays there.
-    public static void Anew(Canvas part, Action build)
+    public static void Anew(Panel part, Action build)
     {
         var had = part.IsKeyboardFocusWithin ? Keyboard.FocusedElement as DependencyObject : null; string name = had == null ? null : AutomationProperties.GetName(had); part.Children.Clear(); build();
         if (had != null) foreach (UIElement e in part.Children) if (AutomationProperties.GetName(e) == name) { e.Focus(); break; }
@@ -261,7 +261,7 @@ static class Ui
 // Turns the pages when there is more than fits: an arrow on either side, and the wheel.
 class Pager
 {
-    public readonly int Per; public int At; readonly Button back, next; readonly Action turned; int pages = 1;
+    public int Per, At; readonly Button back, next; readonly Action turned; int pages = 1;
     public Pager(Canvas on, int per, double left, double right, double y, double size, string what, Action turned)
     {
         Per = per; this.turned = turned;
