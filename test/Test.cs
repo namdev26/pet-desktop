@@ -52,7 +52,6 @@ static class Test
         says("f3", "c t hỗn"); Check(says("f1", "d t " + talk.Comments[0].Id), "but who posted it does");
         for (int i = 0; i < Feed.Longest + 5; i++) says("f2", "c t " + i); Check(talk.Comments.Count == Feed.Longest && talk.Comments[0].Text == "5" && Post.Load(talk.Save()).Save() == talk.Save() && Post.Load(talk.Save()).Comments.Count == Feed.Longest, "the oldest make room, and they come back from the disk");
         Check(Post.Load("note\tx\tf1\t5\t0\t0 0\t\t\tLinh\tchào").Comments.Count == 0, "posts from the version before there were comments are read");
-        Check(PostView.Who(new[] { "An" }) == "An" && PostView.Who(new[] { "An", "Hà" }) == "An và Hà" && PostView.Who(new[] { "An", "Hà", "Chi", "Vy" }) == "An, Hà và 2 bạn khác", "who liked it");
         Feed.Take(new Post { Id = "k1", Kind = "king", At = 20 }); Feed.Take(new Post { Id = "k2", Kind = "king", At = 21 });
         Check(Feed.All.Count(p => p.Kind == "king") == 1 && Feed.All[0].Id == "k2", "only one king");
         for (int i = Feed.All.Count; i < Feed.Most; i++) Check(Feed.Take(new Post { Id = "n" + i, At = 100 + i }).Count == 0, "room for it");

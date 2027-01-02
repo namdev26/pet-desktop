@@ -25,7 +25,7 @@ class SettingsPage
 
         var low = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Height = 132 }; low.Children.Add(Go("clock", "Giờ giấc", "Giờ làm và lời nhắc", () => window.Open(Tab.Hours)));
         if (Account.Ready) low.Children.Add(Go("user", "Tài khoản", "Tài khoản", () => window.Layer(AccountCard.Board(window.CloseLayer), 300, 190, true)));
-        var renew = Go("new", "Cập nhật", "Cập nhật app", Manager.Renew); version = (TextBlock)((Panel)renew.Content).Children[1]; fresh.Margin = new Thickness(0, -4, 12, 0); ((TextBlock)fresh.Child).Text = "!"; var both = new Grid { HorizontalAlignment = HorizontalAlignment.Center }; both.Children.Add(renew); both.Children.Add(fresh); low.Children.Add(both);
+        var renew = Go("new", "Cập nhật", "Cập nhật app", Manager.Renew); version = (TextBlock)((Panel)renew.Content).Children[1]; version.TextWrapping = TextWrapping.Wrap; version.TextAlignment = TextAlignment.Center; version.MaxWidth = 138; fresh.Margin = new Thickness(0, -4, 12, 0); ((TextBlock)fresh.Child).Text = "!"; var both = new Grid { HorizontalAlignment = HorizontalAlignment.Center }; both.Children.Add(renew); both.Children.Add(fresh); low.Children.Add(both);
         low.Children.Add(Go("off", "Tắt hẳn", "Đóng cửa sổ thì mèo vẫn chơi. Bấm đây là mèo về hết", Program.Quit));
         var all = new StackPanel(); all.Children.Add(rows); all.Children.Add(Ui.Dotted()); all.Children.Add(low); var panel = Ui.Panel(all); panel.Width = 570; panel.Height = 506; Ui.Put(body, panel, 450, 92);
         View = new View { Body = body, Scene = "settings", Paint = (dc, a) => { Backdrop.Room(dc, a); Backdrop.Rug(dc, 225, 528, 190, 38, "#9CCBC4"); }, Sync = Sync, Tick = cast.Tick };

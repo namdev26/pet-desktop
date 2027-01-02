@@ -170,14 +170,14 @@ class Manager : Window
     {
         var c = Guests.Cloud; var list = new StackPanel();
         if (Guests.Online) foreach (var f in c.Asking()) { string id = f.Id; list.Children.Add(Letter(new Head(FriendsPage.CoatOf(f), 50, "#F5E6D0"), f.Name + " muốn kết bạn", Choice(() => c.Accept(id), () => c.Decline(id), f.Name), null)); }
-        if (Guests.Online) foreach (var i in c.Invitations()) { string id = i.Id; list.Children.Add(Letter(new GuildCard.Banner(i, .84), "Hội " + i.Name + " mời bạn vào", Choice(() => c.Join(id, wrong => Dispatcher.BeginInvoke(new Action(() => { if (wrong != null) Scenes.Remind(wrong); Guests.Changed(); }))), () => c.Refuse(id), "hội " + i.Name), null)); }
+        if (Guests.Online) foreach (var i in c.Invitations()) { string id = i.Id; list.Children.Add(Letter(new GuildCard.Banner(i, .84), Polaroid.NameOf(i.From, "") + " mời bạn vào hội " + i.Name, Choice(() => c.Join(id, wrong => Dispatcher.BeginInvoke(new Action(() => { if (wrong != null) Scenes.Remind(wrong); Guests.Changed(); }))), () => c.Refuse(id), "hội " + i.Name), null)); }
         foreach (var one in News.All.Take(20)) { var item = one; var when = Ui.Text(Feed.Ago(one.At, c.Now).Replace(" trước", ""), 15, Ui.Quiet); list.Children.Add(Letter(new Head(Guests.CoatOf(one.From), 50, "#CDEAF5"), one.Name + " " + one.Text, when, one.Open == null ? (Action)null : () => { CloseLayer(); item.Open(); })); }
         if (list.Children.Count == 0) { var none = Ui.Text("Chưa có gì mới", 18, Ui.Quiet); none.Margin = new Thickness(0, 26, 0, 28); list.Children.Add(none); } else ((Grid)list.Children[list.Children.Count - 1]).Children.RemoveAt(1);
         var board = Ui.Panel(new ScrollViewer { Content = list, MaxHeight = 462, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, 14); board.Width = 404;
         var whole = new Canvas { Width = 404 }; whole.Children.Add(board); whole.Children.Add(new System.Windows.Shapes.Path { Data = Palette.Shape("M2,21 L15,4 L28,21"), Fill = Brushes.White, Stroke = Ui.Line, StrokeThickness = Ui.Thick, StrokeLineJoin = PenLineJoin.Round }); Canvas.SetLeft(whole.Children[1], 318); Canvas.SetTop(whole.Children[1], -17);
         Layer(whole, 606, 88 + Canvas.GetTop(over), false); News.Fresh = 0; Sync();
     }
-    UIElement Choice(Action yes, Action no, string who) { return Ui.Row(8, Ui.Pic("check", 42, "Đồng ý " + who, () => { CloseLayer(); yes(); }), Ui.Pic("no", 42, "Bỏ " + who, () => { CloseLayer(); no(); })); }
+    UIElement Choice(Action yes, Action no, string who) { return Ui.Row(8, Ui.Pic("check", 42, "Đồng ý " + who, () => { CloseLayer(); yes(); }), Ui.Twice(new Icon("no", 42), "Bỏ?", "Bỏ " + who, () => { CloseLayer(); no(); })); }
     static Grid Letter(FrameworkElement who, string text, UIElement end, Action open)
     {
         var row = new DockPanel { MinHeight = 76, Margin = new Thickness(14, 0, 14, 0) }; who.Margin = new Thickness(0, 0, 12, 0); row.Children.Add(who); DockPanel.SetDock(end, Dock.Right); row.Children.Add(end);
@@ -193,7 +193,7 @@ class Manager : Window
         if (views.Count == 0 || now < 0) return; // not finished yet
         bool on = Guests.Online; var c = Guests.Cloud;
         light.Fill = Palette.Brush(!on ? "#C9BBA8" : c.Connected ? "#3FAE5A" : "#E8B84A");
-        mode.ToolTip = !Cloud.Ready ? "Chưa nối server" : !on ? "Đang offline, không dùng mạng. Bấm để online, có thêm mèo của bạn bè" : (c.Connected ? "Đang online" : c.Problem ?? "Đang nối mạng...") + ". Bạn bè thấy mèo, tên và trạng thái của bạn, không thấy câu chat hay tên app. Bấm để tắt";
+        mode.ToolTip = !Cloud.Ready ? "Chưa nối server" : !on ? "Đang offline, không dùng mạng. Bấm để online, có thêm mèo của bạn bè. Người giữ server xem được lời nhắn, và ảnh cho tới khi ảnh tới máy người nhận" : (c.Connected ? "Đang online" : c.Problem ?? "Đang nối mạng...") + ". Bạn bè thấy mèo, tên và trạng thái của bạn, không thấy câu chat, tên app hay lời nhắc riêng. Người giữ server xem được lời nhắn, và ảnh cho tới khi ảnh tới máy người nhận. Bấm để tắt";
         AutomationProperties.SetItemStatus(mode, on ? "online" : "offline");
         dried.Text = Fishing.Game.Dried.ToString(); bag.Visibility = Ui.See(Account.Open); fresh.Visibility = Ui.See(Updater.Ready);
         hide.ToolTip = Program.Hidden ? "Hiện mèo" : "Giấu mèo"; AutomationProperties.SetName(hide, (string)hide.ToolTip); hide.Opacity = Program.Hidden ? .6 : 1;

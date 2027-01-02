@@ -59,7 +59,6 @@ class Studio : Sheet
 
     void Build()
     {
-        var had = choices.IsKeyboardFocusWithin ? System.Windows.Automation.AutomationProperties.GetName((DependencyObject)Keyboard.FocusedElement) : null; choices.Children.Clear();
         var poses = new WrapPanel { Margin = new Thickness(-4, -4, -4, 0) }; for (int i = 0; i < Poses.Length; i++) { var m = Poses[i]; poses.Children.Add(One(shot.With(m, false), PoseNames[i], m == shot.Pose, () => shot.Pose = m)); }
         var flip = Ui.Pic("flip", 60, "Quay mặt sang bên kia", () => { shot.Left = !shot.Left; Changed(); }); flip.Margin = new Thickness(24, 0, 0, 0);
         var frame = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-4, 0, 0, 0) }; frame.Children.Add(One(shot.With(shot.Pose, false), "Cả người", !shot.Close, () => shot.Close = false)); frame.Children.Add(One(shot.With(shot.Pose, true), "Cận mặt", shot.Close, () => shot.Close = true)); frame.Children.Add(flip);
@@ -68,13 +67,7 @@ class Studio : Sheet
         var none = Ui.Thing(clear, "Xoá phông", () => { shot.Back = null; Changed(); }, "Xoá phông, chỉ có mèo"); none.Margin = new Thickness(0, 7, 0, 15); var glow = Ui.Pic("sun", 52, "Sáng ở giữa", () => { shot.Glow = !shot.Glow; Changed(); }); glow.ToolTip = shot.Glow ? "Nền sáng dần vào giữa, bấm để tắt" : "Nền một màu, bấm cho sáng ở giữa"; glow.Opacity = shot.Glow ? 1 : .45; glow.IsEnabled = shot.Back != null;
         System.Windows.Automation.AutomationProperties.SetItemStatus(glow, shot.Glow ? "đang bật" : "đang tắt"); var own = new StackPanel { Margin = new Thickness(0, 0, 14, 0) }; own.Children.Add(none); own.Children.Add(glow);
         var back = new StackPanel { Orientation = Orientation.Horizontal }; back.Children.Add(own); back.Children.Add(Editor.Dots("Màu nền", Backs, shot.Back, c => { shot.Back = c; Changed(); }, 50, 5));
-        foreach (var e in new UIElement[] { poses, Line(), frame, Line(), back }) choices.Children.Add(e);
-        if (had != null) { choices.UpdateLayout(); Again(choices, had); }
-    }
-    static bool Again(DependencyObject o, string name) // the keyboard stays where it was
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); if (c is Button && System.Windows.Automation.AutomationProperties.GetName(c) == name) return ((Button)c).Focus(); if (Again(c, name)) return true; }
-        return false;
+        Ui.Anew(choices, () => { foreach (var e in new UIElement[] { poses, Line(), frame, Line(), back }) choices.Children.Add(e); });
     }
     static FrameworkElement Line() { var d = Ui.Dotted(); d.Margin = new Thickness(0, 12, 0, 12); return d; }
     Button One(Shot sample, string name, bool chosen, Action set)

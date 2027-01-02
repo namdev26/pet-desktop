@@ -72,7 +72,7 @@ class FishPage
     {
         if (!body.IsVisible) return;
         var g = Fishing.Game; bool fishes = Fishing.On && Account.Open;
-        tell.Text = !Account.Open ? "Đăng nhập là câu được cá" : AccountCard.Down("Đang mất mạng, có mạng lại thì cá mới cắn nha") ?? (Account.Up && Account.Left <= 0 ? "Hôm nay câu đủ rồi, mai câu tiếp nha" : "Hôm nay " + g.Today + " con" + (Account.Up && Account.Left < 50 ? ", còn câu được " + Account.Left : "") + "\nĐã gặp " + Species.All.Count(s => g.Book.ContainsKey(s.Name)) + "/" + Species.All.Length + " loài");
+        tell.Text = !Account.Open ? "Đăng nhập là câu được cá" : AccountCard.Down("Đang mất mạng, có mạng lại thì cá mới cắn nha") ?? ("Hôm nay " + g.Today + " con" + (Account.Up && Account.Left <= 0 ? ", đủ rồi, mai câu tiếp nha" : Account.Up && Account.Left < 50 ? ", còn câu được " + Account.Left : "") + "\nĐã gặp " + Species.All.Count(s => g.Book.ContainsKey(s.Name)) + "/" + Species.All.Length + " loài");
         string look = Guests.MyCoat.Look + fishes + Throne.Mine; if (look != sat) { sat = look; cast.Clear(); Ui.Anew(shore, () => Shore(fishes)); }
 
         var here = depth.Cut(Account.Open ? Depths : new Species[][] { new Species[0] })[0]; look = Account.Open + string.Join("|", here.Select(s => { Angler.Entry e; return s.Name + g.Stock(s.Name) + (g.Book.TryGetValue(s.Name, out e) ? " " + e.Count + " " + e.Best : ""); })); if (look == drawn) return;

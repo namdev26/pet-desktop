@@ -60,7 +60,7 @@ class ShopPage
             if (!sure) { sure = true; Ui.Say(b, "Đổi thật?"); return; } // the fish are gone then
             var who = Who; wrong = null; if (!Account.Ready) { if (Fishing.Game.Buy(w)) Closet.Dress(who, w.Kind); return; }
             asking = true; Account.Buy(w.Kind, no => { asking = false; wrong = no; if (no == null && Who == who) Closet.Dress(who, w.Kind); Sync(); }); Sync();
-        }, 23); b.Margin = new Thickness(14, 0, 0, 0); b.IsEnabled = Fishing.Game.Enough(w) && !asking && Up; b.MouseLeave += delegate { if (sure) { sure = false; Ui.Say(b, "Đổi"); } };
+        }, 23); b.Margin = new Thickness(14, 0, 0, 0); b.IsEnabled = Fishing.Game.Enough(w) && !asking && Up; System.Action calm = () => { if (sure) { sure = false; Ui.Say(b, "Đổi"); } }; b.MouseLeave += delegate { calm(); }; b.LostKeyboardFocus += delegate { calm(); };
         row.Children.Add(b); var panel = Ui.Panel(row, 14); panel.Padding = new Thickness(12, 6, 9, 7); Ui.Put(till, panel, 225, 596, .5, 1);
     }
 }

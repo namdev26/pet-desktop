@@ -130,7 +130,7 @@ static partial class Program
         Updater.Changed = () => app.Dispatcher.BeginInvoke(new Action(() =>
         {
             manager.Sync();
-            if (Updater.Ready && !told && !manager.IsActive) { told = true; Scenes.Remind("Có bản mới nè! Mở app, bấm nút Cập nhật nha"); }
+            if (Updater.Ready && !told && !manager.IsActive) { told = true; Scenes.Remind("Có bản mới nè! Mở app, vào Cài đặt bấm Cập nhật nha"); }
         }));
         var news = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         news.Tick += delegate { if (!Guests.Online || Updater.Ready) return; news.Interval = TimeSpan.FromHours(4); Updater.Check(); };

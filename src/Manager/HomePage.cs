@@ -49,7 +49,7 @@ class HomePage
 
         var some = posts.Cut(Feed.All.Where(p => p.Kind != "cry" && p.From == Feed.Me).ToArray()); string look = string.Join("|", some.Select(p => p.Id)); if (look != hung) { hung = look; Ui.Anew(wall, () => { for (int i = 0; i < some.Count; i++) { var p = some[i]; Ui.Put(wall, HousePage.Framed(p, 90, 70, () => window.Show(p)), i == 1 ? 37 : 169, i == 0 ? 101 : 211); } }); }
 
-        var g = Guests.Online ? Guests.Cloud.Guild : null; look = g == null ? "" : g.Look; if (look != flown) { flown = look; Ui.Anew(door, () => { if (g != null) Flagpole(g); }); }
+        var g = Guests.Online && Guests.Cloud.HasGuilds ? Guests.Cloud.Guild : null; look = g == null ? "" : g.Look; if (look != flown) { flown = look; Ui.Anew(door, () => { if (g != null) Flagpole(g); }); }
 
         // who is chosen comes to the middle, one that sleeps lies at the window
         var here = cats.Cut(Program.Coats.OrderBy(c => c == Guests.MyCoat ? 0 : 1).ToList()); Func<Coat, int> count = c => Program.Counts[Program.Coats.IndexOf(c)]; if (chosen == null || !here.Contains(chosen)) chosen = here[0];
@@ -66,7 +66,7 @@ class HomePage
         if (i == 3) { Ui.Put(herd, Ui.Tag(called, null, 76), 594, 262, .5); return; }
         if (i > 0) { Ui.Put(herd, Ui.Tag(called), x, y + 7, .5); return; }
 
-        bool me = c == Guests.MyCoat; var star = Ui.Thing(new Icon("star", 46, true) { Opacity = me ? 1 : .55 }, me ? called + " đang đại diện cho bạn" : "Cho " + called + " đại diện cho bạn", () => { Guests.MyCat = c.Name; Guests.WakeMine(); Guests.Save(); Guests.Changed(); }, me ? "Con này đại diện cho bạn: bạn bè thấy nó, và nó đi câu" : "Cho con này đại diện cho bạn");
+        bool me = c == Guests.MyCoat; var star = Ui.Thing(new Icon("star", 46, true) { Opacity = me ? 1 : .55 }, me ? called + " đang đại diện cho bạn" : "Cho " + called + " đại diện cho bạn", () => { cats.At = 0; chosen = c; Guests.MyCat = c.Name; Guests.WakeMine(); Guests.Save(); Guests.Changed(); }, me ? "Con này đại diện cho bạn: bạn bè thấy nó, và nó đi câu" : "Cho con này đại diện cho bạn");
         Ui.Put(herd, star, 412, 408, .5, .5); Ui.Put(herd, Ui.Pic("pen", 46, "Sửa " + called, () => Program.Edit(c), true), 520, 344, .5, .5); Ui.Put(herd, Ui.Pic("shirt", 46, "Thay đồ cho " + called, () => Program.Dress(c), true), 628, 408, .5, .5);
         var less = Ui.Pic("less", 32, "Bớt " + called, () => Program.SetCount(at, count - 1)); less.IsEnabled = on; var more = Ui.Pic("more", 32, "Thêm " + called, () => Program.SetCount(at, count + 1)); more.IsEnabled = count < c.Most;
         var title = Ui.Text(called, 20); title.MaxWidth = 150; title.Margin = new Thickness(4, 0, 4, 0); var line = Ui.Row(8, title, less, Ui.Text(count.ToString(), 20), more); if (c.IsDog) line.ToolTip = "Limited, chỉ có một con duy nhất";

@@ -85,12 +85,12 @@ class PostView
         look = string.Join("|", p.Comments.Select(c => c.Id + Polaroid.LookOf(c.From))); if (look != heard) { heard = look; times.RemoveAll(t => t.Value.Key != ""); said.Children.Clear(); foreach (var c in p.Comments) said.Children.Add(One(c)); }
         foreach (var t in times) t.Key.Text = (t.Value.Key == "" ? Author : t.Value.Key) + ", " + Feed.Ago(t.Value.Value, Guests.Cloud.Now);
     }
-    string Author { get { return p.Kind == "cry" ? "Hội " + p.Name : Polaroid.NameOf(p.From, p.Name) + (p.Kind == "king" ? ", trùm hồ" : ""); } }
+    string Author { get { return p.Kind == "cry" ? "Hội " + p.Name + (p.From == Feed.Me || Guests.Cloud.Knows(p.From) ? ", " + Polaroid.NameOf(p.From, "") + " hô" : "") : Polaroid.NameOf(p.From, p.Name) + (p.Kind == "king" ? ", trùm hồ" : ""); } }
 
     void Left()
     {
         bool me = p.From == Feed.Me; var big = Polaroid.Picture(p, 464, 440); string words = p.Kind == "king" ? "Kéo được " + p.Text : Polaroid.Words(p); var paper = new Border { Width = 500, Height = 570, Background = big == null ? Palette.Brush(p.Kind == "cry" ? "#FFDDBB" : "#FFE27A") : Brushes.White, BorderBrush = Ui.Line, BorderThickness = new Thickness(Ui.Thick), CornerRadius = new CornerRadius(6) }; left.Children.Add(paper);
-        if (big == null) { var t = Ui.Wrapped(words, words.Length > 60 ? 30 : 38); t.Width = 420; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center; Ui.Put(left, t, 250, 235, .5, .5); }
+        if (big == null) { var t = Ui.Wrapped(words, words.Length > 60 ? 30 : 38); t.Width = 420; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center; Ui.Put(left, t, 250, 235, .5, .5); if (p.Picture && p.Text != "") Ui.Put(left, Ui.Text("Ảnh không còn nữa", 18, Ui.Quiet), 250, 440, .5, .5); }
         else if (p.Kind == "king" ) Ui.Put(left, big, 18, 18);
         else { var open = Ui.Tile(big, false, "Xem ảnh lớn", () => { var again = Feed.Picture(p); if (again != null) new Photo(p.Id, Polaroid.NameOf(p.From, p.Name), p.Text, again).Show(); }); open.BorderThickness = new Thickness(0); Ui.Put(left, open, 18, 18); }
         Ui.Put(left, Polaroid.Face(p, 54), 18, 485);
@@ -100,15 +100,11 @@ class PostView
         else if (!me && Guests.Cloud.Knows(p.From)) Ui.Put(left, Ui.Pic("gift", 46, "Tặng quà " + Polaroid.NameOf(p.From, p.Name), () => Give.Open(p.From, Polaroid.NameOf(p.From, p.Name))), 458, 512, .5, .5);
     }
 
-    public static string Who(IList<string> names)
-    {
-        return names.Count <= 2 ? string.Join(" và ", names) : names[0] + ", " + names[1] + " và " + (names.Count - 2) + " bạn khác";
-    }
     void Liked()
     {
         bool mine = p.Paws.Contains(Feed.Me); var paw = Ui.Thing(new Icon("paw", 48) { Opacity = mine ? 1 : .35 }, mine ? "Bỏ vuốt" : "Vuốt bài này", () => { Guests.React(p, mine ? 'u' : 'l'); Sync(); }); liked.Children.Add(paw);
         var ids = p.Paws.OrderBy(i => i == Feed.Me ? 0 : 1).ToList(); if (ids.Count == 0) return; var n = Ui.Text(ids.Count.ToString(), 24); n.Margin = new Thickness(10, 0, 14, 0); liked.Children.Add(n);
-        var heads = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, ToolTip = Who(ids.Select(i => i == Feed.Me ? "Bạn" : Polaroid.NameOf(i, "")).ToList()) }; foreach (var i in ids.Take(7)) heads.Children.Add(new Head(Polaroid.CoatOf(i), 42, Polaroid.Back(i), true) { Margin = new Thickness(0, 0, -11, 0) }); liked.Children.Add(heads);
+        var heads = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, ToolTip = string.Join(", ", ids.Select(i => i == Feed.Me ? "Bạn" : Polaroid.NameOf(i, ""))) }; foreach (var i in ids.Take(7)) heads.Children.Add(new Head(Polaroid.CoatOf(i), 42, Polaroid.Back(i), true) { Margin = new Thickness(0, 0, -11, 0) }); liked.Children.Add(heads);
     }
     UIElement One(Comment c)
     {

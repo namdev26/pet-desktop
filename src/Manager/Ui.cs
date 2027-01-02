@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -206,8 +207,8 @@ static class Ui
     // What cannot be taken back asks first. The question goes away when the mouse or the keyboard does.
     public static Button Twice(FrameworkElement calm, string sure, string name, Action act)
     {
-        Button b = null; var ask = Text(sure, 15, Brushes.White); var red = new Border { Child = ask, Background = Red, BorderBrush = Line, BorderThickness = new Thickness(Thin), CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 3, 9, 5) };
-        b = Thing(calm, name, () => { if (b.Content == red) act(); else { b.Content = red; AutomationProperties.SetName(b, sure + " " + name); } });
+        Button b = null; var red = new Grid(); red.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Center, Child = Text(sure, 15, Brushes.White), Background = Red, BorderBrush = Line, BorderThickness = new Thickness(Thin), CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 3, 9, 5) });
+        b = Thing(calm, name, () => { if (b.Content == red) act(); else { red.MinWidth = b.ActualWidth; red.MinHeight = b.ActualHeight; b.Content = red; /* never smaller, or the mouse would be outside */ AutomationProperties.SetName(b, sure + " " + name); } });
         Action back = () => { b.Content = calm; AutomationProperties.SetName(b, name); }; b.MouseLeave += delegate { back(); }; b.LostKeyboardFocus += delegate { back(); };
         b.KeyDown += (s, e) => { if (e.Key == Key.Escape && b.Content == red) { e.Handled = true; back(); } };
         return b;
@@ -242,7 +243,11 @@ static class Ui
     public static void Anew(Panel part, Action build)
     {
         var had = part.IsKeyboardFocusWithin ? Keyboard.FocusedElement as DependencyObject : null; string name = had == null ? null : AutomationProperties.GetName(had); part.Children.Clear(); build();
-        if (had != null) foreach (UIElement e in part.Children) if (AutomationProperties.GetName(e) == name) { e.Focus(); break; }
+        if (had != null && !string.IsNullOrEmpty(name)) Again(part, name);
+    }
+    static bool Again(DependencyObject o, string name)
+    {
+        foreach (var c in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) { var u = c as Control; if (u != null && AutomationProperties.GetName(u) == name && u.Focus() || Again(c, name)) return true; } return false;
     }
     static readonly string[] Faces = { "#CDEAF5", "#FFE58A", "#E3D6F5", "#D9EDC2", "#FFD9C9", "#FBE3BD" };
     public static string Face(int i) { return Faces[i % Faces.Length]; } // what is behind a head; yellow is me

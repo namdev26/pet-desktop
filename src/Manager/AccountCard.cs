@@ -32,7 +32,7 @@ static class AccountCard
         var dot = new Ellipse { Width = 13, Height = 13 }; var state = Ui.Text("", 17); state.TextTrimming = TextTrimming.None; var line = Ui.Row(8, dot, state); line.HorizontalAlignment = HorizontalAlignment.Center; line.Margin = new Thickness(0, 6, 0, 16);
         var note = Ui.Wrapped("", 16); note.TextAlignment = TextAlignment.Center; note.HorizontalAlignment = HorizontalAlignment.Center; note.Margin = new Thickness(0, 12, 0, 0); note.Height = 46; AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Polite);
         string said = null; bool sure = false, asking = false; Action show = null; // said: the answer to the last button. asking: there is none yet
-        Func<Action, Action<string>> answer = worked => { asking = true; said = null; return wrong => { asking = false; said = wrong; if (wrong == null) worked(); show(); }; };
+        Func<Action, Action<string>> answer = worked => { asking = true; said = null; return wrong => { asking = false; said = wrong; if (wrong == null) worked(); else if (!board.IsLoaded) Scenes.Remind(wrong); show(); }; };
 
         var leave = Ui.Go("Đăng xuất", "Đăng xuất", Account.SignOut, 19); var others = Ui.Go("Đăng xuất máy khác", "Đăng xuất máy khác", () => { Account.SignOutOthers(answer(() => said = "Các máy khác đã đăng xuất")); show(); }, 19);
         var erase = Ui.Go("Xoá tài khoản", "Xoá tài khoản", () => { if (!sure) sure = true; else { sure = false; Account.Erase(answer(() => { })); } show(); }, 19);
@@ -42,7 +42,7 @@ static class AccountCard
 
         show = () =>
         {
-            if (!Account.SignedIn) { gone(); return; }
+            if (!Account.SignedIn) { if (board.IsLoaded) gone(); return; } // it may be put away already, and something else be there
             dot.Fill = Palette.Brush(Account.Up ? "#3FAE5A" : "#E8B84A"); state.Text = !Account.Up ? Account.Trying ? "Đang nối mạng..." : "Chưa nối được" : Account.Sessions > 1 ? Account.Sessions + " máy đang đăng nhập" : "Chỉ có máy này đăng nhập";
             others.Visibility = Ui.See(Account.Sessions > 1); others.IsEnabled = erase.IsEnabled = Account.Up && !asking; leave.IsEnabled = !asking;
             Ui.Say(erase, sure ? "Xoá thật?" : "Xoá tài khoản"); AutomationProperties.SetName(erase, sure ? "Xoá thật?" : "Xoá tài khoản"); erase.Background = sure ? Ui.Red : Brushes.White; ((TextBlock)erase.Content).Foreground = sure ? Brushes.White : Ui.Bad;

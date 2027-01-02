@@ -19,7 +19,7 @@ class GuildCard : Sheet
     }
 
     static GuildCard open;
-    public static void Open() { if (open == null) { open = new GuildCard(); open.Closed += delegate { open = null; }; open.Show(); } else open.Activate(); }
+    public static void Open() { if (!Guests.Online || !Guests.Cloud.HasGuilds) return; if (open == null) { open = new GuildCard(); open.Closed += delegate { open = null; }; open.Show(); } else open.Activate(); }
 
     readonly StackPanel all = new StackPanel(); readonly TextBlock note = Ui.Wrapped("", 16, Ui.Bad); string drawn;
     readonly HashSet<string> busy = new HashSet<string>(); // a request is on its way, the button waits for the answer
@@ -63,14 +63,14 @@ class GuildCard : Sheet
         }
         if (all.Children.Count > 0) all.Children.Add(Line());
         var empty = Ui.Text("Rủ bạn bè về chung một màu cờ", 18, Ui.Quiet); empty.Margin = new Thickness(0, 8, 0, 14); all.Children.Add(empty);
-        var go = Ui.Go("Lập hội", "Lập hội", () => new Founding(null) { Owner = this }.Show()); go.Margin = new Thickness(0, 0, 0, 6); all.Children.Add(go);
+        var go = Ui.Go("Lập hội", "Lập hội", () => new Founding(null).Show()); go.Margin = new Thickness(0, 0, 0, 6); all.Children.Add(go);
     }
 
     void Within(Cloud c, Guild g)
     {
         bool lead = g.Leader == c.Id; var friends = c.Friends(); Func<Mate, string> called = m => { var f = friends.FirstOrDefault(x => x.Id == m.Id); return m.Id == c.Id ? Polaroid.NameOf(Feed.Me, "") : f != null ? f.Name : m.Name; };
         var top = new DockPanel(); top.Children.Add(new Banner(g, 1.95));
-        if (lead) { var pen = Ui.Pic("pen", 42, "Sửa tên và cờ hội", () => new Founding(g) { Owner = this }.Show()); DockPanel.SetDock(pen, Dock.Right); top.Children.Add(pen); }
+        if (lead) { var pen = Ui.Pic("pen", 42, "Sửa tên và cờ hội", () => new Founding(g).Show()); DockPanel.SetDock(pen, Dock.Right); top.Children.Add(pen); }
         var count = Ui.Row(6, new Icon("user", 24), Ui.Text(g.Mates.Count + "/" + Guild.Most, 19, Ui.Quiet)); count.HorizontalAlignment = HorizontalAlignment.Left; top.Children.Add(Words(g.Name, 30, count)); all.Children.Add(top);
 
         bool tight = g.Mates.Count > 8; var mates = new UniformGrid { Columns = tight ? 5 : 4, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left }; double size = tight ? 60 : 74;
@@ -104,7 +104,7 @@ class GuildCard : Sheet
         var low = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 18, 0, 0) };
         if (lead)
         {
-            int left = g.CriesLeft(Guild.Day(DateTime.Now)); var cry = Ui.Go("horn", "Hô khẩu hiệu", "Hô khẩu hiệu", () => new Crying(g) { Owner = this }.Show());
+            int left = g.CriesLeft(Guild.Day(DateTime.Now)); var cry = Ui.Go("horn", "Hô khẩu hiệu", "Hô khẩu hiệu", () => new Crying(g).Show());
             cry.IsEnabled = left > 0; cry.ToolTip = left > 0 ? "Mèo cả hội cùng hét. Hôm nay còn " + left + " lần" : "Hôm nay hô đủ rồi, mai nha"; ToolTipService.SetShowOnDisabled(cry, true); low.Children.Add(cry);
         }
         else if (g.Leaderless(c.Now)) { var take = Ui.Go("crown", "Nhận làm chủ hội", "Nhận làm chủ hội", () => { c.TakeOver(Answer("take")); Guests.Changed(); }); take.IsEnabled = !busy.Contains("take"); take.ToolTip = "Chủ hội vắng hơn 2 tuần rồi"; low.Children.Add(take); }
