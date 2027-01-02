@@ -96,6 +96,12 @@ static class Ui
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#D9932B'/></Trigger>
       </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key='Plain' TargetType='TextBox'>
+    <Setter Property='Foreground' Value='#4A2A20'/><Setter Property='CaretBrush' Value='#4A2A20'/><Setter Property='TextAlignment' Value='Center'/><Setter Property='VerticalContentAlignment' Value='Center'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'>
+      <Border x:Name='b' Background='Transparent' CornerRadius='6'><Grid><TextBlock x:Name='hint' Text='{TemplateBinding Tag}' Opacity='.6' Margin='3,0,3,0' VerticalAlignment='Center' HorizontalAlignment='Center' Visibility='Collapsed' IsHitTestVisible='False'/><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center'/></Grid></Border>
+      <ControlTemplate.Triggers><Trigger Property='Text' Value=''><Setter TargetName='hint' Property='Visibility' Value='Visible'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='Background' Value='#90FFFFFF'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key='Nothing' TargetType='RepeatButton'><Setter Property='Focusable' Value='False'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='RepeatButton'><Border Background='Transparent'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ScrollBar'>
     <Setter Property='Width' Value='14'/><Setter Property='MinWidth' Value='0'/>
@@ -232,6 +238,41 @@ static class Ui
     {
         Canvas.SetLeft(cat, x - Art.W / 2 * zoom); Canvas.SetTop(cat, y - (Art.Floor - 22) * zoom); into.Children.Add(cat); return cat;
     }
+    // Builds a part of the page anew. Who is there with the keyboard stays there.
+    public static void Anew(Canvas part, Action build)
+    {
+        var had = part.IsKeyboardFocusWithin ? Keyboard.FocusedElement as DependencyObject : null; string name = had == null ? null : AutomationProperties.GetName(had); part.Children.Clear(); build();
+        if (had != null) foreach (UIElement e in part.Children) if (AutomationProperties.GetName(e) == name) { e.Focus(); break; }
+    }
+    static readonly string[] Faces = { "#CDEAF5", "#FFE58A", "#E3D6F5", "#D9EDC2", "#FFD9C9", "#FBE3BD" };
+    public static string Face(int i) { return Faces[i % Faces.Length]; } // what is behind a head; yellow is me
+    // a yellow ring around the one that is chosen
+    public static Grid Ringed(FrameworkElement head, bool on) { var g = new Grid(); if (on) g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Yellow, Margin = new Thickness(-4) }); g.Children.Add(head); return g; }
+    // one cat in a cell to choose from, with a tick when it is the one
+    public static Grid Sample(Coat coat, double zoom, bool ticked)
+    {
+        var p = Snug(new Portrait(zoom) { Coat = coat, On = true, Rig = new Rig(2), HorizontalAlignment = HorizontalAlignment.Center }, zoom); p.IsHitTestVisible = false; var g = new Grid(); g.Children.Add(p);
+        if (ticked) g.Children.Add(new Icon("check", 34) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 8, 6) }); return g;
+    }
     // without the empty space that is left around every cat for its tail and its jumps
     public static Portrait Snug(Portrait p, double zoom) { p.Margin = new Thickness(-44 * zoom, -4 * zoom, -44 * zoom, -14 * zoom); return p; }
+}
+
+// Turns the pages when there is more than fits: an arrow on either side, and the wheel.
+class Pager
+{
+    public readonly int Per; public int At; readonly Button back, next; readonly Action turned; int pages = 1;
+    public Pager(Canvas on, int per, double left, double right, double y, double size, string what, Action turned)
+    {
+        Per = per; this.turned = turned;
+        back = Ui.Thing(new Icon("next", size, true) { RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform(-1, 1) }, "Xem " + what + " trước", () => Turn(-1)); next = Ui.Pic("next", size, "Xem thêm " + what, () => Turn(1), true);
+        Panel.SetZIndex(back, 5); Panel.SetZIndex(next, 5); Ui.Put(on, back, left, y); Ui.Put(on, next, right, y);
+    }
+    public void Turn(int by) { int to = Math.Max(0, Math.Min(pages - 1, At + by)); if (to == At) return; At = to; turned(); }
+    public void Wheel(params UIElement[] over) { foreach (var e in over) e.MouseWheel += (s, a) => { a.Handled = true; Turn(a.Delta > 0 ? -1 : 1); }; }
+    public System.Collections.Generic.List<T> Cut<T>(System.Collections.Generic.IList<T> all)
+    {
+        pages = Math.Max(1, (all.Count + Per - 1) / Per); At = Math.Max(0, Math.Min(pages - 1, At)); back.Visibility = Ui.See(At > 0); next.Visibility = Ui.See(At < pages - 1);
+        return System.Linq.Enumerable.ToList(System.Linq.Enumerable.Take(System.Linq.Enumerable.Skip(all, At * Per), Per));
+    }
 }

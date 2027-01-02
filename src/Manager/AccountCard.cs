@@ -23,6 +23,13 @@ static class AccountCard
         return page;
     }
 
+    // the same in the middle of a board
+    public static FrameworkElement Way()
+    {
+        var all = new StackPanel { Width = 380 }; var why = Ui.Wrapped("Đăng nhập để giữ cá, đồ và bạn bè, máy nào cũng chơi tiếp được", 20); why.TextAlignment = TextAlignment.Center; why.Margin = new Thickness(0, 0, 0, 20); all.Children.Add(why);
+        all.Children.Add(Ui.Go("Đăng nhập", "Đăng nhập", Program.AskWho, 24)); return all;
+    }
+
     // Why nothing comes from the server right now, or null. wait: what to say while the line is broken.
     public static string Down(string wait)
     {

@@ -65,7 +65,7 @@ class Icon : FrameworkElement
     };
     static readonly Dictionary<string, Drawing> drawn = new Dictionary<string, Drawing>();
 
-    public static Drawing Of(string name, Brush fill = null)
+    public static Drawing Of(string name, Brush fill = null) // fill: for the last of its shapes
     {
         Drawing kept; if (fill == null && drawn.TryGetValue(name, out kept)) return kept;
         var all = new DrawingGroup();
@@ -73,7 +73,7 @@ class Icon : FrameworkElement
         {
             var p = All[name][i].Split('|'); var g = Palette.Shape(p[3]);
             if (p.Length > 4) { g = g.Clone(); g.Transform = new MatrixTransform(Matrix.Parse(p[4])); }
-            all.Children.Add(new GeometryDrawing(i == 0 && fill != null ? fill : p[0] == "" ? null : Palette.Brush(p[0]), p[1] == "" ? null : Palette.Pen(Palette.Brush(p[1]), double.Parse(p[2], System.Globalization.CultureInfo.InvariantCulture)), g));
+            all.Children.Add(new GeometryDrawing(i == All[name].Length - 1 && fill != null ? fill : p[0] == "" ? null : Palette.Brush(p[0]), p[1] == "" ? null : Palette.Pen(Palette.Brush(p[1]), double.Parse(p[2], System.Globalization.CultureInfo.InvariantCulture)), g));
         }
         all.Freeze(); if (fill == null) drawn[name] = all;
         return all;

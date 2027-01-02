@@ -72,14 +72,14 @@ partial class Manager : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal }; Ui.Put(bar, row, W / 2, H, .5, 1);
         var both = new Grid { Width = 88, Height = 58 };
         both.Children.Add(new Head(Art.Coats[4], 48, "#E3D6F5", true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom }); both.Children.Add(new Head(Art.Coats[1], 56, "#CDEAF5", true) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top });
-        var rod = new Drawn(dc => { dc.DrawDrawing(global::Icon.Of("rod")); dc.PushTransform(new MatrixTransform(.36, 0, 0, .36, 56, 36)); Species.Find("Cá hồng").Draw(dc); dc.Pop(); }, 76, 62, true);
+        var rod = new Drawn(dc => { dc.DrawDrawing(global::Icon.Of("rod")); dc.PushTransform(new MatrixTransform(.36, 0, 0, .36, 56, 36)); Species.Find("Cá diếc").Draw(dc); dc.Pop(); }, 76, 62, true);
         foreach (var p in new[] { new { T = Tab.Feed, N = "Bảng tin", P = (FrameworkElement)new Icon("photos", 66, true) }, new { T = Tab.Friends, N = "Bạn bè", P = (FrameworkElement)both }, new { T = Tab.Fish, N = "Câu cá", P = (FrameworkElement)rod }, new { T = Tab.Closet, N = "Tủ đồ", P = (FrameworkElement)new Icon("shirt", 62, true) }, new { T = Tab.Shop, N = "Cửa hàng", P = (FrameworkElement)new Icon("shop", 64, true) }, new { T = Tab.Home, N = "Nhà mình", P = (FrameworkElement)new Icon("house", 62, true) } })
         { var to = p.T; docks[to] = new Door(p.N, p.P, () => Open(to)); row.Children.Add(docks[to].Button); }
 
         closet = new Closet(); home = new HomePage(null); house = new HomePage(""); feed = new FeedPage();
-        views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage().View; views[Tab.Fish] = new View { Body = Scroll(FishPage.Make()) }; views[Tab.Closet] = closet.View; views[Tab.Shop] = closet.View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
+        views[Tab.Feed] = feed.View; views[Tab.Friends] = new FriendsPage().View; views[Tab.Fish] = new View { Body = Scroll(FishPage.Make()) }; views[Tab.Closet] = closet.View; views[Tab.Shop] = new ShopPage(closet).View; views[Tab.Home] = home.View; views[Tab.House] = house.View;
         views[Tab.Settings] = new SettingsPage().View; views[Tab.Hours] = new View { Body = Scroll(Planner.Make()) };
-        foreach (var v in views) if (v.Value != closet.View) v.Value.Dock = v.Key; closet.View.Dock = Tab.Closet; house.View.Dock = Tab.Friends;
+        foreach (var v in views) v.Value.Dock = v.Key; house.View.Dock = Tab.Friends;
 
         stage.Children.Add(page); stage.Children.Add(bar); stage.Children.Add(over); stage.Children.Add(layer);
         all.Children.Add(behind); all.Children.Add(stage); var root = new Grid { ClipToBounds = true }; root.Children.Add(all); Content = root;

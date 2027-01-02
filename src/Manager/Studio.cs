@@ -96,7 +96,7 @@ class Studio : Window
         var none = Manager.Press(new Border { Child = Manager.Text("Xoá phông", 13.5, true), Padding = new Thickness(14, 4, 14, 5), Background = Squares, CornerRadius = new CornerRadius(8) }, Brushes.White, "Xoá phông", () => { shot.Back = null; Changed(); });
         none.ToolTip = "Chỉ có mèo, nền trong suốt"; none.Padding = new Thickness(3); none.Margin = new Thickness(3); Mark(none, shot.Back == null);
         back.Children.Add(none);
-        back.Children.Add(Editor.Dots("Màu nền", Backs, shot.Back, c => { shot.Back = c; Changed(); }));
+        back.Children.Add(Editor.OldDots("Màu nền", Backs, shot.Back, c => { shot.Back = c; Changed(); }));
         if (shot.Back != null)
         {
             var glow = Manager.Switch("Sáng ở giữa", "", "Nền sáng dần vào giữa. Tắt đi thì cả nền một màu.", shot.Glow, on => { shot.Glow = on; Changed(); });
