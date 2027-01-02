@@ -23,7 +23,7 @@ class Closet
         var pose_ = new Button { Style = (Style)Manager.Look["Bare"], Content = stand, Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, ToolTip = "Xem dáng khác", Background = Brushes.Transparent };
         AutomationProperties.SetName(pose_, "Xem dáng khác"); pose_.Click += delegate { pose = (pose + 1) % Poses.Length; stood = null; Sync(); };
         mirror.Children.Add(new Lake(1150, .08)); mirror.Children.Add(pose_);
-        var shoot = new StackPanel { Orientation = Orientation.Horizontal }; shoot.Children.Add(new Icon("camera", 20)); var word = Manager.Text("Chụp", 13.5, true); word.Margin = new Thickness(6, 0, 0, 1); shoot.Children.Add(word);
+        var shoot = new StackPanel { Orientation = Orientation.Horizontal }; shoot.Children.Add(new OldIcon("camera", 20)); var word = Manager.Text("Chụp", 13.5, true); word.Margin = new Thickness(6, 0, 0, 1); shoot.Children.Add(word);
         var photo = Manager.Press(shoot, Brushes.White, "Chụp ảnh mèo", () => new Studio(Dressed()).Show()); photo.ToolTip = "Lưu ảnh nét cao, hoặc đăng cho bạn bè xem"; photo.Padding = new Thickness(10, 3, 11, 4); photo.HorizontalAlignment = HorizontalAlignment.Right; photo.VerticalAlignment = VerticalAlignment.Top; photo.Margin = new Thickness(0, 10, 10, 0); mirror.Children.Add(photo);
         left.Children.Add(mirror);
         // many cats: this line is scrolled by itself

@@ -61,10 +61,11 @@ class Lake : FrameworkElement
 class Head : FrameworkElement
 {
     static readonly Dictionary<string, BitmapSource> kept = new Dictionary<string, BitmapSource>();
-    readonly Coat coat; readonly double size; readonly string back;
-    public Head(Coat coat, double size, string back = "#D6ECFF")
+    readonly Coat coat; readonly double size; readonly string back; readonly bool edge;
+    // edge: white around it, as on the stickers
+    public Head(Coat coat, double size, string back = "#D6ECFF", bool edge = false)
     {
-        this.coat = coat ?? Nobody; this.size = size; this.back = back;
+        this.coat = coat ?? Nobody; this.size = size; this.back = back; this.edge = edge;
         Width = Height = size; VerticalAlignment = VerticalAlignment.Center; RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
     }
     static readonly Coat Nobody = new Coat("?", Fur.Plain, "#E9E2D8");
@@ -77,7 +78,9 @@ class Head : FrameworkElement
             kept[key] = face = new Shot { Coat = coat, Close = true, Glow = false, Back = Art.C(back) }.Print(pixels);
         }
         var b = new ImageBrush(face); double r = size / 2;
-        dc.DrawEllipse(b, Palette.Pen(Manager.Ink, size < 34 ? 1.5 : 2), new Point(r, r), r - 1, r - 1);
+        double line = size < 34 ? 2 : Ui.Thick, inner = r - (edge ? 3 : 0);
+        if (edge) dc.DrawEllipse(Brushes.White, null, new Point(r, r), r, r);
+        dc.DrawEllipse(b, Palette.Pen(Ui.Line, line), new Point(r, r), inner - line / 2, inner - line / 2);
     }
 }
 

@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+// Test.exe screens <folder> [only]: opens every page with made-up friends, fish and posts, far off the screen, checks that nothing sticks out and that
+// every button has a name, and leaves a picture of each. Nothing of the user is read or written, and nothing goes over the network.
+static class Screens
+{
+    static readonly Size Normal = new Size(W, H), Small = new Size(764, 521), Full = new Size(1920, 1009); const double W = Manager.W, H = Manager.H; // without the frame of Windows
+    static string folder, only; static Manager window; static readonly List<string> wrong = new List<string>();
+
+    static void Set(object on, Type type, string field, object value) { type.GetField(field, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).SetValue(on, value); }
+    static void Check(bool ok, string what) { if (!ok) wrong.Add(what); }
+    public static void Settle() { var frame = new DispatcherFrame(); Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false)); Dispatcher.PushFrame(frame); }
+
+    static readonly string[] Names = { "Linh", "Quân", "Hà", "cupbien", "Minh Anh", "Nguyễn Hoàng Bảo Ngọc", "Tú", "WWWWWWWWWWWWWWWW", "Vy", "Khoa", "Đức", "Trang", "Sơn", "Phương Thảo", "Bi", "Long", "Hạnh", "Nam", "Oanh", "Yến" };
+    static Coat Dressed(Coat c, Outfit o, Extra extra = Extra.None) { c = c.Copy(); c.Clothes = o; c.Extra = extra; c.Changed(); return c; }
+    static Coat Of(int i) { var all = new[] { Art.Coats[1], Art.Coats[4], Dressed(Art.Coats[2], Outfit.Office), Dressed(Art.Coats[0], Outfit.Pirate), Dressed(Art.Coats[3], Outfit.Bee), Dressed(Art.Coats[1], Outfit.King), Dressed(Art.Coats[2], Outfit.Swim), Art.Coats[0] }; return all[i % all.Length]; }
+    static Dictionary<string, object> Map(params object[] p) { return Enumerable.Range(0, p.Length / 2).ToDictionary(i => (string)p[2 * i], i => p[2 * i + 1]); }
+
+    // friends f0, f1... of whom every fifth is away
+    public static void People(int friends, int asking = 0, bool connected = true, int guild = 0, int invited = 0)
+    {
+        var c = new Cloud("me\nr\n482913\n" + string.Join(" ", Enumerable.Range(0, friends).Select(i => "f" + i))) { Changed = delegate { } }; var who = Map(); var ask = Map(); var flags = Map(); var invite = Map();
+        for (int i = 0; i < friends; i++) who["f" + i] = Map("n", Names[i % 20], "c", Of(i).Save(i == 2 ? 2 + 10 * 7 + 1000 * 12 : 1), "s", i == 3 ? "home" : i == 1 ? "meet" : i % 5 == 4 ? "off" : "on", "t", c.Now);
+        for (int i = 0; i < asking; i++) ask["a" + i] = Map("n", i == 0 ? "Bảo" : "Người lạ số " + i, "c", Of(i + 3).Save(1), "t", c.Now);
+        if (friends > 3) { flags["f0"] = Map("g", "g9", "n", "Cá Khô", "c", 3, "m", 7); flags["f3"] = Map("g", "g9", "n", "Cá Khô", "c", 3, "m", 7); }
+        for (int i = 0; i < invited; i++) invite["g" + i] = Map("n", i == 0 ? "Mèo Lười" : "Hội dài tên " + i, "c", 1 + i, "m", 2 + i, "f", "f0");
+        Set(c, typeof(Cloud), "feed", Map("who", who, "ask", ask, "flag", flags, "invite", invite)); Set(c, typeof(Cloud), "trusted", new HashSet<string>(who.Keys)); Set(c, typeof(Cloud), "connected", connected); Set(c, typeof(Cloud), "looked", true);
+        if (!connected) typeof(Cloud).GetProperty("Problem").SetValue(c, "Mất mạng rồi, đang thử lại", null);
+        if (guild > 0)
+        {
+            var g = new Guild { Id = "g1", Name = "Mèo Lười", Color = 1, Mark = 2, Leader = "me", Seen = c.Now, Cry = "Tối nay câu cá voi nha mọi người ơi", CriedAt = c.Now - 600000, CryDay = 0, Cried = 1 };
+            for (int i = 0; i < guild; i++) g.Mates.Add(new Mate { Id = i == 0 ? "me" : "f" + (i - 1), Name = i == 0 ? "Banana" : Names[i - 1], Since = i });
+            Set(c, typeof(Cloud), "guild", g);
+        }
+        Guests.Cloud = c;
+    }
+    public static void Cats(int n)
+    {
+        Program.Coats.Clear(); Program.Coats.Add(Dressed(new Coat("Sữa", Fur.Plain, "#FFFFFF", iris: "#6CB8F0"), Outfit.Banana)); Program.Coats.Add(new Coat("Cam", Fur.Patches, "#FFFDF8", "#F7B267")); Program.Coats.Add(new Coat("Noct", Fur.Plain, "#2B2831", iris: "#F2CF4A")); Program.Coats.Add(Dressed(Art.Coats[2], Outfit.Office));
+        while (Program.Coats.Count < n) { var c = Of(Program.Coats.Count).Copy(); c.Name = Names[Program.Coats.Count % 20]; Program.Coats.Add(c); }
+        while (Program.Coats.Count > n) Program.Coats.RemoveAt(n);
+        Program.Counts = Program.Coats.Select((c, i) => i == 0 ? 2 : i == 3 ? 0 : 1).ToArray(); Guests.MyCat = "Sữa"; Guests.MyName = "Banana";
+    }
+    static void Posts(int n)
+    {
+        Feed.All.Clear(); long now = Guests.Cloud.Now; Directory.CreateDirectory(Path.Combine(Saves.Folder, "bang-tin"));
+        for (int i = 0; i < n; i++)
+        {
+            var p = new Post { Id = "p" + i, From = i % 5 == 0 ? Feed.Me : "f" + i % 7, Name = Names[i % 7], At = now - 240000 * (long)Math.Pow(i + 1, 2), Text = new[] { "Hôm nay gặp bạch tuộc", "", "Ai ăn lẩu không?", "Giao cá ra đây", "Họp xong mất nửa ngày, còn nửa ngày ngồi nghĩ xem họp cái gì mà lâu dữ vậy trời ơi là trời luôn á" }[i % 5], Picture = i % 5 != 2 && i % 5 != 4 };
+            if (i == 5) { p.Kind = "cry"; p.Name = "Cá Khô"; p.Color = 3; p.Mark = 7; p.Text = "Tối nay câu cá voi nha"; p.Picture = false; }
+            if (i == 6) { p.Kind = "king"; p.Text = "Cá voi KPI"; p.Picture = false; }
+            for (int k = 0; k < (i * 3 + 4) % 7; k++) p.Paws.Add("f" + k);
+            if (i % 3 == 0) { p.Comments.Add(new Comment { Id = "c" + i, From = "f0", Name = "Linh", Text = "Đẹp quá trời", At = now - 100000 }); p.Comments.Add(new Comment { Id = "d" + i, From = "f1", Name = "Quân", Text = "Cho mượn cái vương miện đi, mai trả liền, hứa luôn đó", At = now - 50000 }); }
+            if (p.Picture) File.WriteAllBytes(Path.Combine(Saves.Folder, "bang-tin", p.Id + ".jpg"), Photo(i));
+            Feed.All.Add(p);
+        }
+    }
+    static byte[] Photo(int i)
+    {
+        var v = new DrawingVisual(); using (var dc = v.RenderOpen()) new Shot { Coat = Of(i), Pose = new[] { Mood.Happy, Mood.Roll, Mood.Sit, Mood.Sleep }[i % 4], Back = Art.C(new[] { "#A9DCEB", "#F6C98A", "#BADF92", "#E3D6F5" }[i % 4]) }.Paint(dc, 480);
+        var b = new RenderTargetBitmap(480, 480, 96, 96, PixelFormats.Pbgra32); b.Render(v); var e = new JpegBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using (var m = new MemoryStream()) { e.Save(m); return m.ToArray(); }
+    }
+    static void Bag()
+    {
+        var g = Fishing.Game; g.Dried = 495; g.Today = 12; g.Book.Clear(); int i = 0;
+        foreach (var s in Species.All) { i++; if (i != 8 && i != 14 && i != 16 && i != 17) g.Book[s.Name] = new Angler.Entry { Count = i % 4 == 0 ? 3 : 60 - 2 * i, Best = s.Most * .8 }; }
+        g.Owned.Clear(); foreach (var o in new[] { Outfit.Chef, Outfit.Straw, Outfit.Banana, Outfit.Office, Outfit.Winter, Outfit.Sleep }) g.Owned.Add(o);
+    }
+    static void Bell()
+    {
+        News.All.Clear(); long now = Guests.Cloud.Now;
+        foreach (var t in new[] { "Linh\tthích bài của bạn", "Nguyễn Hoàng Bảo Ngọc\tbình luận: Cho mượn cái vương miện đi, mai trả liền, hứa luôn đó nha", "Quân\tcho bạn 5 Cá hồng nè!", "Hà\tvuốt mèo của bạn" }) News.All.Add(new News.Item { From = "f" + News.All.Count, Name = t.Split('\t')[0], Text = t.Split('\t')[1], At = now - 3600000 * News.All.Count, Open = delegate { } });
+        News.Fresh = 2;
+    }
+
+    // ---- looking at it ----
+
+    static IEnumerable<DependencyObject> Inside(DependencyObject o)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); var u = c as UIElement; if (u != null && (u.Visibility != Visibility.Visible || u.Opacity == 0)) continue; yield return c; foreach (var d in Inside(c)) yield return d; }
+    }
+    // root: what is drawn. Everything that can be used has to lie inside, and say what it is
+    public static void Look(FrameworkElement root, string name)
+    {
+        var room = new Rect(-1, -1, root.ActualWidth + 2, root.ActualHeight + 2);
+        foreach (var o in Inside(root))
+        {
+            var t = o as TextBlock; var b = o as Button; var e = o as FrameworkElement; if (t == null && b == null && !(o is TextBox) && !(o is CheckBox) || e.ActualWidth == 0) continue;
+            string what = b != null ? "the button " + AutomationProperties.GetName(b) : t != null ? "the words " + t.Text : e.GetType().Name;
+            bool scrolls = false; for (DependencyObject up = o; up != null && up != root; up = VisualTreeHelper.GetParent(up)) if (up is ScrollViewer && !(VisualTreeHelper.GetParent(up) is Grid && ((ScrollViewer)up).Name == "PART_ContentHost")) scrolls = true;
+            var box = e.TransformToAncestor(root).TransformBounds(new Rect(e.RenderSize)); if (!scrolls && !room.Contains(box)) Check(false, name + ": " + what + " sticks out, " + box);
+            if (b != null && AutomationProperties.GetName(b) == "" && !(b.Content is string)) Check(false, name + ": a button without a name at " + box);
+            if (t != null && t.Text != "" && t.TextTrimming == TextTrimming.None) { var full = new TextBlock { Text = t.Text, FontFamily = t.FontFamily, FontSize = t.FontSize, FontWeight = t.FontWeight, TextWrapping = t.TextWrapping, LineHeight = t.LineHeight, Padding = t.Padding }; full.Measure(new Size(t.TextWrapping == TextWrapping.NoWrap ? 9999 : t.ActualWidth + .5, 9999)); if (full.DesiredSize.Width > t.ActualWidth + 1.5 || full.DesiredSize.Height > t.ActualHeight + 1.5) Check(false, name + ": " + what + " is cut off"); }
+        }
+        var bit = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth * 1.5), (int)Math.Ceiling(root.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32); bit.Render(root);
+        var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bit)); using (var f = File.Create(Path.Combine(folder, name + ".png"))) png.Save(f);
+    }
+    public static T Find<T>(DependencyObject root, string name) where T : FrameworkElement { return Inside(root).OfType<T>().FirstOrDefault(e => AutomationProperties.GetName(e) == name); }
+    public static void Press(DependencyObject root, string name) { var b = Find<Button>(root, name); if (b == null) { Check(false, "no button " + name); return; } b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Settle(); }
+
+    static void Page(string name, Action open, params Size[] sizes)
+    {
+        if (only != null && !name.StartsWith(only)) return;
+        foreach (var s in sizes.Length == 0 ? new[] { Normal } : sizes)
+        {
+            try
+            {
+                window.Width = s.Width + extra.Width; window.Height = s.Height + extra.Height; Settle(); open(); window.Sync(); Settle();
+                Look((FrameworkElement)window.Content, name + (s == Normal ? "" : s == Small ? "-nho" : "-to"));
+            }
+            catch (Exception e) { Check(false, name + ": " + e); }
+        }
+    }
+    static Size extra;
+
+    public static void Run(string into, string part)
+    {
+        folder = into; only = part; Directory.CreateDirectory(folder); RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }.DispatcherUnhandledException += (o, e) => { Check(false, e.Exception.ToString()); e.Handled = true; };
+        Scenes.Office = Office.Parse(""); Cats(4); Bag(); People(5, 1); Posts(8); Bell();
+        Set(null, typeof(Account), "session", "x"); typeof(Account).GetProperty("Up").SetValue(null, true, null); typeof(Account).GetProperty("Left").SetValue(null, 88, null); Guests.Online = true;
+        window = new Manager { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false, ShowInTaskbar = false }; window.Show(); Settle();
+        var root = (FrameworkElement)window.Content; extra = new Size(window.ActualWidth - root.ActualWidth, window.ActualHeight - root.ActualHeight);
+        All();
+        window.Hide(); foreach (var w in wrong) Console.WriteLine("FAIL: " + w); if (wrong.Count == 0) Console.WriteLine("OK"); Environment.Exit(wrong.Count == 0 ? 0 : 1);
+    }
+
+    static void All()
+    {
+        Page("01-bang-tin", () => window.Open(Tab.Feed), Normal, Small, Full);
+        Page("03-chuong", () => { window.Open(Tab.Feed); Press(window, "Thông báo"); });
+        Page("04-ban-be", () => window.Open(Tab.Friends));
+        Page("08-cau-ca", () => window.Open(Tab.Fish));
+        Page("09-tu-do", () => window.Open(Tab.Closet));
+        Page("13-cua-hang", () => window.Open(Tab.Shop));
+        Page("14-nha-minh", () => window.Open(Tab.Home));
+        Page("16-cai-dat", () => window.Open(Tab.Settings));
+        Page("17-gio-giac", () => window.Open(Tab.Hours));
+        Page("20-offline", () => { Guests.Online = false; window.Open(Tab.Feed); Check(Find<Button>(window, "Bảng tin") == null && Find<Button>(window, "Bạn bè") == null, "offline there is nobody to go to"); }); Guests.Online = true;
+    }
+}

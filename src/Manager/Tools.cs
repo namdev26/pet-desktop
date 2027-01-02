@@ -42,7 +42,7 @@ class Tools
         Toy(grid, Kind.Fish, "Cá", new Picture(Kind.Fish, 52, 30), Program.DropFish);
         Toy(grid, Kind.Ball, "Cuộn len", new Picture(Kind.Ball, 52, 32), () => Program.Toggle(Kind.Ball));
         Toy(grid, Kind.Box, "Thùng giấy", new Picture(Kind.Box, 52, 32), () => Program.Toggle(Kind.Box));
-        var rain = Toy(grid, null, "Mây mưa", new Icon("cloud", 36), () => Weather.Call()); rain.ToolTip = "Một đám mây bay tới, tìm mèo mà trút. Bạn bè đang online cũng thấy";
+        var rain = Toy(grid, null, "Mây mưa", new OldIcon("cloud", 36), () => Weather.Call()); rain.ToolTip = "Một đám mây bay tới, tìm mèo mà trút. Bạn bè đang online cũng thấy";
         out_.Children.Add(grid); Add(out_, new Thickness(12, 10, 12, 12));
 
         var plan = new StackPanel(); var top = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 4) };
@@ -50,7 +50,7 @@ class Tools
         top.Children.Add(Manager.Text("Lời nhắc", 15, true)); plan.Children.Add(top); plan.Children.Add(notes); Add(plan, new Thickness(13, 10, 13, 10));
 
         var row = new Grid(); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var inside = new StackPanel { Orientation = Orientation.Horizontal }; inside.Children.Add(new Icon("hidden", 20)); var words = Manager.Text("", 14, true); words.Margin = new Thickness(7, 0, 0, 1); inside.Children.Add(words);
+        var inside = new StackPanel { Orientation = Orientation.Horizontal }; inside.Children.Add(new OldIcon("hidden", 20)); var words = Manager.Text("", 14, true); words.Margin = new Thickness(7, 0, 0, 1); inside.Children.Add(words);
         hide = Manager.Press(inside, Brushes.White, "Giấu hoặc hiện mèo", Program.ToggleHidden); hide.Padding = new Thickness(0, 7, 0, 8); row.Children.Add(hide);
         more = Manager.Small("gear", "Cài đặt", () => Program.OpenPage(Tab.Settings)); Grid.SetColumn(more, 1); row.Children.Add(more); // the menu of a narrow window has no room for it
         Panel.Children.Add(row);

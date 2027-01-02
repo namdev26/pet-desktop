@@ -9,7 +9,7 @@ static class Saves
     public const string Cats = "cats.txt" /* before cats could be changed */, Herd = "herd.txt", Size = "size.txt", Chat = "chat.txt", Office = "office.txt", Notes = "notes.txt", Friends = "friends.txt", Secret = "friends.key", Feed = "feed.txt", Fish = "fish.txt",
         Session = "account.key", Unsent = "chua-gui.txt" /* presents without an answer */, OldFish = "fish-truoc-tai-khoan.txt", OldHerd = "herd-truoc-tai-khoan.txt", OldSecret = "friends-cu.key" /* who was here before somebody signed in, or an identity the server may not have yet */;
 
-    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MeoCung");
+    public static string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MeoCung");
 
     public static string Read(string name)
     {

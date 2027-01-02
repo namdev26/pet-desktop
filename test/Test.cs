@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using D = System.Drawing;
 
 // Test.exe [preview.png] [screenshot.png ...]: checks the cats' behaviour, then draws every pose and cat.ico.
+// Test.exe screens <folder> [name]: see Screens.cs.
 // Test.exe rules: writes server/src/rules.json, what the server has to know of fish and clothes.
 static class Test
 {
@@ -17,6 +18,8 @@ static class Test
     static void Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "rules") { File.WriteAllText(RulesFile, Rules()); return; }
+        Saves.Folder = Path.Combine(Path.GetTempPath(), "MeoCungTest"); // never what the user has
+        if (a.Length > 1 && a[0] == "screens") { Screens.Run(a[1], a.Length > 2 ? a[2] : null); return; }
         Looks(); Life(); Chasing(); Angling(); Sight(); Chatting(); OfficeDay(); Paws(); Pictures(); Strangers(); Turns(); Giants(); Shots(); Guilded(); Judged(); Presents(); Lined(); Signed(); Welcomed(); Storms(); Posted();
         Check(File.Exists(RulesFile) && File.ReadAllText(RulesFile).Replace("\r", "") == Rules(), "the server has other fish or prices: run Test.exe rules in the folder of the project");
         Check(string.Join(" ", Herd.Parse("0 3 x 99", 5)) == "0 3 1 5 1", "reads the saved herd, damaged parts become 1");

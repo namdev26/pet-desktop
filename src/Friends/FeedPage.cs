@@ -40,7 +40,7 @@ class FeedPage
         // the right column, or a sheet that a paw brings up
         var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var scroll = Manager.Scroll(left); g.Children.Add(scroll); sheet = new Border { Child = Manager.Scroll(tools.Panel) }; g.Children.Add(sheet);
-        paw = Manager.Big("", "Đi câu, đồ chơi, lời nhắc", () => { open = !open; Lay(); }); paw.Content = new Icon("paw", 28, Brushes.White); paw.ToolTip = "Đi câu, đồ chơi, lời nhắc"; paw.Padding = new Thickness(12, 7, 12, 8); paw.HorizontalAlignment = HorizontalAlignment.Right; paw.VerticalAlignment = VerticalAlignment.Bottom; paw.Margin = new Thickness(0, 0, 8, 10); g.Children.Add(paw);
+        paw = Manager.Big("", "Đi câu, đồ chơi, lời nhắc", () => { open = !open; Lay(); }); paw.Content = new OldIcon("paw", 28, Brushes.White); paw.ToolTip = "Đi câu, đồ chơi, lời nhắc"; paw.Padding = new Thickness(12, 7, 12, 8); paw.HorizontalAlignment = HorizontalAlignment.Right; paw.VerticalAlignment = VerticalAlignment.Bottom; paw.Margin = new Thickness(0, 0, 8, 10); g.Children.Add(paw);
         scroll.PreviewMouseDown += delegate { if (open && Manager.Slim) { open = false; Lay(); } };
         g.KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape && open) { open = false; Lay(); } };
         Manager.Fitted += delegate { open = false; Lay(); }; Lay();
@@ -94,7 +94,7 @@ class FeedPage
         var row = new UniformGrid { Rows = 1 };
         Action<string, string, Action> add = (icon, label, act) =>
         {
-            var inside = new StackPanel(); inside.Children.Add(new Icon(icon, 24)); inside.Children.Add(Manager.Text(label, 12, true));
+            var inside = new StackPanel(); inside.Children.Add(new OldIcon(icon, 24)); inside.Children.Add(Manager.Text(label, 12, true));
             var b = new Button { Style = (Style)Manager.Look["Bare"], Content = inside, Padding = new Thickness(3, 5, 3, 5), Width = 58 };
             AutomationProperties.SetName(b, label + " " + name); b.Click += delegate { menu.IsOpen = false; act(); }; row.Children.Add(b);
         };

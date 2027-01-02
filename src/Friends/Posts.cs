@@ -166,7 +166,7 @@ class PostCard
             for (int i = 0; i < Math.Min(5, ids.Count); i++)
             {
                 var fur = CoatOf(ids[i]);
-                paws.Children.Add(new Icon("paw", 23, fur == null ? Brushes.White : Palette.Solid(fur.Fur == Fur.Plain || fur.IsDog ? fur.Base : fur.A)) { Margin = new Thickness(i == 0 ? 0 : -5, i % 2 == 0 ? 0 : -3, 0, 0), RenderTransformOrigin = new Point(.5, .5), RenderTransform = new RotateTransform(i % 2 == 0 ? -14 : 12) });
+                paws.Children.Add(new OldIcon("paw", 23, fur == null ? Brushes.White : Palette.Solid(fur.Fur == Fur.Plain || fur.IsDog ? fur.Base : fur.A)) { Margin = new Thickness(i == 0 ? 0 : -5, i % 2 == 0 ? 0 : -3, 0, 0), RenderTransformOrigin = new Point(.5, .5), RenderTransform = new RotateTransform(i % 2 == 0 ? -14 : 12) });
             }
             sum.Children.Add(paws); var names = ids.Select(i => i == Feed.Me ? "Bạn" : NameOf(i, "")).ToList();
             var who = Manager.Hint(names.Count == 0 ? "" : Who(names)); who.TextWrapping = TextWrapping.NoWrap; who.TextTrimming = TextTrimming.CharacterEllipsis; who.VerticalAlignment = VerticalAlignment.Center; if (names.Count > 0) who.ToolTip = string.Join("\n", names); sum.Children.Add(who);
