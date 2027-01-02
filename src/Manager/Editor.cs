@@ -28,41 +28,4 @@ static class Editor
         var start = now ?? System.Windows.Media.Colors.Gold;
         using (var pick = new F.ColorDialog { FullOpen = true, Color = D.Color.FromArgb(start.R, start.G, start.B) }) return pick.ShowDialog() != F.DialogResult.OK ? (Color?)null : Color.FromRgb(pick.Color.R, pick.Color.G, pick.Color.B);
     }
-
-    // dots to pick a colour from. With none also "no colour", and at the end every colour there is.
-    public static UIElement OldDots(string what, string[] palette, Color? now, Action<Color?> set, bool none = false)
-    {
-        var row = new WrapPanel { Margin = new Thickness(-3, 4, -3, 0) };
-        Action<Color?, string> dot = (c, label) =>
-        {
-            bool chosen = Equals(c, now);
-            var face = new Grid { Width = 26, Height = 26 };
-            face.Children.Add(new Ellipse { Fill = c == null ? Palette.Brush("#43201A") : new SolidColorBrush(c.Value), Stroke = chosen ? Manager.Ink : Palette.Brush("#D9C8B0"), StrokeThickness = chosen ? 3 : 1.2, Margin = c == null ? new Thickness(5) : new Thickness(0) });
-            if (c == null && chosen) face.Children.Add(new Ellipse { Stroke = Manager.Ink, StrokeThickness = 2 });
-            row.Children.Add(OldDot(face, what + " " + label, () => set(c)));
-        };
-        if (none) dot(null, "tự nhiên");
-        foreach (var hex in palette) dot(Art.C(hex), hex);
-        if (now != null && !palette.Any(h => Art.C(h) == now.Value)) dot(now, "tự chọn");
-        var plus = new Grid { Width = 26, Height = 26 };
-        plus.Children.Add(new Ellipse { Fill = Brushes.White, Stroke = Manager.Ink, StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 3, 2 } });
-        plus.Children.Add(Manager.Text("+", 16, true));
-        row.Children.Add(OldDot(plus, what + ", màu khác", () =>
-        {
-            var start = now ?? System.Windows.Media.Colors.Gold;
-            using (var pick = new F.ColorDialog { FullOpen = true, Color = D.Color.FromArgb(start.R, start.G, start.B) })
-            {
-                if (pick.ShowDialog() != F.DialogResult.OK) return;
-                set(Color.FromRgb(pick.Color.R, pick.Color.G, pick.Color.B));
-            }
-        }));
-        return row;
-    }
-
-    static Button OldDot(UIElement face, string name, Action act)
-    {
-        var b = Manager.Press(face, Brushes.Transparent, name, act);
-        b.BorderBrush = Brushes.Transparent; b.Padding = new Thickness(1); b.Margin = new Thickness(1);
-        return b;
-    }
 }

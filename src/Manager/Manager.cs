@@ -12,13 +12,12 @@ enum Tab { Feed, Friends, Fish, Closet, Shop, Home, Settings, Hours, House } // 
 // One page of the window: what lies behind it, and on a canvas in the units of the stage what can be used.
 class View
 {
-    public UIElement Body; public string Scene = "shore"; public Action<DrawingContext, Rect> Paint = (dc, all) => Backdrop.Shore(dc, all, 3000, -820, 30);
+    public Canvas Body; public string Scene = "shore"; public Action<DrawingContext, Rect> Paint = (dc, all) => Backdrop.Shore(dc, all, 3000, -820, 30);
     public Tab Dock; public Action<double> Tick = delegate { }; public Action Sync = delegate { }, Shown = delegate { }; // Dock: the button that is lit for it
-    public string Title = ""; public Tab Back; // old
 }
 
 // The one window of the app: a stage that grows with it, things to use along the top, and the places to go at the bottom.
-partial class Manager : Window
+class Manager : Window
 {
     public const double W = 1040, H = 702, Low = 84; // the stage, and the board at its foot
     public static double Fit(Size s) { return Math.Max(.1, Math.Min(s.Width / W, s.Height / H)); }
@@ -129,9 +128,7 @@ partial class Manager : Window
         var v = views[tab]; bool other = tab != now; now = tab; CloseLayer();
         if (other)
         {
-            page.Children.Clear(); behind.Show(v.Scene, v.Paint); var body = v.Body;
-            if (!(body is Canvas)) { var old = (v.Body as FrameworkElement).Parent as Border; if (old == null) { old = Ui.Panel(body); old.Padding = new Thickness(12); old.Width = 1000; old.Height = 508; old.Resources.MergedDictionaries.Add(Look); Canvas.SetLeft(old, 20); Canvas.SetTop(old, 88); } body = old; }
-            page.Children.Add(body); v.Shown();
+            page.Children.Clear(); behind.Show(v.Scene, v.Paint); page.Children.Add(v.Body); v.Shown();
         }
         foreach (var d in docks) d.Value.On = d.Key == v.Dock; chosen.Visibility = Ui.See(tab == Tab.Settings);
         Sync();

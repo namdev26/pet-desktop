@@ -39,13 +39,6 @@ class FriendsPage
     static readonly Geometry Blades = Palette.Shape("M14,40 Q10,22 2,14 Q20,18 24,34 Q26,16 20,4 Q36,16 36,38Z M56,40 Q56,20 70,8 Q66,22 68,32 Q76,20 90,18 Q80,28 78,40Z");
     static void Tuft(DrawingContext dc) { dc.DrawEllipse(Palette.Brush("#B98A62"), Palette.Pen(Ui.Line, Ui.Thick), new Point(46, 34), 36, 10); dc.DrawGeometry(Palette.Brush("#8FBF6E"), Palette.Pen(Palette.Brush("#5F8F4B"), 2.6), Blades); }
 
-    public static Button Button(string label, Brush back, Action act, string name = null) // old
-    {
-        var b = Manager.Press(Manager.Text(label, 13.5, true), back, name ?? label, act);
-        b.Padding = new Thickness(13, 5, 13, 7); b.Margin = new Thickness(6, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
-        return b;
-    }
-
     // ---- how a friend is ----
 
     static readonly Dictionary<string, string[]> Words = new Dictionary<string, string[]> { { "on", new[] { "online", "#3FAE5A" } }, { "away", new[] { "đi vắng", "#E8B84A" } }, { "meet", new[] { "đang họp", "#D9665E" } }, { "lunch", new[] { "đi ăn", "#E8963C" } }, { "home", new[] { "đã về", "#8E93A8" } }, { "off", new[] { "offline", "#B9AFA4" } } };

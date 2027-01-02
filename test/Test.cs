@@ -664,6 +664,7 @@ static class Test
     // The way in fits into every window, in all three states.
     static void Welcomed()
     {
+        var coats = Program.Coats.ToList(); var counts = Program.Counts; string cat = Guests.MyCat, me = Guests.MyName; Screens.Cats(1); // one of them is mine
         foreach (var size in new[] { new Size(684, 381), new Size(864, 633), new Size(684, 900), new Size(1920, 1040) })
             for (int state = 0; state < 3; state++)
             {
@@ -676,6 +677,7 @@ static class Test
                 }
                 new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32).Render(w);
             }
+        Program.Coats.Clear(); Program.Coats.AddRange(coats); Program.Counts = counts; Guests.MyCat = cat; Guests.MyName = me;
     }
 
     static void Signed()
